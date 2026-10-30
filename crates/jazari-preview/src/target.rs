@@ -4,8 +4,15 @@
 //! Unlike Ruffle's `TextureTarget`, submitting a frame does not copy it into
 //! a mappable buffer. The texture also has `COPY_SRC`, so a frame can be read
 //! back on demand ([`read_texture`]).
+//!
+//! The target counts the frames it submitted that the device has not
+//! finished yet ([`PreviewTarget::in_flight`]). A software adapter can take
+//! seconds per frame, and every queued frame holds its buffers, staging
+//! memory and temporary textures until it is drawn; the player uses the
+//! count to stop queueing frames behind an unfinished one.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use ruffle_render_wgpu::descriptors::Descriptors;
 use ruffle_render_wgpu::target::{RenderTarget, RenderTargetFrame};
@@ -21,6 +28,9 @@ pub(crate) struct PreviewTarget {
     texture: wgpu::Texture,
     view: wgpu::TextureView,
     generation: u64,
+    /// Frames submitted and not finished on the device. Kept across resizes,
+    /// shared with the player and with the callbacks that count them down.
+    in_flight: Arc<AtomicUsize>,
 }
 
 impl PreviewTarget {
@@ -30,6 +40,16 @@ impl PreviewTarget {
 
     /// A target of `width` x `height` physical pixels (at least 1 x 1).
     pub(crate) fn new(device: &wgpu::Device, width: u32, height: u32) -> Self {
+        Self::with_counter(device, width, height, Arc::default())
+    }
+
+    /// A target that counts its frames in flight with `in_flight`.
+    fn with_counter(
+        device: &wgpu::Device,
+        width: u32,
+        height: u32,
+        in_flight: Arc<AtomicUsize>,
+    ) -> Self {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("jazari preview"),
             size: wgpu::Extent3d {
@@ -51,7 +71,15 @@ impl PreviewTarget {
             texture,
             view,
             generation: NEXT_GENERATION.fetch_add(1, Ordering::Relaxed),
+            in_flight,
         }
+    }
+
+    /// The count of submitted frames the device has not finished. It goes
+    /// down only when the device is polled (any `queue.submit` or
+    /// `device.poll` does that).
+    pub(crate) fn in_flight(&self) -> Arc<AtomicUsize> {
+        Arc::clone(&self.in_flight)
     }
 
     /// The texture.
@@ -89,7 +117,7 @@ impl RenderTarget for PreviewTarget {
 
     fn resize(&mut self, device: &wgpu::Device, width: u32, height: u32) {
         if (width.max(1), height.max(1)) != (self.width(), self.height()) {
-            *self = Self::new(device, width, height);
+            *self = Self::with_counter(device, width, height, Arc::clone(&self.in_flight));
         }
     }
 
@@ -116,7 +144,13 @@ impl RenderTarget for PreviewTarget {
         command_buffers: I,
         _frame: Self::Frame,
     ) -> wgpu::SubmissionIndex {
-        queue.submit(command_buffers)
+        self.in_flight.fetch_add(1, Ordering::AcqRel);
+        let index = queue.submit(command_buffers);
+        let in_flight = Arc::clone(&self.in_flight);
+        queue.on_submitted_work_done(move || {
+            in_flight.fetch_sub(1, Ordering::AcqRel);
+        });
+        index
     }
 }
 

@@ -542,3 +542,91 @@ fn players_share_one_device() {
     assert_ne!(a.texture_generation(), b.texture_generation());
     assert_eq!(a.adapter_info().device_type, wgpu::DeviceType::Cpu);
 }
+
+#[test]
+fn rendering_never_queues_a_frame_behind_an_unfinished_one() {
+    let frames: Vec<Vec<u8>> = (0..24).map(|i| trace(&format!("f{i}"))).collect();
+    let (mut player, _rx) = player(movie(&frames), PlayerSettings::default());
+    // Faster than the device draws: renders are put off, never queued.
+    for _ in 0..100 {
+        player.tick(Duration::from_millis(84));
+        player.render();
+        assert!(player.frames_in_flight() <= 1);
+        if player.frames_in_flight() == 1 {
+            assert!(player.repaint_after().is_some());
+        }
+    }
+    // Once the device is idle, the next render goes through.
+    renderer()
+        .descriptors()
+        .device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .expect("poll");
+    player.step_frame();
+    let deferred = player.renders_deferred();
+    player.render();
+    assert_eq!(player.renders_deferred(), deferred);
+    assert_eq!(
+        player.capture_image().expect("readback").dimensions(),
+        (400, 300)
+    );
+    assert_eq!(player.frames_in_flight(), 0, "the readback waited for it");
+}
+
+// ---------------------------------------------------------------------------
+// Soak run
+
+/// Plays a movie in real time for a while, ticking and rendering as the app
+/// does, and prints the device's memory once a second. Ignored by default;
+/// run it with
+/// `JAZARI_SOAK_SWF=<file.swf> [JAZARI_SOAK_SECS=60] [JAZARI_SOAK_SIZE=1280x880]
+/// cargo test -p jazari-preview --test headless soak -- --ignored --nocapture`.
+#[test]
+#[ignore = "a manual soak run; needs JAZARI_SOAK_SWF"]
+fn soak_plays_a_movie_in_real_time() {
+    let Some(path) = std::env::var_os("JAZARI_SOAK_SWF") else {
+        eprintln!("skipping: JAZARI_SOAK_SWF is not set");
+        return;
+    };
+    let secs: u64 = std::env::var("JAZARI_SOAK_SECS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(60);
+    let size = std::env::var("JAZARI_SOAK_SIZE")
+        .ok()
+        .and_then(|s| {
+            let (w, h) = s.split_once('x')?;
+            Some((w.parse().ok()?, h.parse().ok()?))
+        })
+        .unwrap_or((1280, 880));
+    let swf = std::fs::read(path).expect("readable SWF");
+    let desc = renderer().descriptors();
+    let (tx, rx) = mpsc::channel();
+    let mut player = PreviewPlayer::new(Arc::clone(&desc), swf, size, 1.0, tx).expect("player");
+    let frame = Duration::from_secs_f64(1.0 / 24.0);
+    let start = std::time::Instant::now();
+    let mut report_at = Duration::ZERO;
+    let mut ticks = 0u64;
+    while start.elapsed() < Duration::from_secs(secs) {
+        let t0 = std::time::Instant::now();
+        player.tick(frame);
+        player.render();
+        ticks += 1;
+        let _ = rx.try_iter().count();
+        if start.elapsed() >= report_at {
+            report_at += Duration::from_secs(1);
+            let memory = desc
+                .device
+                .generate_allocator_report()
+                .map(|r| (r.total_allocated_bytes >> 20, r.total_reserved_bytes >> 20));
+            println!(
+                "{:>4} s: ticks {ticks}, frame {:?}, renders put off {}, device memory \
+                 (allocated, reserved) MiB {memory:?}",
+                start.elapsed().as_secs(),
+                player.current_frame(),
+                player.renders_deferred()
+            );
+        }
+        std::thread::sleep(frame.saturating_sub(t0.elapsed()));
+    }
+}

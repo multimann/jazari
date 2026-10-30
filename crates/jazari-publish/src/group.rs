@@ -10,7 +10,10 @@
 //! they are, they reproduce the edge bounds Flash 8 baked into the SWF to
 //! within one twip, and the instance matrices equal Flash's PlaceObject2
 //! matrices (`tests/fixtures/MANIFEST.md`, groups). So member matrices are
-//! **never** multiplied by group matrices.
+//! **never** multiplied by group matrices. A private Animate CC sample
+//! confirms it: its symbol-file groups often carry a matrix, but each
+//! single member's matrix equals its group's, so composing would apply the
+//! transform twice.
 //!
 //! fla-viewer's rule for other writers is the same for members that have a
 //! matrix, while a member *without* one inherits the composed matrix of its

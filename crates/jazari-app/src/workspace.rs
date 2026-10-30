@@ -396,7 +396,13 @@ impl Workspace {
             .report
             .iter()
             .map(|w| {
-                Entry::new(Level::Warning, Source::Import, w.to_string())
+                let level = if w.kind == jazari_xfl::WarningKind::Info {
+                    Level::Info
+                } else {
+                    Level::Warning
+                };
+                Entry::new(level, Source::Import, w.to_string())
+                    .grouped(w.message.clone())
                     .at(open.locate_import(&w.location))
             })
             .collect();
@@ -565,7 +571,9 @@ impl Workspace {
             .doc
             .as_ref()
             .and_then(|doc| doc.locate_origin(&d.origin, d.line, d.column));
-        Entry::new(level, Source::Publish, format!("{build}: {d}")).at(location)
+        Entry::new(level, Source::Publish, format!("{build}: {d}"))
+            .grouped(format!("{build}: {}", d.message))
+            .at(location)
     }
 
     /// Moves player output into the Output panel.

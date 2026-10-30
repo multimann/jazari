@@ -1,10 +1,12 @@
 //! Opens every fixture under `tests/fixtures/` (including any added after the
 //! hand-written checks in `fixtures.rs`), plus the samples in an external
-//! folder named by `JAZARI_SAMPLES`: its `fixtures/*/xfl` and `f8/smoke-xfl`.
+//! folder named by `JAZARI_SAMPLES`: its `fixtures/*/xfl` and `f8/smoke-xfl`,
+//! and the `.fla` archives directly inside it.
 //!
 //! Opening must never fail; warnings are printed (`cargo test -- --nocapture`
 //! shows them) but do not fail the test, because a new fixture may hold
-//! content milestone 1 reports as unsupported.
+//! content milestone 1 reports as unsupported. The archives must also read
+//! every `Edge@cubics` attribute (shapes Animate saved with cubic curves).
 
 use std::path::{Path, PathBuf};
 
@@ -66,6 +68,65 @@ fn every_sample_fixture_opens() {
                 }
             }
             Err(e) => failures.push(format!("{}: {e}", folder.display())),
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Every `.fla` archive directly inside the `JAZARI_SAMPLES` folder (none
+/// when it is unset). They are named only by their position, because the
+/// samples may be private.
+fn sample_archives() -> Vec<PathBuf> {
+    let Some(root) = std::env::var_os("JAZARI_SAMPLES").map(PathBuf::from) else {
+        return Vec::new();
+    };
+    let mut out: Vec<PathBuf> = std::fs::read_dir(root)
+        .map(|entries| entries.flatten().map(|e| e.path()).collect())
+        .unwrap_or_default();
+    out.retain(|p| p.is_file() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("fla")));
+    out.sort();
+    out
+}
+
+#[test]
+fn sample_archives_open_and_read_their_cubic_curves() {
+    let mut failures = Vec::new();
+    for (n, archive) in sample_archives().iter().enumerate() {
+        let opened = std::panic::catch_unwind(|| jazari_xfl::open(archive));
+        let (doc, report) = match opened {
+            Ok(Ok(read)) => read,
+            // A binary FLA is refused, as it should be.
+            Ok(Err(jazari_xfl::Error::LegacyFla { .. })) => continue,
+            Ok(Err(e)) => {
+                failures.push(format!("archive {n}: {e}"));
+                continue;
+            }
+            Err(_) => {
+                failures.push(format!("archive {n}: the reader panicked"));
+                continue;
+            }
+        };
+        let cubic: Vec<String> = report
+            .iter()
+            .filter(|w| {
+                w.message.contains("only cubic curves") || w.message.starts_with("<Edge> cubics:")
+            })
+            .map(ToString::to_string)
+            .collect();
+        let ours = report
+            .iter()
+            .filter(|w| w.message.contains("cubic curve group(s)"))
+            .count();
+        println!(
+            "archive {n}: {} scene(s), {} symbol(s), {} warning(s), {} unreadable cubic \
+             edge(s), {ours} shape(s) with cubics approximated by us",
+            doc.scenes.len(),
+            doc.library.symbols.len(),
+            report.len(),
+            cubic.len()
+        );
+        if !cubic.is_empty() {
+            failures.push(format!("archive {n}:\n    {}", cubic.join("\n    ")));
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));

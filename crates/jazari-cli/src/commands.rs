@@ -100,7 +100,7 @@ fn publish(raw: &[OsString]) -> Result<()> {
         .map_err(|_| usage())?;
     let (doc, report) = publishing::open(&doc_path)?;
     for w in &report {
-        err!("import: warning: {w}");
+        err!("import: {}: {w}", import_level(w));
     }
     let mode = if args.has("stage") {
         BuildMode::Stage
@@ -254,7 +254,7 @@ fn compare(raw: &[OsString]) -> Result<()> {
     let reference = read(&ref_path)?;
     let (doc, report) = publishing::open(&doc_path)?;
     for w in &report {
-        err!("import: warning: {w}");
+        err!("import: {}: {w}", import_level(w));
     }
     let mut fonts = publishing::system_fonts();
     let out = publishing::publish_doc(&doc, &mut fonts, BuildMode::Release, true);
@@ -312,6 +312,16 @@ fn compare(raw: &[OsString]) -> Result<()> {
 /// The import warnings as lines.
 pub fn report_lines(report: &jazari_xfl::ImportReport) -> Vec<String> {
     report.iter().map(|w| format!("import: {w}")).collect()
+}
+
+/// How an import warning is labelled: `info` for information only, else
+/// `warning`.
+fn import_level(w: &jazari_xfl::ImportWarning) -> &'static str {
+    if w.kind == jazari_xfl::WarningKind::Info {
+        "info"
+    } else {
+        "warning"
+    }
 }
 
 /// The report section listing import warnings and publish diagnostics.

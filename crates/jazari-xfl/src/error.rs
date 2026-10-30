@@ -51,6 +51,19 @@ pub enum Error {
         source: zip::result::ZipError,
     },
 
+    /// An entry of a `.fla` ZIP archive could not be read (`entry` is its
+    /// path inside the archive).
+    #[error("cannot read {entry} in the archive {}: {source}", .path.display())]
+    Entry {
+        /// The archive.
+        path: PathBuf,
+        /// The entry, with `/` separators.
+        entry: String,
+        /// The underlying error.
+        #[source]
+        source: std::io::Error,
+    },
+
     /// The container has no `DOMDocument.xml`.
     #[error("{} has no DOMDocument.xml", .path.display())]
     MissingDocument {

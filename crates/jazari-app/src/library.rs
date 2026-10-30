@@ -1,6 +1,6 @@
 //! The library as a tree of folders and items, for the Library panel.
 
-use jazari_xfl::model::{Document, SymbolKind};
+use jazari_xfl::model::{Document, SymbolKind, display_name};
 
 /// The kind of a library entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -41,7 +41,8 @@ impl LibKind {
 /// A node of the library tree.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LibNode {
-    /// The last path segment.
+    /// The last path segment, as the Flash IDE shows it (Flash CC's `&#060`
+    /// codes decoded).
     pub name: String,
     /// The full library path (the key in the document's library).
     pub path: String,
@@ -82,6 +83,7 @@ pub fn item_count(nodes: &[LibNode]) -> usize {
 
 fn insert(roots: &mut Vec<LibNode>, path: &str, kind: LibKind) {
     let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
+    let shown = |seg: &str| display_name(seg).into_owned();
     let Some((last, parents)) = segments.split_last() else {
         return;
     };
@@ -94,12 +96,12 @@ fn insert(roots: &mut Vec<LibNode>, path: &str, kind: LibKind) {
         prefix.push_str(seg);
         let idx = match level
             .iter()
-            .position(|n| n.kind == LibKind::Folder && n.name == *seg)
+            .position(|n| n.kind == LibKind::Folder && n.name == shown(seg))
         {
             Some(i) => i,
             None => {
                 level.push(LibNode {
-                    name: (*seg).to_owned(),
+                    name: shown(seg),
                     path: prefix.clone(),
                     kind: LibKind::Folder,
                     children: Vec::new(),
@@ -109,10 +111,12 @@ fn insert(roots: &mut Vec<LibNode>, path: &str, kind: LibKind) {
         };
         level = &mut level[idx].children;
     }
-    let exists = level.iter().any(|n| n.kind == kind && n.name == *last);
+    let exists = level
+        .iter()
+        .any(|n| n.kind == kind && n.name == shown(last));
     if !exists {
         level.push(LibNode {
-            name: (*last).to_owned(),
+            name: shown(last),
             path: path.to_owned(),
             kind,
             children: Vec::new(),
@@ -185,6 +189,18 @@ mod tests {
         assert_eq!(ui.children[0].path, "ui/buttons");
         assert_eq!(ui.children[0].children[0].kind, LibKind::Button);
         assert_eq!(item_count(&tree), 6);
+    }
+
+    #[test]
+    fn flash_cc_codes_are_shown_decoded_and_paths_kept() {
+        let mut doc = Document::default();
+        doc.library
+            .symbols
+            .insert("&#060Wheel&#062/&#060Spoke&#062".into(), Symbol::default());
+        let tree = build_tree(&doc);
+        assert_eq!(tree[0].name, "<Wheel>");
+        assert_eq!(tree[0].children[0].name, "<Spoke>");
+        assert_eq!(tree[0].children[0].path, "&#060Wheel&#062/&#060Spoke&#062");
     }
 
     #[test]

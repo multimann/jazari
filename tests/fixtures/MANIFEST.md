@@ -56,6 +56,7 @@ The first bytes were read with Python. Stage, fps and frame count come from the 
 | groups | 29696 | 1252 | `43 57 53 08 34 06 00 00` | CWS | 8 | 550x400 | 12 | 1 | yes (69374 B) | OK |
 | masks | 35840 | 1833 | `43 57 53 08 ea 0a 00 00` | CWS | 8 | 550x400 | 12 | 20 | yes (81317 B) | OK |
 | scenes | 32256 | 734 | `43 57 53 08 a0 05 00 00` | CWS | 8 | 550x400 | 12 | 13 | yes (52442 B) | OK |
+| shapetweens | 43520 | 3361 | `43 57 53 08 20 16 00 00` | CWS | 8 | 550x400 | 12 | 24 | yes (135639 B) | OK |
 
 Every JSFL log ends with `FAILED STEPS: 0` (after the workarounds below). Every `xfl\` folder contains
 `conversion-report.txt`.
@@ -827,3 +828,196 @@ JPEXS FLA Convert 3.0.0 as the other fixtures.
 **JPEXS:** routine conversion reports only. The classic ease sign is inverted for every strength (IDE −70 is written
 `acceleration="70"`), as in `tweens`; custom curves, rotate modes, scale, sync, colour effects, filters,
 transformation points and graphic loop settings are exported correctly.
+
+---
+
+## shapetweens
+
+- **Covers:** classic shape tweens (`tweenType="shape"`), one case per layer: square → circle with a colour
+  change; ease −100 (IDE: in), +100 (IDE: out) and +40; a stroked rect → stroked oval (2 px black → 8 px magenta);
+  a stroke-only line (2 px → 10 px, caps none); a 2-stop horizontal linear gradient → a 3-stop vertical one; an
+  alpha fill (100 % → 20 %); two separate squares → two circles on one layer; square → "house" pentagon with blend
+  distributive and with blend angular; a shape tween inside a movie clip and inside a looping graphic symbol; a tween
+  followed by a static keyframe and a blank keyframe; two chained tweens (6 and 7 frames); a stroke appearing
+  (none → 6 px); a 60x16 bar → 16x60 bar (the classic shape-hint case, here without hints).
+- **Stage / frames:** 550x400, white, 12 fps, **24 frames**; frame 24 calls `stop()`. Merge drawing mode. A 4x4
+  grid of 135x98 px cells, cell (c, r) at (10 + 135c, 5 + 98r).
+- **Library:**
+  - `Morpher` (MC, 11 frames): layer `morph`, square `#336699` (−25,−25)-(25,25) shape-tweened over frames 0-10 to
+    a circle `#FF9900` r=20; layer `actions` traces on frames 1 and 11, `stop()` on 11.
+  - `MorphG` (graphic, 8 frames): circle `#CC0066` r=20 shape-tweened over frames 0-6 to a 30x50 rect `#0066CC`,
+    held to frame 7.
+- **Main timeline (top to bottom; keyframes 0-based; depth = Flash 8's depth for the layer):**
+
+  | layer | cell | content | depth | SWF |
+  |---|---|---|---|---|
+  | `actions` | | scripts on frames 0, 7, 12, 18, 23 (+`stop()`) | | |
+  | `sq_circle` | 0,0 | square `#FF0000` → circle `#0000FF`, 0-12 | 18 | DefineMorphShape id 19, 11 edge pairs |
+  | `ease_in` | 1,0 | 40 px square moves 70 px right, `tweenEasing` −100, 0-12 | 17 | id 18, 4 pairs |
+  | `ease_out` | 2,0 | the same, +100 | 16 | id 17 |
+  | `ease_mid` | 3,0 | the same, +40 | 15 | id 16 |
+  | `stroke` | 0,1 | rect `#FFCC00` + 2 px `#000000` → oval `#00CCCC` + 8 px `#CC00CC` (round/round) | 14 | DefineMorphShape2 id 15, 17 pairs in 2 segments |
+  | `stroke_only` | 1,1 | line 2 px `#0000FF` → diagonal 10 px `#FF6600`, caps none | 13 | DefineMorphShape2 id 14, 1 pair |
+  | `gradient` | 2,1 | rect, linear red/yellow (0, 255) horizontal → oval, linear blue/white/green (0, 128, 255) vertical | 12 | id 13, 11 pairs |
+  | `alpha` | 3,1 | circle `#00AA00` a=100 % → larger circle a=20 % | 11 | id 12, 8 curve/curve pairs |
+  | `two_shapes` | 0,2 | squares `#FF0000` and `#0000FF` → circles `#00CC00` and `#FFCC00` | 10 | id 11, 21 pairs in 2 segments |
+  | `blend_dist` | 1,2 | square `#CC6699` → house `#6699CC`, `shapeTweenBlend` distributive | 9 | id 10, 8 pairs |
+  | `blend_ang` | 2,2 | the same, angular | 8 | id 9, the same records |
+  | `in_graphic` | 3,2 | `MorphG` instance at (515,250), loop from frame 0 | 7 | morph id 8 placed with the instance matrix |
+  | `in_clip` | 3,2 | `Morpher` `morph_mc` at (450,250) | 5 (and 6) | DefineSprite id 7 (morph id 5, end shape id 6) |
+  | `static_blank` | 0,3 | square → oval 0-7, static rect keyframe 12, blank keyframe 18 | 4 | id 4, 12 pairs |
+  | `chain` | 1,3 | square → circle 0-6 → wide rect 6-13 | 3 | ids 3 and 20, 12 pairs each |
+  | `stroke_add` | 2,3 | rect `#99CC00` without stroke → the same rect with a 6 px `#006600` stroke | 2 | DefineMorphShape2 id 2, 8 pairs in 2 segments |
+  | `rotate` | 3,3 | bar 60x16 → bar 16x60 (same centre), 0-12 | 1 | id 1, 4 line/line pairs |
+
+- **Expected trace:**
+  ```
+  shapetweens: frame 1, morph_mc._currentframe = 1
+  morph_mc: frame 1
+  shapetweens: frame 8, morph_mc._currentframe = 8
+  morph_mc: frame 11
+  shapetweens: frame 13, morph_mc._currentframe = 11
+  shapetweens: frame 19, morph_mc._currentframe = 11
+  shapetweens: frame 24, morph_mc._currentframe = 11
+  ```
+  The root frame-1 script runs before the clip's.
+- **Builder:** `tools/oracle/fixtures/shapetweens.jsfl` (`build-all.ps1 -Names shapetweens -PlaySec 4`). The house is a
+  rectangle whose top edge is split, the new vertex raised 30 px and the roof edges straightened (J25). No step failed.
+- **Verification:**
+
+  | fixture | FLA bytes | SWF bytes | first 8 bytes | sig | ver | stage | fps | frames | xfl/DOMDocument.xml | result |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | shapetweens | 43520 | 3361 | `43 57 53 08 20 16 00 00` | CWS | 8 | 550x400 | 12 | 24 | yes (135639 B) | OK |
+
+  Tags: DefineMorphShape x15, DefineMorphShape2 x3, DefineShape x5, DefineShape4 x2, DefineSprite x1, DoAction x7,
+  PlaceObject2 x214, RemoveObject2 x22, ShowFrame x35. The Test Movie SWF is identical to `flash8.swf`.
+
+## shapetween-probes
+
+Two more Flash 8 documents for questions the fixture leaves open. They live in
+`tests/fixtures/shapetween-probes/NAME/` (`NAME.fla`, `flash8.swf`, `xfl/`; no scripts, no trace) and are built by
+`powershell -NoProfile -ExecutionPolicy Bypass -File tools\oracle\fixtures\shapetween-probes\build.ps1 -Names blend,styles`
+(prelude + `run-jsfl.ps1`, which takes the Flash lock, then JPEXS). The builders sit in that subfolder so that
+`build-all.ps1 -All` does not build them as top-level fixtures. Both are 550x400, 12 fps, 12 frames, every tween
+from frame 0 to frame 10, held to 11.
+
+| probe | covers | SWF |
+|---|---|---|
+| `blend` | six shape pairs, each once with blend distributive (x < 275) and once angular (270 px to the right): square → 4-point star, circle → star, star → square, square → square with a sawtooth bottom, house → square, circle → square | 12 DefineMorphShape; each angular morph equals its distributive twin record for record after the shift |
+| `styles` | linear 3 stops → 2 stops; linear → radial; two fills → one; one fill → two; stroke caps none / joins miter → round / round; stroke → no stroke; solid → linear gradient; a 50 % alpha stroke around a fill | 5 DefineMorphShape, 3 DefineMorphShape2 |
+
+| fixture | FLA bytes | SWF bytes | first 8 bytes | sig | ver | stage | fps | frames | xfl/DOMDocument.xml | result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| shapetween-probes/blend | 31744 | 1395 | `43 57 53 08 ef 0a 00 00` | CWS | 8 | 550x400 | 12 | 12 | yes (104885 B) | OK |
+| shapetween-probes/styles | 28672 | 1538 | `43 57 53 08 fe 08 00 00` | CWS | 8 | 550x400 | 12 | 12 | yes (86587 B) | OK |
+
+## How Flash 8 publishes shape tweens (shapetweens and shapetween-probes)
+
+Checked with `swfdump.py` (it now decodes DefineMorphShape and DefineMorphShape2; `--shapes-full` lists every
+start/end edge pair) and `tools/oracle/fixtures/morph-xfl-vs-swf.py XFL_DIR FILE.swf`, which turns each XFL
+`<MorphShape>` into edge lists and matches it with the SWF's morph shapes.
+
+- **One character per tween span.** Each shape-tween keyframe gets its own morph character, defined just before
+  its first placement; start = that keyframe's shape, end = the next keyframe's. Root raw shapes keep stage
+  coordinates and are placed with the identity matrix; a morph inside a symbol keeps symbol coordinates.
+- **Tag version.** DefineMorphShape (46) when neither keyframe has a stroke; DefineMorphShape2 (84) as soon as one
+  has (`stroke`, `stroke_only`, `stroke_add`, and in `styles` the caps, stroke → none and alpha-stroke cases). v2
+  bounds: `startEdgeBounds`/`endEdgeBounds` are the edge bounds; `startBounds`/`endBounds` grow them by half of that
+  end's stroke width (`stroke`: start (29,122)-(91,184) around edges (30,123)-(90,183); the end grows by 4 px for
+  8 px); the flags byte has UsesScalingStrokes = 1. v1 bounds are the edge bounds.
+- **Edges come from the XFL `<MorphShape>`, one to one.** Every morph of the three documents (18 + 12 + 8) equals
+  the `<MorphShape>` that JPEXS wrote: one StyleChange per `MorphSegment` (start records: moveTo `startPointA`; end
+  records: moveTo `startPointB`), then one edge pair per `MorphCurves` (start edge to `anchorPointA` through
+  `controlPointA`, end edge to `anchorPointB` through `controlPointB`). **Units:** a MorphShape point uses the XFL
+  number syntax, but the value is twips / 256: twips = value × 256 (`#FFFFFE.0C, #FFFFFE.0C` is (−500, −500) twips,
+  the `Morpher` square's corner). Read as twips or as pixels, none of the 18 fixture morphs matches. A private
+  Animate CC sample measures the same way (MorphShape extents × 256 = keyframe edge extents, median over its four
+  tweens). JPEXS reads and writes `MorphHint` points as plain XFL numbers (a decimal 9040 came back as `#2350.00`).
+- **Equal edge counts.** Flash splits edges so that both sides have the same number of records, and starts each end
+  contour where it matches best (square corner ↔ circle's leftmost point), inserting tiny or zero-length edges:
+  `Morpher` pairs the square's 12 records (sides split 0.2-0.3 px off their middles, three 0.1-0.2 px edges at
+  corners and one zero-length edge) with the circle's 8 curves and four 0.1 px lines. All four pairings occur
+  (line/line, line/curve, curve/line, curve/curve).
+- **Straight or curved, per side.** A side is written as a straight edge when its XFL control point lies within
+  2 twips (each axis) of the chord midpoint, and as a curve otherwise: 534 straight sides were within 2 twips, 180
+  curved sides 3 twips or more away. `isLine="true"` (JPEXS) always meant line/line (98 pairs), but 89 line/line
+  pairs have `isLine="false"`, so it cannot decide.
+- **Style changes.** Only `fill0` and `line` are used, as morph style indices (1-based); `fill1` is always 0. Later
+  segments set only what changes, so a fill segment that follows a stroke segment keeps `line` = 1 and the outline
+  is stroked twice (`stroke`, `stroke_add`, `styles/alpha_stroke`: the 50 % alpha stroke looks darker during the
+  tween than on the end keyframe). The stroke segment comes first. A moveTo is left out on the side whose pen is
+  already there (`stroke` segment 2 has an end moveTo only). End records hold moveTo-only StyleChanges after a zero
+  NumFillBits/NumLineBits byte.
+- **Morph styles.**
+  - A tween without strokes still has one MorphLineStyle: width 0 → 0, `#000000` alpha 0 at both ends, selected by
+    every segment.
+  - Solid colours interpolate RGBA (`alpha`: a255 → a51).
+  - A stroke at one end only: the other end is width 0, `#000000` alpha 0 (`stroke_add`: 0 px → 6 px `#006600`;
+    `stroke_gone`: 4 px `#0000FF` → 0 px).
+  - Caps, join, miter limit and scale come from the **start** stroke (`caps`: none/miter 3 → round/round is
+    published none/none/miter 3).
+  - Gradient records pair by index; the shorter list is padded with copies of its last record (2 → 3: start
+    `0:#FF0000 255:#FFFF00 255:#FFFF00`; 3 → 2: end `0:#FFFF00 255:#000000 255:#000000`); each end keeps its matrix.
+  - Solid → gradient: a gradient whose start records repeat the solid colour at the end's ratios and whose start
+    matrix is the end matrix (`solid_grad`).
+  - Linear → radial: the **start** type wins (the morph is linear with the radial's colours; the static end keyframe
+    then shows the true radial).
+  - Unequal fill counts: a contour is reused. Two squares → one circle gives two segments that both end on the
+    circle (fills `#FF0000 → #00CC00` and `#0000FF → #00CC00`); one square → two circles duplicates the square
+    (`#FF0000 → #00CC00`, `#FF0000 → #FFCC00`). The XFL segments already say so.
+- **Ratio.** On the k-th frame after the start keyframe (1 ≤ k < n, n = the span's duration) the morph gets a
+  PlaceObject2 *move* whose `ratio` is the classic-ease progress of motion tweens, `classic(round(k·65536/n), IDE
+  ease)` in 16.16 (`crates/jazari-publish/src/tween/ease.rs`), IDE −100 = ease in. All 365 ratios of the three
+  documents agree. n = 12: linear 5461, 10923, 16384, ..., 60075; ease −100: 455, 1821, 4096, 7282, ..., 55069;
+  +100: 10467, 20025, 28672, ..., 65081; +40: 7463, 14564, 21300, ..., 62078; n = 7: 9362, 18725, ...; n = 10:
+  6554, 13107, .... The first placement has no ratio field (ratio 0), also when it happens after frame 1 (the
+  graphic's loop restart), unlike movie clips. 65535 is never written.
+- **End keyframe.** A morph followed by a static keyframe: RemoveObject2, DefineShape, then a new PlaceObject2 at the
+  same depth (root frame 8 for `static_blank`; frame 11 inside `Morpher`; every loop of `MorphG`). A morph followed
+  by another tween: DefineMorphShape, then PlaceObject2 *move* with the new character and an explicit `ratio=0`
+  (`chain`, frame 7). Static → morph (graphic loop restart): Remove + Place. Static → static: *move* with a new
+  character (`static_blank`, frame 13). Blank keyframe: RemoveObject2 (frame 19).
+- **Depths and merging.** A morph sits at its layer's depth (one per layer; a movie clip instance takes two) and is
+  never merged with other layers. When the tweens end, static raw shapes of adjacent layers that change on the same
+  frame become one shape at the topmost layer's depth, with one style block per layer: on root frame 13 `rotate` +
+  `stroke_add` become one DefineShape4 at depth 2, and the eleven layers `blend_ang` ... `sq_circle` one DefineShape4
+  (11 blocks) at depth 18; each probe ends with one DefineShape2 / DefineShape4 for all its layers. `chain`, whose
+  end keyframe comes a frame later, stays alone at depth 3 although depths 2 and 4 are static then.
+- **Tag order within a frame:** RemoveObject2 (ascending depth), DoAction, then by ascending depth each definition
+  directly before its PlaceObject2, and the ratio moves.
+- **Blend has no effect on the SWF here.** In `blend` and in the fixture's house case, angular and distributive give
+  identical records (JPEXS writes `shapeTweenBlend` on the DOMFrame and `mappingType="angular vertex"` on the
+  MorphShape).
+- **Flash 8 recomputes morphs; shape hints were not tested.** Flash 8 JSFL has no shape-hint API (J24), and the GUI
+  was not automated (the machine's desktop is in use). A JPEXS round trip was tried outside the repository: this
+  fixture's XFL with one `anchorPointB` moved by 20 px and three `MorphHint`s added to `rotate`, converted with
+  `--format F8`, opened in Flash 8 and published as it was, after toggling the blend and after toggling the tween
+  type: all three SWFs held the original morphs, and the re-saved FLA held the recomputed segments and an empty hint
+  list (J27). So Flash 8's SWF is its own deterministic correspondence, which is what it stores in the FLA and what
+  the XFL `<MorphShape>` holds. How hints change the records is unknown.
+
+**JSFL problems found:**
+
+| # | API / situation | what happens in Flash 8 | workaround used |
+|---|---|---|---|
+| J24 | Shape hints | No JSFL API: no document, timeline, frame or shape member mentions hints, and `Flash.exe` holds no such JSFL name. Frames have `tweenType = "shape"`, `shapeTweenBlend` ("distributive" / "angular") and `tweenEasing`. | Hints left out. |
+| J25 | Editing shape geometry | `HalfEdge.getVertex()` / `getNext()` do not follow an edge's control order. After `Edge.splitEdge(t)` the shape object's vertex list is stale, and the halves are quadratic (`isLine` 0) with their controls on the old line. | Find edges by `getControl(0)` / `getControl(2)`; one `beginEdit`/`endEdit` per change, then fetch the shape again; straighten with `setControl(1, midpoint)`. Flash publishes such collinear curves as straight edges. |
+| J26 | `element.left/top/width/height` of a shape-tweened keyframe | Reports the union of the start and end shapes. | Accepted; edge counts are logged. |
+| J27 | Morph data in a FLA written by JPEXS (`--format F8`) | Ignored: Flash 8 recomputes the morph from the keyframes, drops injected `MorphHint`s and saves the recomputed segments. | None (finding). |
+
+The first probe run found a Flash 8 instance running while `target\flash8.lock` did not exist; `run-jsfl.ps1` handed
+the script to it, and the script's `fl.quit` closed it.
+
+**JPEXS:** routine conversion reports only. Notes:
+- `<MorphShape>` with `morphSegments` and `morphHintsList` is written on the tween's start DOMFrame and matches the
+  SWF (above). `MorphShape@acceleration` is always 0; the ease is on `DOMFrame@acceleration` with the **sign
+  inverted**, as for motion tweens (IDE −100 → `acceleration="100"`, +40 → `-40`).
+- Shape-tween frames get `keyMode="1538"` (Animate writes 17922) and `motionTweenRotate="auto"`; the end keyframe has
+  `keyMode="1536"`.
+- `MorphSegment` style indices point into the FLA's own morph style table, which the XFL lacks: they number start
+  and end styles in order of first use (`two_shapes` (0,1) and (2,3); two → one fill (0,1), (2,1); one → two fills
+  (0,1), (0,2); strokes (0,1); no stroke (0,0)). The private Animate CC sample writes (0,0,0,0) for a one-fill tween
+  with equal styles at both ends, but (−1,−1,0,1) for a stroke tween with equal styles, so the convention is not
+  settled. Resolve a segment's styles from the keyframe shapes instead.
+- JPEXS's XFL writer declares `MobileSettings.xml` as UTF-16 but writes UTF-8, and its own XFL reader then refuses
+  that file (XFL → F8 conversion); the declaration had to be fixed by hand for J27.

@@ -5,14 +5,15 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use crate::model::{
-    BitmapData, BitmapItem, Document, FontItem, Linkage, Rect, Rgba, SourceInfo, Symbol,
-    SymbolKind, Timeline,
+    BitmapData, BitmapItem, ContainerKind, Document, Element, FontItem, Library, Linkage, Rect,
+    Rgba, SourceInfo, Symbol, SymbolKind, Timeline,
 };
 use crate::{Error, ImportReport, Location, Result, TimelineRef, WarningKind};
 
 use super::ctx::Ctx;
 use super::dat::{Decoded, decode_media};
 use super::element::symbol_kind;
+use super::guides::check_motion_guides;
 use super::publish::read_publish_settings;
 use super::refs::check_references;
 use super::store::{Store, normalize};
@@ -54,9 +55,16 @@ pub(crate) fn read_document(
         .ok_or_else(|| Error::MissingDocument {
             path: container.to_owned(),
         })?;
-    let bytes = store.read(&doc_file).map_err(|source| Error::Io {
-        path: container.join(&doc_file),
-        source,
+    let bytes = store.read(&doc_file).map_err(|e| match source.container {
+        ContainerKind::Zip => Error::Entry {
+            path: container.to_owned(),
+            entry: doc_file.clone(),
+            source: e,
+        },
+        _ => Error::Io {
+            path: container.join(&doc_file),
+            source: e,
+        },
     })?;
     let root = xml::parse(&bytes).map_err(|e| Error::Xml {
         file: doc_file.clone(),
@@ -75,6 +83,7 @@ pub(crate) fn read_document(
         loc: Location::file(&doc_file),
         ..Ctx::default()
     };
+    report_repairs(&mut ctx, store);
     let mut doc = Document {
         source,
         ..Document::default()
@@ -127,7 +136,7 @@ pub(crate) fn read_document(
     }
 
     let mut symbol_files = HashMap::new();
-    read_symbols(
+    let unlisted = read_symbols(
         &mut ctx,
         store,
         &root,
@@ -162,6 +171,7 @@ pub(crate) fn read_document(
         );
         doc.scenes.push(Timeline::new("Scene 1"));
     }
+    read_unlisted_symbols(&mut ctx, store, unlisted, &mut doc, &mut symbol_files);
 
     if let Some(path) = store.find("PublishSettings.xml").map(str::to_owned) {
         ctx.loc = Location::file(&path);
@@ -184,7 +194,18 @@ pub(crate) fn read_document(
     }
 
     check_references(&mut ctx, &doc, &doc_file, &symbol_files);
+    check_motion_guides(&mut ctx, &doc, &doc_file, &symbol_files);
+    report_repairs(&mut ctx, store);
     Ok((doc, ctx.report))
+}
+
+/// Reports what the store repaired in a damaged archive, for the document as
+/// a whole.
+fn report_repairs(ctx: &mut Ctx, store: &mut Store) {
+    for note in store.take_notes() {
+        ctx.report
+            .warn(WarningKind::Other, note, Location::default());
+    }
 }
 
 /// Stage size, frame rate, background and version.
@@ -447,8 +468,18 @@ fn folder_of(path: &str) -> &str {
     }
 }
 
-/// Reads every library symbol: the files named by `<symbols><Include>` in
-/// order, then any other `LIBRARY/**/*.xml` (keyed by the name inside).
+/// Library files that `<symbols>` does not list, left for
+/// [`read_unlisted_symbols`] once the scenes are read.
+struct Unlisted {
+    /// Their paths, in store order.
+    files: Vec<String>,
+    /// Load them all: the document has no `<symbols>`, or an `<Include>` was
+    /// not found (its file may be one of these under another name, F03).
+    load_all: bool,
+}
+
+/// Reads the symbol files named by `<symbols><Include>`, in order, and
+/// returns the other `LIBRARY/**/*.xml` files.
 fn read_symbols(
     ctx: &mut Ctx,
     store: &mut Store,
@@ -456,10 +487,11 @@ fn read_symbols(
     doc_file: &str,
     doc: &mut Document,
     symbol_files: &mut HashMap<String, String>,
-) {
+) -> Unlisted {
     ctx.loc = Location::file(doc_file);
     let mut includes = Vec::new();
-    if let Some(symbols) = root.child("symbols") {
+    let listing = root.child("symbols");
+    if let Some(symbols) = listing {
         for inc in &symbols.children {
             match (inc.name.as_str(), inc.attr("href")) {
                 ("Include", Some(href)) if !href.is_empty() => includes.push(href.to_owned()),
@@ -473,6 +505,7 @@ fn read_symbols(
     }
 
     let mut done: HashSet<String> = HashSet::new();
+    let mut missing = false;
     for href in includes {
         let wanted = format!("LIBRARY/{}", normalize(&href));
         let found = store
@@ -481,11 +514,14 @@ fn read_symbols(
             .map(str::to_owned);
         match found {
             Some(path) => {
-                if done.insert(path.clone()) {
-                    read_symbol_file(ctx, store, &path, true, doc, symbol_files);
+                if done.insert(path.clone())
+                    && let Some(root) = load_symbol_xml(ctx, store, &path)
+                {
+                    add_symbol(ctx, &path, &root, Listed::Yes, doc, symbol_files);
                 }
             }
             None => {
+                missing = true;
                 ctx.loc = Location::file(doc_file);
                 ctx.warn(
                     WarningKind::MissingItem,
@@ -495,7 +531,7 @@ fn read_symbols(
         }
     }
 
-    let others: Vec<String> = store
+    let files = store
         .paths()
         .iter()
         .filter(|p| {
@@ -504,20 +540,138 @@ fn read_symbols(
         })
         .cloned()
         .collect();
-    for path in others {
-        read_symbol_file(ctx, store, &path, false, doc, symbol_files);
+    Unlisted {
+        files,
+        load_all: listing.is_none() || missing,
     }
 }
 
-/// Reads one `LIBRARY/*.xml` file. `listed` says whether DOMDocument names it.
-fn read_symbol_file(
+/// Reads the library files `<symbols>` does not list.
+///
+/// When [`Unlisted::load_all`] is set, every one is loaded. Otherwise they
+/// are stale entries that Flash CC's incremental saves leave in a `.fla`
+/// (older copies, sometimes under a differently cased name): one is loaded
+/// only when an instance names its symbol and no listed file defines it,
+/// and the others are reported as information and left out.
+fn read_unlisted_symbols(
     ctx: &mut Ctx,
     store: &mut Store,
-    path: &str,
-    listed: bool,
+    unlisted: Unlisted,
     doc: &mut Document,
     symbol_files: &mut HashMap<String, String>,
 ) {
+    let mut candidates: Vec<(String, Option<Node>)> = Vec::new();
+    for path in unlisted.files {
+        let root = load_symbol_xml(ctx, store, &path);
+        if unlisted.load_all {
+            if let Some(root) = root {
+                add_symbol(ctx, &path, &root, Listed::No, doc, symbol_files);
+            }
+        } else {
+            candidates.push((path, root.filter(is_symbol_root)));
+        }
+    }
+    if candidates.is_empty() {
+        return;
+    }
+
+    let mut wanted = HashSet::new();
+    for timeline in doc
+        .scenes
+        .iter()
+        .chain(doc.library.symbols.values().map(|s| &s.timeline))
+    {
+        dangling_names(&doc.library, timeline, &mut wanted);
+    }
+    // Each round loads at least one file, and a loaded symbol may name
+    // further unlisted ones.
+    loop {
+        let mut loaded = false;
+        for (path, root) in &mut candidates {
+            let Some(node) = root.as_ref() else {
+                continue;
+            };
+            if !wanted.contains(&symbol_name(node, path)) {
+                continue;
+            }
+            if let Some(name) = add_symbol(ctx, path, node, Listed::Needed, doc, symbol_files) {
+                wanted.remove(&name);
+                if let Some(symbol) = doc.library.symbols.get(&name) {
+                    dangling_names(&doc.library, &symbol.timeline, &mut wanted);
+                }
+            }
+            *root = None;
+            loaded = true;
+        }
+        if !loaded {
+            break;
+        }
+    }
+    for (path, root) in &candidates {
+        let Some(node) = root else { continue };
+        ctx.loc = Location::file(path);
+        ctx.warn(
+            WarningKind::Info,
+            format!(
+                "this file is not listed in DOMDocument.xml and nothing uses its symbol '{}' \
+                 (a stale entry left by an incremental save); it is left out",
+                symbol_name(node, path)
+            ),
+        );
+    }
+}
+
+/// Adds to `out` every symbol name an instance in `timeline` uses that
+/// `library` does not hold.
+fn dangling_names(library: &Library, timeline: &Timeline, out: &mut HashSet<String>) {
+    fn walk(library: &Library, elements: &[Element], out: &mut HashSet<String>) {
+        for element in elements {
+            match element {
+                Element::Instance(inst) if !library.symbols.contains_key(&inst.library_item) => {
+                    out.insert(inst.library_item.clone());
+                }
+                Element::Group(group) => walk(library, &group.members, out),
+                _ => {}
+            }
+        }
+    }
+    for layer in &timeline.layers {
+        for frame in &layer.frames {
+            walk(library, &frame.elements, out);
+        }
+    }
+}
+
+/// Whether DOMDocument lists a symbol file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Listed {
+    /// Named by an `<Include>`.
+    Yes,
+    /// Not listed, loaded because `<symbols>` is absent or incomplete.
+    No,
+    /// Not listed, loaded because an instance uses its symbol.
+    Needed,
+}
+
+/// Whether a parsed library file holds a symbol.
+fn is_symbol_root(root: &Node) -> bool {
+    root.name == "DOMSymbolItem" || root.name == "DOMComponentItem"
+}
+
+/// The symbol's name: its `name` attribute, or the file name without
+/// `LIBRARY/` and `.xml`.
+fn symbol_name(root: &Node, path: &str) -> String {
+    Ctx::text(root, "name").unwrap_or_else(|| {
+        path.strip_prefix("LIBRARY/")
+            .unwrap_or(path)
+            .trim_end_matches(".xml")
+            .to_owned()
+    })
+}
+
+/// Reads and parses one `LIBRARY/*.xml` file; `None` (with a warning) when
+/// it cannot be read or is not well-formed.
+fn load_symbol_xml(ctx: &mut Ctx, store: &mut Store, path: &str) -> Option<Node> {
     ctx.loc = Location::file(path);
     let bytes = match store.read(path) {
         Ok(b) => b,
@@ -526,11 +680,11 @@ fn read_symbol_file(
                 WarningKind::MissingItem,
                 format!("cannot read the symbol file ({e}); it is skipped"),
             );
-            return;
+            return None;
         }
     };
-    let root = match xml::parse(&bytes) {
-        Ok(r) => r,
+    match xml::parse(&bytes) {
+        Ok(r) => Some(r),
         Err(e) => {
             ctx.warn(
                 WarningKind::Other,
@@ -539,12 +693,26 @@ fn read_symbol_file(
                     e.position, e.message
                 ),
             );
-            return;
+            None
         }
-    };
+    }
+}
+
+/// Adds the symbol held by the parsed file `root` (read from `path`) to the
+/// library. Returns its name, or `None` when the file holds no symbol or
+/// the name is taken.
+fn add_symbol(
+    ctx: &mut Ctx,
+    path: &str,
+    root: &Node,
+    listed: Listed,
+    doc: &mut Document,
+    symbol_files: &mut HashMap<String, String>,
+) -> Option<String> {
+    ctx.loc = Location::file(path);
     let is_component = root.name == "DOMComponentItem";
-    if root.name != "DOMSymbolItem" && !is_component {
-        if listed {
+    if !is_symbol_root(root) {
+        if listed == Listed::Yes {
             ctx.warn(
                 WarningKind::UnknownElement,
                 format!(
@@ -553,49 +721,61 @@ fn read_symbol_file(
                 ),
             );
         }
-        return;
+        return None;
     }
-    if !listed {
-        ctx.warn(
+    match listed {
+        Listed::Yes => {}
+        Listed::No => ctx.warn(
             WarningKind::Other,
             "this symbol file is not listed in DOMDocument.xml; it is loaded anyway",
+        ),
+        Listed::Needed => ctx.warn(
+            WarningKind::Other,
+            "this symbol file is not listed in DOMDocument.xml; it is loaded because an \
+             instance uses its symbol",
+        ),
+    }
+    let name = symbol_name(root, path);
+    if Ctx::text(root, "name").is_none() {
+        ctx.warn(
+            WarningKind::BadValue,
+            format!("the symbol has no name; '{name}' (from the file name) is used"),
         );
     }
-    let name = match Ctx::text(&root, "name") {
-        Some(n) => n,
-        None => {
-            let stem = path
-                .strip_prefix("LIBRARY/")
-                .unwrap_or(path)
-                .trim_end_matches(".xml")
-                .to_owned();
-            ctx.warn(
-                WarningKind::BadValue,
-                format!("the symbol has no name; '{stem}' (from the file name) is used"),
-            );
-            stem
-        }
-    };
     if doc.library.symbols.contains_key(&name) {
         ctx.warn(
             WarningKind::BadValue,
             format!("another symbol is already named '{name}'; this one is skipped"),
         );
-        return;
+        return None;
     }
     ctx.loc.timeline = Some(TimelineRef::Symbol(name.clone()));
-    ctx.check_children(&root, &["timeline", "dataBindingXML", "persistentData"]);
+    ctx.check_children(root, &["timeline", "dataBindingXML", "persistentData"]);
 
     let mut kind = symbol_kind(ctx, root.attr("symbolType"));
+    let mut linkage = read_linkage(ctx, root);
     if is_component {
+        kind = SymbolKind::MovieClip;
+        let as3 = root
+            .attr("requiredMinimumASVersion")
+            .and_then(parse_u32)
+            .is_some_and(|v| v >= 3);
+        let class = linkage.as_mut().and_then(|l| l.class_name.take_if(|_| as3));
         ctx.warn(
             WarningKind::Unsupported,
-            "a component is read as a plain movie clip; its code is not included",
+            match class {
+                // Its class is ActionScript 3 code that cannot be compiled.
+                Some(class) => format!(
+                    "an ActionScript 3 component is read as a plain movie clip; its class \
+                     '{class}' is left out"
+                ),
+                None => {
+                    "a component is read as a plain movie clip; its code is not included".to_owned()
+                }
+            },
         );
-        kind = SymbolKind::MovieClip;
     }
-    let linkage = read_linkage(ctx, &root);
-    let scale9 = read_scale9(ctx, &root);
+    let scale9 = read_scale9(ctx, root);
     let timeline = match root.child("timeline").and_then(|t| t.child("DOMTimeline")) {
         Some(t) => read_timeline(ctx, t),
         None => {
@@ -610,7 +790,7 @@ fn read_symbol_file(
     doc.library.symbols.insert(
         name.clone(),
         Symbol {
-            name,
+            name: name.clone(),
             kind,
             timeline,
             linkage,
@@ -618,6 +798,7 @@ fn read_symbol_file(
         },
     );
     ctx.loc.timeline = None;
+    Some(name)
 }
 
 /// The 9-slice grid: `scaleGridLeft/Right/Top/Bottom` in pixels (schema), or

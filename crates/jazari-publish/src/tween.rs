@@ -84,6 +84,28 @@ pub fn tweened_state(
     }
 }
 
+/// The PlaceObject2 `ratio` of a shape tween's morph `step` frames after its
+/// keyframe, where the next keyframe is `steps` frames after it.
+///
+/// Flash 8 uses the motion tween's progress for shape tweens too: the 16.16
+/// value of [`ease`]'s classic ease (or custom curve) over `round(k·65536/n)`,
+/// with the same XFL ease sign ([`ease::ide_ease`]). All 365 ratios of the
+/// `shapetweens` and `shapetween-probes` fixtures agree. `timing` carries
+/// the shape tween's `ease` and `custom_ease`; its other fields are unused.
+/// Step 0 gives 0; the result is clamped to the `u16` the tag stores.
+pub fn shape_ratio(timing: &MotionTween, step: u32, steps: u32) -> u16 {
+    if steps == 0 || step == 0 {
+        return 0;
+    }
+    let r = ease::progress(timing, step, steps) * 65536.0;
+    if r.is_finite() {
+        // Clamped to the u16 range first, so the cast is exact.
+        r.round().clamp(0.0, f64::from(u16::MAX)) as u16
+    } else {
+        0
+    }
+}
+
 /// Interpolates two colour effects at progress `q`, in the SWF's own units
 /// (multipliers in 1/256, offsets in whole colour units), rounding halves
 /// up. The result converts back to exactly those numbers.

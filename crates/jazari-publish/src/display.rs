@@ -50,6 +50,9 @@ pub enum IdentKind {
     Scene(usize),
     /// A run of shapes (swapped with *Replace* when it changes).
     Shape,
+    /// A shape tween's morph (swapped with *Replace* when the next tween of
+    /// a chain starts; never continued by a plain shape).
+    Morph,
     /// A text or another character that is identical only to itself.
     Unique(CharacterId),
     /// A symbol instance.
@@ -97,6 +100,9 @@ pub struct DisplayItem {
     pub blend: BlendMode,
     /// cacheAsBitmap.
     pub cache: bool,
+    /// Morph ratio (morph shapes only): written when it changes or the
+    /// character does, and on a first placement unless it is 0.
+    pub ratio: Option<u16>,
 }
 
 impl DisplayItem {
@@ -115,6 +121,7 @@ impl DisplayItem {
             filters: Vec::new(),
             blend: BlendMode::Normal,
             cache: false,
+            ratio: None,
         }
     }
 }
@@ -222,7 +229,8 @@ fn place(new: &DisplayItem) -> PlaceOp {
         cxform: (new.cxform != ColorTransform::IDENTITY).then_some(new.cxform),
         name: new.name.clone(),
         clip_depth: new.clip_depth,
-        ratio: None,
+        // Flash 8 writes no ratio when a morph is placed at its start.
+        ratio: new.ratio.filter(|r| *r != 0),
         clip_actions: new.clip_actions.clone().filter(|a| !a.is_empty()),
         filters: (!new.filters.is_empty()).then(|| new.filters.clone()),
         blend: (new.blend != BlendMode::Normal).then_some(new.blend),
@@ -243,7 +251,11 @@ fn modify(old: &DisplayItem, new: &DisplayItem) -> Option<PlaceOp> {
         cxform: (old.cxform != new.cxform).then_some(new.cxform),
         name: None,
         clip_depth: None,
-        ratio: None,
+        // A morph swapped for the next one of a chain gets its ratio (0)
+        // written, as Flash 8 does.
+        ratio: new
+            .ratio
+            .filter(|r| old.char != new.char || old.ratio != Some(*r)),
         clip_actions: None,
         filters: (old.filters != new.filters).then(|| new.filters.clone()),
         blend: (old.blend != new.blend).then_some(new.blend),
@@ -252,6 +264,7 @@ fn modify(old: &DisplayItem, new: &DisplayItem) -> Option<PlaceOp> {
     let unchanged = action == PlaceObjectAction::Modify
         && op.matrix.is_none()
         && op.cxform.is_none()
+        && op.ratio.is_none()
         && op.filters.is_none()
         && op.blend.is_none()
         && op.cache.is_none();

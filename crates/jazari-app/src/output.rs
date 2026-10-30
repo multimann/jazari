@@ -1,7 +1,11 @@
 //! The Output panel's log: traces, player messages, the import report and
 //! compiler and publish diagnostics, each with an optional location.
+//!
+//! Entries that say the same thing at different places (an import warning
+//! repeated for every layer it concerns) carry the same *summary*, and the
+//! panel can show them as one group row with a count ([`rows`]).
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 use crate::doc::DocLocation;
 
@@ -49,6 +53,9 @@ pub struct Entry {
     pub location: Option<DocLocation>,
     /// How many times in a row the same entry arrived.
     pub repeats: u32,
+    /// The message without its location. Entries with the same level,
+    /// source and summary can be shown as one group.
+    pub summary: Option<String>,
 }
 
 impl Entry {
@@ -60,6 +67,7 @@ impl Entry {
             text: text.into(),
             location: None,
             repeats: 1,
+            summary: None,
         }
     }
 
@@ -68,11 +76,19 @@ impl Entry {
         self.location = location;
         self
     }
+
+    /// The same entry with `summary`, its message without the location.
+    pub fn grouped(mut self, summary: impl Into<String>) -> Self {
+        self.summary = Some(summary.into());
+        self
+    }
 }
 
-/// Which entries the panel shows.
+/// Which entries the panel shows, and how.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Filter {
+    /// Show entries with the same summary as one group row.
+    pub grouped: bool,
     /// Movie traces.
     pub traces: bool,
     /// Information.
@@ -86,6 +102,7 @@ pub struct Filter {
 impl Default for Filter {
     fn default() -> Self {
         Self {
+            grouped: true,
             traces: true,
             info: true,
             warnings: true,
@@ -165,6 +182,71 @@ impl OutputLog {
     }
 }
 
+/// One row of the Output panel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Row {
+    /// An entry on its own: its index in the log.
+    Entry(usize),
+    /// Entries with the same level, source and summary, shown once: their
+    /// indices, oldest first (at least two).
+    Group(Vec<usize>),
+    /// An entry listed under its expanded group.
+    Member(usize),
+}
+
+/// The rows for the log entries at `visible` (indices, oldest first). With
+/// `grouped`, entries that share level, source and summary become one
+/// [`Row::Group`] where the first of them is, followed by its members when
+/// `expanded` says so for the group's first entry.
+pub fn rows(
+    log: &OutputLog,
+    visible: &[usize],
+    grouped: bool,
+    expanded: impl Fn(&Entry) -> bool,
+) -> Vec<Row> {
+    if !grouped {
+        return visible.iter().map(|&i| Row::Entry(i)).collect();
+    }
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    let mut slot_of: HashMap<(Level, Source, &str), usize> = HashMap::new();
+    // Per visible entry: its group's slot, if it has a summary.
+    let mut slots = Vec::with_capacity(visible.len());
+    for &i in visible {
+        let slot = log.get(i).and_then(|e| {
+            let summary = e.summary.as_deref()?;
+            let slot = *slot_of
+                .entry((e.level, e.source, summary))
+                .or_insert_with(|| {
+                    groups.push(Vec::new());
+                    groups.len() - 1
+                });
+            groups[slot].push(i);
+            Some(slot)
+        });
+        slots.push(slot);
+    }
+    let mut out = Vec::with_capacity(visible.len());
+    for (&i, slot) in visible.iter().zip(slots) {
+        let Some(slot) = slot else {
+            out.push(Row::Entry(i));
+            continue;
+        };
+        let members = &groups[slot];
+        if members.first() != Some(&i) {
+            continue;
+        }
+        if members.len() == 1 {
+            out.push(Row::Entry(i));
+            continue;
+        }
+        out.push(Row::Group(members.clone()));
+        if log.get(i).is_some_and(&expanded) {
+            out.extend(members.iter().map(|&m| Row::Member(m)));
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -190,6 +272,53 @@ mod tests {
         }
         assert_eq!(log.len(), MAX_ENTRIES);
         assert_eq!(log.get(0).map(|e| e.text.as_str()), Some("5"));
+    }
+
+    #[test]
+    fn entries_with_the_same_summary_are_grouped() {
+        let mut log = OutputLog::default();
+        let warn = |text: &str, summary: &str| {
+            Entry::new(Level::Warning, Source::Import, text).grouped(summary)
+        };
+        log.push(warn("a: guide ignored", "guide ignored")); // 0
+        log.push(Entry::new(Level::Info, Source::App, "opened")); // 1
+        log.push(warn("b: guide ignored", "guide ignored")); // 2
+        log.push(warn("c: stale file", "stale file")); // 3
+        log.push(warn("d: guide ignored", "guide ignored")); // 4
+        log.push(
+            Entry::new(Level::Error, Source::Publish, "e: guide ignored").grouped("guide ignored"),
+        ); // 5
+        let all: Vec<usize> = (0..log.len()).collect();
+        assert_eq!(
+            rows(&log, &all, true, |_| false),
+            [
+                Row::Group(vec![0, 2, 4]),
+                Row::Entry(1),
+                Row::Entry(3),
+                Row::Entry(5)
+            ]
+        );
+        assert_eq!(
+            rows(&log, &all, true, |e| e.summary.as_deref()
+                == Some("guide ignored")),
+            [
+                Row::Group(vec![0, 2, 4]),
+                Row::Member(0),
+                Row::Member(2),
+                Row::Member(4),
+                Row::Entry(1),
+                Row::Entry(3),
+                Row::Entry(5)
+            ]
+        );
+        assert_eq!(
+            rows(&log, &[2, 3], true, |_| false),
+            [Row::Entry(2), Row::Entry(3)]
+        );
+        assert_eq!(
+            rows(&log, &[0, 1], false, |_| true),
+            [Row::Entry(0), Row::Entry(1)]
+        );
     }
 
     #[test]

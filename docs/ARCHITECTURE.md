@@ -27,12 +27,18 @@ A vertical slice through every layer of the tool:
    published as glyph runs (DefineFont3 + DefineText), so it renders correctly
    in Flash Player 8 and in Ruffle.
 
-Out of scope for M1 (warn, never crash): editing tools, saving XFL, shape
-tweens (publish keyframes only), motion guides (tween without the path),
+Out of scope for M1 (warn, never crash): editing tools, saving XFL, motion
+guides (the tween moves in a straight line; each guided tween is reported),
 sounds, video, camera/layer depth, IK, Arabic in dynamic/input text, AS2
-classes from external `.as` files (best effort). Scene gotos are resolved at
-compile time as Flash 8 does (section 6, Scenes); computed frames
+classes from external `.as` files (best effort), ActionScript 3 (scripts of
+an AS3 document that happen to parse as AS2 are compiled, the others are
+skipped under one summary diagnostic). Scene gotos are resolved at compile
+time as Flash 8 does (section 6, Scenes); computed frames
 (`gotoAndPlay(expr)`) carry the scene bias, which is unverified against Flash.
+
+Added after M1: shape tweens, published as Flash 8 publishes them (section 6,
+Shape tweens), and the reading of real Flash CC and Animate files (section 5,
+Real Flash CC and Animate files).
 
 ## 2. Hard constraints
 
@@ -167,7 +173,16 @@ pub struct MotionTween { pub ease: f64 /* -100..100 */, pub custom_ease: Option<
                          pub rotate: RotateMode, pub rotate_times: u32, pub scale: bool,
                          pub orient_to_path: bool, pub sync: bool, pub snap: bool }
 pub enum RotateMode { Auto, None, Clockwise, CounterClockwise }
-pub struct ShapeTween { pub ease: f64, pub blend: String }
+pub struct ShapeTween { pub ease: f64 /* raw XFL, as MotionTween::ease */,
+                        pub custom_ease: Option<Vec<[f64; 2]>>, pub blend: String,
+                        pub morph: Option<MorphShape> }   // <MorphShape>: the stored correspondence
+pub struct MorphShape { pub segments: Vec<MorphSegment>, pub hints: Vec<MorphHint> }
+pub struct MorphSegment { pub start_a: Pt, pub start_b: Pt,          // twips (XFL value x 256)
+                          pub fill_index: [i32; 2], pub stroke_index: [i32; 2],  // as written, -1 = none
+                          pub curves: Vec<MorphCurve> }
+pub struct MorphCurve { pub control_a: Pt, pub anchor_a: Pt, pub control_b: Pt, pub anchor_b: Pt,
+                        pub is_line: bool }
+pub struct MorphHint { pub start: Pt, pub end: Pt }                 // read as plain twips (unverified)
 pub enum Element {
     Shape(Shape), Group(Group), Instance(SymbolInstance), Bitmap(BitmapInstance),
     Text(TextElement), Unsupported { tag: String },
@@ -214,13 +229,116 @@ pub struct Rgba { pub r: u8, pub g: u8, pub b: u8, pub a: u8 }
 ```
 
 The reader returns `(Document, ImportReport)`. `ImportReport` lists warnings
-with a location: file, scene/symbol, layer, frame and element path. It never
-aborts on unknown content: unknown elements become `Element::Unsupported`,
-unknown layer types `LayerKind::Other`, unknown tweens `Tween::Other`.
-`keyMode` is opaque: derive tween semantics from `tweenType` and explicit
-attributes only. Bitmaps from `bin/*.dat` are decoded per JPEXS's format,
-including the versioned lossless header (see `docs/research/xfl-format.md`,
-corrections F24 and the missed point about `.dat` versions).
+with a location (file, scene/symbol, layer, frame and element path) and a
+kind; `WarningKind::Info` marks entries where nothing the document shows was
+lost, and the app and the CLI show those at Info level. It never aborts on
+unknown content: unknown elements become `Element::Unsupported`, unknown
+layer types `LayerKind::Other`, unknown tweens `Tween::Other`. `keyMode` is
+opaque: derive tween semantics from `tweenType` and explicit attributes
+only, with one exception: an absent `motionTweenRotate` is *auto* when
+`keyMode` has bit `0x0400` and *none* otherwise (Flash CC leaves out its
+default, auto; JPEXS always writes the attribute). Bitmaps from `bin/*.dat`
+are decoded per JPEXS's format, including the versioned lossless header (see
+`docs/research/xfl-format.md`, corrections F24 and the missed point about
+`.dat` versions).
+
+- **Edges.** The `edges` attribute holds the quadratic path that Flash
+  publishes. An `<Edge>` with only a `cubics` attribute (Animate's editor
+  copy of a cubic curve; the grammar is in `reader/edges/cubics.rs`) is
+  decoded too. Animate's own quadratic list after the cubic (`q` = a point
+  on the curve, `Q` = a control point) is used, with its ends snapped to the
+  cubic's within 1 twip; when it is missing or inconsistent, our own
+  subdivision stays within 0.5 twip of the cubic (reported as Info, for
+  drawn edges only; hostile data it cannot keep within that, absurd
+  coordinates or more curves than its piece budget, is reported as a
+  warning). When an Edge has both attributes, `edges` wins. In
+  Flash CC files these cubic Edges carry no style, so they are kept in the
+  model but never drawn.
+- **Shape tweens.** `<MorphShape>` is read into `ShapeTween::morph`. Its
+  points use the edge number syntax, but the value is twips / 256
+  (`#FFFFFE.0C` is −500 twips), so research note F34 ("in twips") is off by
+  a factor of 256. A point that cannot be read drops the whole
+  correspondence, with one warning. `DOMFrame@acceleration` carries the ease
+  with the same sign as for motion tweens; `MorphShape@acceleration` is
+  ignored.
+- **The ease sign** is decided in one place, `jazari_xfl::model::ide_ease()`.
+  Everything that shows or interpolates an ease goes through it.
+- **Names.** Flash CC writes `<` and `>` in symbol, timeline and file names
+  as the literal text `&#060` and `&#062` (no semicolon).
+  `model::display_name()` decodes them for display; the stored name stays
+  the key, because instances refer to it verbatim.
+- **Archives.** A `.fla` is opened from its central directory, and its local
+  headers are walked as well. Entries that the directory holds but does not
+  count are added back; an archive with no readable directory opens from its
+  local headers (the later copy of a name wins); an entry that the directory
+  points to wrongly is read from its local header. Local entries that the
+  directory does not list are incremental-save leftovers and are ignored.
+  Each repair is reported. A `DOMDocument.xml` that cannot be read is fatal
+  (`Error::Entry`, which names the entry inside the archive).
+- **Library files that `DOMDocument.xml` does not list.** When `<symbols>`
+  exists and every Include was found, such a file is loaded only if an
+  instance names its symbol and nothing else defines it; the others are
+  stale entries left by incremental saves and are reported as Info. Without
+  `<symbols>`, or when an Include is missing (the renamed-file case, F03),
+  every unlisted file is loaded as before.
+- **Motion guides.** Each classic tween on a guided layer whose guide holds
+  a path at the tween's first frame is reported once (`reader/guides.rs`).
+- **3D.** The "3D transforms are ignored" warning needs a non-zero
+  `rotationX/Y/Z`, `z` or `centerPoint3DZ`, or a `matrix3D`.
+  `centerPoint3DX/Y`, which Flash CC writes on ordinary 2D instances, do not
+  count.
+- **ActionScript 3 components** (`DOMComponentItem` with
+  `requiredMinimumASVersion` 3 or more) have their linkage class dropped,
+  with a warning: an AS3 class cannot be compiled.
+
+### Real Flash CC and Animate files
+
+The fixtures are Flash 8 documents converted by JPEXS. A private Animate CC
+sample (a real lesson, never committed; its `creatorInfo` names Flash
+Professional CC 13.0, `xflVersion` 2.3) is the evidence for what the Adobe
+tools themselves write. Opt-in tests read the folder named by
+`JAZARI_SAMPLES` and skip when it is unset; they never name a file, and
+their renders and notes go under `target/`. What it showed:
+
+- **Incremental saves leave garbage in the ZIP**: library files that
+  `<symbols>` does not list (older ones, one a case variant of a listed file
+  name), an old `.xfl` marker next to the current one, a duplicated
+  `mimetype` local entry, and an end-of-central-directory record whose
+  directory size is one record too large (Python's and Java's ZIP readers
+  refuse the file). No entry uses a data descriptor.
+- **Cubic edges** are separate, style-less `<Edge cubics>` elements next to
+  the styled `edges` Edges that draw the same curves (97% of their quadratic
+  pieces equal those exactly). None has both attributes.
+- **Classic tweens** are written `tweenType="motion" motionTweenSnap="true"
+  keyMode="22017"`, with `acceleration` only when it is not zero and
+  `motionTweenRotate` only when it is not auto. Shape tweens have
+  `keyMode="17922"` and a `<MorphShape>` in decimal twips / 256, which
+  equals the morphs of the sample's own Animate-published SWF.
+- **Groups**: scene-timeline groups have no matrix; symbol-file groups often
+  have one, but a single member's matrix always equals it (section 6,
+  Groups). A merge-mode raw shape is listed first among its siblings (JPEXS
+  lists it last).
+- **No real 3D**: `centerPoint3DX/Y` appear on ordinary instances and equal
+  the matrix translation when there is no transformation point.
+- **Motion guides**: a guide layer holds one stroked path
+  (`isFloating="true"`), and the guided layers point to it through
+  `parentLayerIndex`.
+- **Colour effects and filters** write only non-default attributes
+  (brightness alone, an alpha multiplier alone; a drop shadow without angle
+  or strength; `quality="3"` explicitly).
+- **Bitmaps**: JPEGs are stored as baseline JPEG plus the 16-byte bounds
+  trailer; both lossless `.dat` formats (32-bit premultiplied, 8-bit
+  palette) occur and decode correctly.
+- **ActionScript 3**: frame scripts are plain AS3, and only the two unused
+  AS3 components carry linkage. Flash 8 reports such scripts with one error
+  per line and writes an empty DoAction for each script that fails.
+
+The sample also gives a Flash 8 oracle for static frames: converted to a
+Flash 8 FLA by JPEXS and published by Flash 8, five of its root frames
+(filters, blend modes, colour effects, both lossless formats, broken-apart
+Arabic text) render pixel-identical to ours. That conversion does not
+interpolate the translation of many of its tweens, so it is not used to
+calibrate motion.
 
 Helper functions live with the model: `Timeline::frame_count()`,
 `Layer::frame_at(i) -> Option<&Frame>` (the keyframe span containing `i`),
@@ -275,10 +393,14 @@ Rules (details and citations in `docs/research/swf-writer.md`):
 - **Groups** are flattened into their parent. In the XFL that JPEXS writes, a
   `DOMGroup` has no matrix and every member's matrix already includes all
   enclosing group transforms (`tests/fixtures/groups`), so member matrices
-  are used as they are and never composed with a group matrix. A merge-mode
-  raw shape, listed last by JPEXS, is drawn underneath its siblings, as Flash
-  draws it. Grouped shapes have their transform baked into the edges and are
-  placed with the identity matrix, as Flash 8 does.
+  are used as they are and never composed with a group matrix. A private
+  Animate CC sample agrees: its scene-timeline groups have no matrix, and
+  its symbol-file groups often have one, but every single member's matrix
+  equals its group's, so the group matrix is redundant and composing would
+  apply it twice. A merge-mode raw shape, listed last by JPEXS and first in
+  that sample, is drawn underneath its siblings, as Flash draws it. Grouped
+  shapes have their transform baked into the edges and are placed with the
+  identity matrix, as Flash 8 does.
 - **Motion tweens.** Place on the keyframe, then one Modify per in-between
   frame. Interpolate in `f64`, decomposing into scale, skew, rotation and
   translation with the rotate mode and times, and round once to twips and
@@ -291,7 +413,43 @@ Rules (details and citations in `docs/research/swf-writer.md`):
   moves on a straight line; rotate *none* does not rotate; colour keyframes
   are rounded to SWF units before interpolating; filter lists are aligned
   like a diff by kind. The XFL-to-ease sign mapping lives in one place,
-  `tween::ide_ease()` (JPEXS writes the sign flipped).
+  `jazari_xfl::model::ide_ease()`, which `tween::ide_ease()` calls (JPEXS
+  writes the sign flipped).
+- **Shape tweens** (`src/morph/`, `tests/fixtures/shapetweens` and
+  `shapetween-probes`, MANIFEST "How Flash 8 publishes shape tweens"):
+  - One DefineMorphShape per tween span, or DefineMorphShape2 when a
+    keyframe edge under it is stroked. Start = the tween keyframe's shapes,
+    end = the next keyframe's, in the timeline's coordinates; placed with
+    the identity matrix (or a flattened graphic's instance matrix). Every
+    span gets its own character (never deduplicated).
+  - **Geometry comes from the XFL `<MorphShape>`**, the correspondence the
+    authoring tool computed (Flash 8 recomputes the same one; all 38 fixture
+    morphs and the 4 of a private Animate CC sample equal it). One
+    StyleChange per segment and one edge pair per `MorphCurves`; a side is
+    straight when its control point lies within 2 twips of the chord
+    midpoint; `isLine` decides nothing. End records hold moveTo only.
+  - **Styles come from the keyframe edges under each contour**, never from
+    the segment's style indices (JPEXS and Animate number those
+    differently); the morph styles are the distinct (start, end) pairs.
+    Only `fill0` and `line` are written, and only when they change, so a
+    fill contour after a stroke contour is stroked twice, as in Flash 8. A
+    morph without strokes gets one placeholder line style (width 0,
+    transparent black). Pairing: RGBA lerp; a missing stroke is width 0
+    transparent black; caps and joins come from the start stroke; gradient
+    records pair by index, the shorter list padded with its last record;
+    solid → gradient becomes a gradient; the start gradient type wins.
+  - **Ratio** = the classic-tween progress (`tween::shape_ratio`, through
+    `ease::progress`, so the ease sign comes from `ide_ease()`). The first
+    placement has no ratio (ratio 0, even after frame 1); every in-between
+    frame is a move carrying only the ratio; a chained tween is a move
+    with the new character and ratio 0; a static end keyframe gets Remove
+    plus Place; 65535 is never written.
+  - **Without usable stored data** (no `<MorphShape>`, or one whose extents
+    do not match the keyframe edges within 2 twips: stale) our own matching
+    (`morph/matching.rs`) runs, with a warning: its in-between shapes are
+    not Flash's. Keyframes holding anything but shapes, an empty keyframe or
+    a morph that cannot be encoded fall back to keyframes only, with a
+    located diagnostic.
 - **Graphic symbols** are flattened into the parent timeline frame by frame,
   honouring loop, play-once, single-frame and `first_frame`.
 - **Movie clips** become DefineSprite (`num_frames` = number of ShowFrame tags).
@@ -341,7 +499,11 @@ Rules (details and citations in `docs/research/swf-writer.md`):
   `filter::adjust_color_matrix`), equal to Flash 8's to f32 precision.
 - **Frame scripts and handlers** are compiled through `jazari-as2`.
   Diagnostics carry the location (scene/symbol, layer, frame or instance).
-  A failed script is skipped and the publish continues.
+  A failed script is skipped and the publish continues. An error in a
+  linkage class's file is located at the symbol that links it. For an
+  ActionScript 3 document one summary diagnostic comes before the script
+  errors: an error with the count of failed scripts in a release build
+  when some failed, a warning otherwise.
 - **Output.** `PublishOutput.frame_map` has one entry per root SWF frame.
   Diagnostics are `jazari_as2::Diagnostic`, located by `Origin` (timeline =
   scene or symbol path, layer, 0-based keyframe start, instance or element
@@ -475,6 +637,11 @@ pub fn render_offscreen(swf: &[u8], frames: &[u32], scale: f32) -> anyhow::Resul
   Ruffle's WARN-level messages, which never reach the LogBackend.
 - **Repaints.** Request a repaint only while the player is playing or needs a
   render.
+- **One frame in flight.** `PreviewPlayer::render()` puts a render off while
+  the previous one is still being drawn (counted with
+  `queue.on_submitted_work_done`), so at most one frame waits on the
+  device. On a slow software adapter playback keeps its pace and skips
+  frames instead of piling up queued frames and their memory.
 - **Fonts.** Register Noto Sans Arabic as a device font.
 - **Rebuilds.** `catch_unwind` around Ruffle calls. On a panic or a halt,
   rebuild the player instead of poisoning a mutex.
@@ -539,8 +706,12 @@ jazari-cli compare <doc> <reference.swf> <outdir>   # publish, render both, per-
   its cause in the row's note. A row may list stage regions left out of the
   count where our output is right and Flash 8's is not (the text fixture's
   Arabic line); they are drawn blue in the diff panel and reviewed by eye.
-  Groups of fixtures one level down (`tests/fixtures/tween-probes/<name>`)
-  are discovered too.
+  Groups of fixtures one level down (`tests/fixtures/tween-probes/<name>`,
+  `tests/fixtures/shapetween-probes/<name>`) are discovered too.
+- **Opt-in sample tests** read the folder named by `JAZARI_SAMPLES` and skip
+  when it is unset (`jazari-xfl` `tests/samples.rs` and the cubics survey,
+  `jazari-cli` `tests/sample_morphs.rs`). The samples may be private: the
+  tests never name a file, and their output goes under `target/`.
 - **Unit tests** in each crate run without Ruffle.
 
 ## 12. Acceptance for M1
@@ -569,13 +740,28 @@ change behaviour, and are accepted:
 
 - **jazari-xfl.** Lossless `.dat` bitmaps keep Flash's premultiplied plane as
   is (`BitmapData::Rgba { premultiplied: true }`); `MotionTween::ease` is the
-  raw XFL acceleration (the sign is decided in `tween::ide_ease()`); an
-  absent `motionTweenRotate` is *none*. A group member without a matrix
-  cannot be told from one with the identity (no corpus has one).
+  raw XFL acceleration (the sign is decided in `model::ide_ease()`); an
+  absent `motionTweenRotate` is *auto* when `keyMode` has bit `0x0400` and
+  *none* otherwise. Flash CC leaves the attribute out for its default, auto
+  (all 269 such tweens of a private Animate CC sample have keyMode 22017,
+  and Flash 8 rotates them); JPEXS always writes it, so the
+  fixtures are unchanged. A group member without a matrix cannot be told
+  from one with the identity (no corpus has one), so `group.rs` keeps its
+  identity-member fallback, which would be wrong for Flash CC files if it
+  ever fired (members there are absolute; the sample never triggers it).
+- **jazari-xfl, after M1.** `WarningKind::Info` and `Error::Entry` are new
+  (`WarningKind` is not `#[non_exhaustive]`). Style-less `cubics` Edges are
+  kept in the model as edges with no styles (82% of the private sample's
+  edges; the publisher drops them, and the raw `cubics` string is not kept
+  for a future writer). Unlisted library files are read after the scenes,
+  so their warnings come last. Motion-guide tweens are reported in the
+  import report, not as publish diagnostics. `MorphHint` points are read as
+  plain twips, which no Flash output confirms (Flash 8 JSFL cannot add
+  hints, and hints injected through JPEXS are dropped by Flash 8).
 - **jazari-as2.** Every compile runs on its own thread inside
   `catch_unwind`. There is no warnings channel on success, so constructs
   Flash compiles silently (an unknown scene name, for example) are silent
-  here too.
+  here too. Diagnostics read `origin, line L, column C: message`.
 - **jazari-text.** Only multi-line static text wraps; vertical metrics come
   from OS/2 (typo when `USE_TYPO_METRICS`, else win); alignment is absolute
   (left is the left edge even for right-to-left paragraphs); letter spacing
@@ -583,14 +769,27 @@ change behaviour, and are accepted:
   it unjoined, left to right.
 - **jazari-preview.** `is_halted()` covers both halts and crashes; halts are
   not rebuilt automatically. Offscreen frame N means N `run_frame` calls, so
-  timers do not fire offscreen.
+  timers do not fire offscreen. `render()` may put a frame off while one is
+  in flight (section 9); `repaint_after()` then asks again after 100 ms.
+  New API: `frames_in_flight()`, `renders_deferred()`, `root_playing()`.
 - **jazari-publish.** Shapes equal up to scale are not shared as Flash 8
   shares them (a few anti-aliasing pixels, masks fixture); selectable,
   linked and device-font static text stay glyph runs where Flash 8 turns
   them into DefineEditText (reported as Info); `omit_trace` is not
-  supported (Info).
+  supported (Info). Shape tweens (after M1): Flash 8 merges the
+  static raw shapes of several layers whose tweens end on the same frame
+  into one DefineShape, we keep one character per layer (same pixels); a
+  mitred stroke grows a DefineMorphShape2's start bounds by half its width,
+  where Flash 8 grows them by the full width (bounds only); edge records use
+  minimal bit widths, so `endEdgesOffset` can be a byte smaller than Flash's
+  (equal records); a button state frame inside a shape tween shows the
+  morph's start pose (DefineButton2 records carry no ratio).
 - **jazari-app.** `--frame N` is a root frame of the movie and opens the
   scene that holds it. Hidden developer flags (`--test-movie`, `--test-swf`,
   `--stage-swf`, `--select-layer`, `--open-menu`, `--show-about`,
   `--dump-output`, `--screenshot-delay`, `--publish-to`) drive the app for
-  automatic CPU-only checks. A Window menu toggles panels.
+  automatic CPU-only checks. A Window menu toggles panels. The Output panel
+  groups entries with the same level, source and message into one row with
+  a count (a Group checkbox turns it off). The Test Movie panel ticks before
+  drawing its toolbar and says "Stopped" when the root timeline is stopped.
+  The `--screenshot` wait repaints only when the screenshot is due.

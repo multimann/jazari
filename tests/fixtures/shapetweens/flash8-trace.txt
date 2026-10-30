@@ -1,0 +1,7 @@
+﻿shapetweens: frame 1, morph_mc._currentframe = 1
+morph_mc: frame 1
+shapetweens: frame 8, morph_mc._currentframe = 8
+morph_mc: frame 11
+shapetweens: frame 13, morph_mc._currentframe = 11
+shapetweens: frame 19, morph_mc._currentframe = 11
+shapetweens: frame 24, morph_mc._currentframe = 11

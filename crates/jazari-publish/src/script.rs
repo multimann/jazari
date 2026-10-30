@@ -135,6 +135,29 @@ pub fn register_class(
     frame_actions(ctx, &src, origin, None)
 }
 
+/// Locates a class compile error in the file of a linkage class at the
+/// symbol that names that class, and says so in the message.
+fn attribute_to_symbol(
+    mut d: jazari_as2::Diagnostic,
+    linked: &[(String, String)],
+) -> jazari_as2::Diagnostic {
+    let Some(file) = d.origin.file.as_deref() else {
+        return d;
+    };
+    let file = file.replace('\\', "/");
+    let owner = linked.iter().find(|(class, _)| {
+        let path = format!("{}.as", class.replace('.', "/"));
+        file == path || file.ends_with(&format!("/{path}"))
+    });
+    if let Some((class, symbol)) = owner {
+        if d.origin.timeline.is_none() {
+            d.origin.timeline = Some(symbol.clone());
+        }
+        d.message = format!("linkage class '{class}': {}", d.message);
+    }
+    d
+}
+
 /// The stage build's frame 1 script (`stop()` plus the `jz_goto` callback).
 pub fn stage_hook(ctx: &mut Ctx<'_>) -> Option<Vec<u8>> {
     match jazari_as2::stage_goto_hook() {
@@ -147,12 +170,14 @@ pub fn stage_hook(ctx: &mut Ctx<'_>) -> Option<Vec<u8>> {
 }
 
 /// Compiles the AS2 classes the scripts referenced plus `linked` (linkage
-/// classes) into `__Packages` modules: for each, an empty DefineSprite, its
-/// ExportAssets and its DoInitAction, in the order the modules must run.
-/// Best effort: failures are reported and leave the classes out.
-pub fn class_tags(ctx: &mut Ctx<'_>, linked: &[String]) -> Vec<RawTag> {
+/// classes, each with the symbol that names it) into `__Packages` modules:
+/// for each, an empty DefineSprite, its ExportAssets and its DoInitAction,
+/// in the order the modules must run. Best effort: failures are reported
+/// and leave the classes out; an error in a linkage class's file is located
+/// at the symbol that names it.
+pub fn class_tags(ctx: &mut Ctx<'_>, linked: &[(String, String)]) -> Vec<RawTag> {
     let mut names = ctx.as2.referenced_classes();
-    names.extend(linked.iter().cloned());
+    names.extend(linked.iter().map(|(class, _)| class.clone()));
     names.sort();
     names.dedup();
     if names.is_empty() {
@@ -161,6 +186,10 @@ pub fn class_tags(ctx: &mut Ctx<'_>, linked: &[String]) -> Vec<RawTag> {
     let modules = match ctx.as2.compile_classes(&names) {
         Ok(m) => m,
         Err(diags) => {
+            let diags: Vec<_> = diags
+                .into_iter()
+                .map(|d| attribute_to_symbol(d, linked))
+                .collect();
             ctx.extend(diags);
             return Vec::new();
         }

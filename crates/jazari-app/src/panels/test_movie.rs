@@ -16,6 +16,11 @@ const MAX_STEP: Duration = Duration::from_millis(100);
 
 /// Draws the panel.
 pub fn show(ui: &mut Ui, ws: &mut Workspace, rs: Option<&egui_wgpu::RenderState>) {
+    // Advance first, so the toolbar shows the frame the picture is drawn
+    // from.
+    if ws.movie.status == MovieStatus::Running && rs.is_some() {
+        tick(ws);
+    }
     toolbar(ui, ws);
     ui.separator();
     match ws.movie.status.clone() {
@@ -70,8 +75,12 @@ fn toolbar(ui: &mut Ui, ws: &mut Workspace) {
         }
         ui.separator();
         let status = match player.status() {
-            PlayerStatus::Running if playing => tr!("movie.status_playing"),
-            PlayerStatus::Running => tr!("movie.status_paused"),
+            PlayerStatus::Running if !playing => tr!("movie.status_paused"),
+            // A script stopped the root timeline; clips may still play.
+            PlayerStatus::Running if player.root_playing() == Some(false) => {
+                tr!("movie.status_stopped")
+            }
+            PlayerStatus::Running => tr!("movie.status_playing"),
             PlayerStatus::Halted => tr!("movie.status_halted"),
             PlayerStatus::Crashed => tr!("movie.status_crashed"),
         };
@@ -83,17 +92,25 @@ fn toolbar(ui: &mut Ui, ws: &mut Workspace) {
     });
 }
 
-fn player_view(ui: &mut Ui, ws: &mut Workspace, rs: Option<&egui_wgpu::RenderState>) {
-    let Some(rs) = rs else {
-        centered_message(ui, tr!("render.no_wgpu"), None);
-        return;
-    };
+/// Advances the player by the time since the last tick (at most
+/// [`MAX_STEP`]).
+fn tick(ws: &mut Workspace) {
     let now = Instant::now();
     let dt = ws
         .movie
         .last_tick
         .map_or(Duration::ZERO, |t| now.duration_since(t).min(MAX_STEP));
     ws.movie.last_tick = Some(now);
+    if let Some(player) = ws.movie.player.as_mut() {
+        player.tick(dt);
+    }
+}
+
+fn player_view(ui: &mut Ui, ws: &mut Workspace, rs: Option<&egui_wgpu::RenderState>) {
+    let Some(rs) = rs else {
+        centered_message(ui, tr!("render.no_wgpu"), None);
+        return;
+    };
     let Some(player) = ws.movie.player.as_mut() else {
         return;
     };
@@ -109,7 +126,6 @@ fn player_view(ui: &mut Ui, ws: &mut Workspace, rs: Option<&egui_wgpu::RenderSta
         (size.y * ppp).round() as u32,
         ppp,
     );
-    player.tick(dt);
     player.render();
     let texture = player.egui_texture(rs);
     let response = ui.add(

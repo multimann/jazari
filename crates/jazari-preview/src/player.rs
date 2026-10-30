@@ -2,6 +2,7 @@
 
 use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -34,6 +35,15 @@ pub const GOTO_CALLBACK: &str = "jz_goto";
 /// The URL the movie is loaded from. A `file://` URL gives the local
 /// sandbox, as Flash's Test Movie does.
 pub(crate) const MOVIE_URL: &str = "file:///jazari/preview.swf";
+
+/// Most frames queued on the device at once. A software adapter can take
+/// seconds to draw a frame with filters; queueing a new frame every tick
+/// behind it made the queue, and the memory it holds, grow without bound.
+const MAX_FRAMES_IN_FLIGHT: usize = 1;
+
+/// How long [`PreviewPlayer::repaint_after`] asks the host to wait before
+/// trying again while a frame is still being drawn.
+const BUSY_RETRY: Duration = Duration::from_millis(100);
 
 /// How a player is configured. Kept across rebuilds.
 #[derive(Debug, Clone, PartialEq)]
@@ -113,6 +123,10 @@ pub struct PreviewPlayer {
     texture: wgpu::Texture,
     view: wgpu::TextureView,
     generation: u64,
+    /// Frames submitted to the device and not finished (from the target).
+    in_flight: Arc<AtomicUsize>,
+    /// Renders put off because a frame was still in flight.
+    renders_deferred: u64,
     size_px: (u32, u32),
     ppp: f32,
     playing: bool,
@@ -164,6 +178,8 @@ impl PreviewPlayer {
             texture: built.texture,
             view: built.view,
             generation: built.generation,
+            in_flight: built.in_flight,
+            renders_deferred: 0,
             size_px,
             ppp,
             playing: true,
@@ -188,15 +204,45 @@ impl PreviewPlayer {
 
     /// Renders the current frame into the texture if anything changed.
     ///
+    /// A frame is never queued behind one the device has not finished: the
+    /// render is put off (the texture keeps the last finished frame) and
+    /// happens on a later call. Playback keeps its pace; on a slow software
+    /// adapter the picture skips frames instead of falling behind.
+    ///
     /// On eframe's shared device, call it inside `App::ui`, so Ruffle's
     /// commands reach the queue before egui's.
     pub fn render(&mut self) {
+        if self.busy() {
+            self.renders_deferred += 1;
+            return;
+        }
         let dirty = std::mem::take(&mut self.dirty);
         self.call("rendering", |p| {
             if dirty || p.needs_render() {
                 p.render();
             }
         });
+    }
+
+    /// Whether a frame is still being drawn, after polling the device once
+    /// (without blocking) so finished frames are counted.
+    fn busy(&self) -> bool {
+        if self.in_flight.load(Ordering::Acquire) < MAX_FRAMES_IN_FLIGHT {
+            return false;
+        }
+        let _ = self.descriptors.device.poll(wgpu::PollType::Poll);
+        self.in_flight.load(Ordering::Acquire) >= MAX_FRAMES_IN_FLIGHT
+    }
+
+    /// Frames submitted to the device that it has not finished drawing (at
+    /// most one; see [`render`](PreviewPlayer::render)).
+    pub fn frames_in_flight(&self) -> usize {
+        self.in_flight.load(Ordering::Acquire)
+    }
+
+    /// How many renders were put off because a frame was still being drawn.
+    pub fn renders_deferred(&self) -> u64 {
+        self.renders_deferred
     }
 
     /// Runs exactly one frame, even while paused, and marks it for
@@ -326,16 +372,38 @@ impl PreviewPlayer {
         player.try_lock().ok()?.current_frame()
     }
 
-    /// When the host should repaint: `Some(ZERO)` when a render is pending,
-    /// the time until the next frame while playing, and `None` when nothing
-    /// will change by itself (paused, halted with nothing to draw, crashed).
+    /// Whether the root timeline's playhead moves, if known: `false` once a
+    /// script stopped it, even while the player itself plays (its clips
+    /// and scripts keep running).
+    pub fn root_playing(&mut self) -> Option<bool> {
+        self.call("reading the playhead", |p| {
+            p.mutate_with_update_context(|ctx| {
+                ctx.stage
+                    .root_clip()
+                    .and_then(|root| root.as_movie_clip())
+                    .map(|clip| clip.playing())
+            })
+        })
+        .flatten()
+    }
+
+    /// When the host should repaint: `Some(ZERO)` when a render is pending
+    /// (a short delay instead while the device is still drawing the last
+    /// frame), the time until the next frame while playing, and `None` when
+    /// nothing will change by itself (paused, halted with nothing to draw,
+    /// crashed).
     pub fn repaint_after(&self) -> Option<Duration> {
+        let pending = if self.in_flight.load(Ordering::Acquire) >= MAX_FRAMES_IN_FLIGHT {
+            BUSY_RETRY
+        } else {
+            Duration::ZERO
+        };
         if self.dirty {
-            return Some(Duration::ZERO);
+            return Some(pending);
         }
         let player = self.player.as_ref()?.try_lock().ok()?;
         if player.needs_render() {
-            Some(Duration::ZERO)
+            Some(pending)
         } else if self.playing {
             Some(player.time_til_next_frame())
         } else {
@@ -572,6 +640,7 @@ impl PreviewPlayer {
         match built {
             Ok(built) => {
                 self.player = Some(built.player);
+                self.in_flight = built.in_flight;
                 self.set_target((built.texture, built.view, built.generation));
                 self.status = PlayerStatus::Running;
                 self.warned_no_goto = false;
@@ -641,6 +710,7 @@ struct Built {
     texture: wgpu::Texture,
     view: wgpu::TextureView,
     generation: u64,
+    in_flight: Arc<AtomicUsize>,
 }
 
 /// [`build`] inside the capture scope and `catch_unwind`.
@@ -684,6 +754,7 @@ fn build(
     let movie = SwfMovieData::from_data(swf, MOVIE_URL.to_owned(), None, None)
         .map_err(|e| PreviewError::InvalidMovie(e.to_string()))?;
     let target = PreviewTarget::new(&desc.device, width, height);
+    let in_flight = target.in_flight();
     let renderer = WgpuRenderBackend::new(Arc::clone(desc), target)
         .map_err(|e| PreviewError::Renderer(e.to_string()))?;
     let player = PlayerBuilder::new()
@@ -718,6 +789,7 @@ fn build(
         texture,
         view,
         generation,
+        in_flight,
     })
 }
 

@@ -77,9 +77,8 @@ pub enum WarningKind {
     /// An XML element the reader does not know; its subtree was skipped or
     /// kept as [`crate::model::Element::Unsupported`].
     UnknownElement,
-    /// A known construct that milestone 1 does not support (shape tweens,
-    /// motion guides, sounds, video, TLF text, ...); it is approximated or
-    /// left out.
+    /// A known construct that milestone 1 does not support (motion guide
+    /// paths, sounds, video, TLF text, ...); it is approximated or left out.
     Unsupported,
     /// Animate-era content (camera, layer depth, object tweens, IK, 3D) that
     /// an AS2 / SWF 8 document cannot express.
@@ -92,6 +91,10 @@ pub enum WarningKind {
     BadMedia,
     /// Anything else.
     Other,
+    /// Information only: nothing the document shows was lost (for example a
+    /// stale library file left out, or a curve approximated within
+    /// tolerance).
+    Info,
 }
 
 /// Where something is in a document. Every part is optional; an empty
@@ -223,14 +226,11 @@ mod tests {
         assert!(report.is_empty());
         report.warn(
             WarningKind::Unsupported,
-            "shape tween published as keyframes",
+            "sound left out",
             Location::file("DOMDocument.xml"),
         );
         assert_eq!(report.len(), 1);
         let w = report.iter().next().map(ToString::to_string);
-        assert_eq!(
-            w.as_deref(),
-            Some("DOMDocument.xml: shape tween published as keyframes")
-        );
+        assert_eq!(w.as_deref(), Some("DOMDocument.xml: sound left out"));
     }
 }

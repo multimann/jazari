@@ -4,10 +4,13 @@ usage: python swfdump.py file.swf [--header] [--shapes-full]
 
 Prints the header (signature, version, stage size, frame rate, frame count)
 and every tag, decoding what the fixtures use: shapes (fill/line styles incl.
-LINESTYLE2 caps/joins, gradients incl. focal), PlaceObject2/3 (matrix,
-cxform, name, clip actions, filters, blend mode, cacheAsBitmap), sprites,
-buttons, text, fonts (with code tables), bitmaps, frame labels and a small
-AVM1 disassembler.
+LINESTYLE2 caps/joins, gradients incl. focal), morph shapes (DefineMorphShape
+and DefineMorphShape2: start/end styles, MorphGradient, edge census and the
+start/end edge pairing), PlaceObject2/3 (matrix, cxform, ratio, name, clip
+actions, filters, blend mode, cacheAsBitmap), sprites, buttons, text, fonts
+(with code tables), bitmaps, frame labels and a small AVM1 disassembler.
+--shapes-full adds per-style edge bounds for shapes and every start/end edge
+pair of a morph shape (absolute pixels).
 """
 import struct
 import sys
@@ -291,6 +294,195 @@ def shape(r, ver, out, indent, full):
             out.append('%s  bounds %d:%s%d = (%g,%g)-(%g,%g)' % (indent, b, k, i, x0 / 20.0, y0 / 20.0, x1 / 20.0, y1 / 20.0))
 
 
+# ---------------------------------------------------------------- morph shapes
+def px(v):
+    return '%g' % (v / 20.0)
+
+
+def morph_fillstyle(r):
+    t = r.u8()
+    if t == 0x00:
+        return 'solid %s -> %s' % (r.rgba(), r.rgba())
+    if t in (0x10, 0x12, 0x13):
+        m0, m1 = r.matrix(), r.matrix()
+        spread, interp, n = r.ub(2), r.ub(2), r.ub(4)
+        stops = []
+        for _ in range(n):
+            ra, ca = r.u8(), r.rgba()
+            rb, cb = r.u8(), r.rgba()
+            stops.append('%d:%s->%d:%s' % (ra, ca, rb, cb))
+        kind = {0x10: 'linear', 0x12: 'radial', 0x13: 'focal'}[t]
+        s = '%s spread=%s interp=%s start %s end %s stops=[%s]' % (kind, SPREAD[spread], INTERP.get(interp, interp),
+                                                                  m0, m1, ' '.join(stops))
+        if t == 0x13:
+            s += ' focalPoint=%.4f->%.4f' % (r.fixed8(), r.fixed8())
+        return s
+    if t in (0x40, 0x41, 0x42, 0x43):
+        cid = r.u16()
+        kind = {0x40: 'repeating', 0x41: 'clipped', 0x42: 'repeating-nonsmoothed', 0x43: 'clipped-nonsmoothed'}[t]
+        return 'bitmap %s id=%d start %s end %s' % (kind, cid, r.matrix(), r.matrix())
+    raise ValueError('unknown morph fill type 0x%02X' % t)
+
+
+def morph_linestyle(r, ver):
+    w0, w1 = r.u16(), r.u16()
+    s = 'width=%gpx->%gpx' % (w0 / 20.0, w1 / 20.0)
+    if ver == 1:
+        return s + ' color=%s -> %s' % (r.rgba(), r.rgba())
+    sc, jn, hasfill, nohs, novs, ph = r.ub(2), r.ub(2), r.ub(1), r.ub(1), r.ub(1), r.ub(1)
+    r.ub(5)
+    noclose, ec = r.ub(1), r.ub(2)
+    s += ' startCap=%s endCap=%s join=%s' % (CAPS.get(sc, sc), CAPS.get(ec, ec), JOINS.get(jn, jn))
+    if jn == 2:
+        s += ' miterLimit=%g' % r.fixed8()
+    scale = 'normal' if not (nohs or novs) else ('none' if nohs and novs else ('vertical' if nohs else 'horizontal'))
+    s += ' scale=%s pixelHinting=%d noClose=%d' % (scale, ph, noclose)
+    return s + ' fill=' + (morph_fillstyle(r) if hasfill else '%s -> %s' % (r.rgba(), r.rgba()))
+
+
+def shape_records(r, nfb, nlb):
+    """SHAPERECORDs up to the end record, as tuples with absolute twips:
+    ('style', moveTo or None, fill0, fill1, line) with None for an unset selector,
+    ('line', x0, y0, x1, y1) and ('curve', x0, y0, cx, cy, x1, y1)."""
+    recs = []
+    x = y = 0
+    while True:
+        if r.ub(1) == 0:
+            flags = r.ub(5)
+            if flags == 0:
+                break
+            mv = f0 = f1 = ls = None
+            if flags & 1:
+                n = r.ub(5); x = r.sb(n); y = r.sb(n); mv = (x, y)
+            if flags & 2: f0 = r.ub(nfb)
+            if flags & 4: f1 = r.ub(nfb)
+            if flags & 8: ls = r.ub(nlb)
+            if flags & 16:
+                raise ValueError('new styles inside a morph shape')
+            recs.append(('style', mv, f0, f1, ls))
+        else:
+            x0, y0 = x, y
+            straight = r.ub(1)
+            n = r.ub(4) + 2
+            if straight:
+                if r.ub(1):
+                    x += r.sb(n); y += r.sb(n)
+                elif r.ub(1):
+                    y += r.sb(n)
+                else:
+                    x += r.sb(n)
+                recs.append(('line', x0, y0, x, y))
+            else:
+                cx = x + r.sb(n); cy = y + r.sb(n)
+                x = cx + r.sb(n); y = cy + r.sb(n)
+                recs.append(('curve', x0, y0, cx, cy, x, y))
+    return recs
+
+
+def edge_text(e):
+    if e[0] == 'line':
+        return 'line (%s,%s)->(%s,%s)' % (px(e[1]), px(e[2]), px(e[3]), px(e[4]))
+    return 'curve (%s,%s) c(%s,%s)->(%s,%s)' % tuple([px(v) for v in e[1:]])
+
+
+def morph_pairs(start, end):
+    """Pair start and end records the way players interpolate them (Ruffle's
+    MorphShape::build_morph_frame): edges pair one to one; a style change pairs
+    with a style change on the other side, otherwise it stands alone (only its
+    moveTo moves that side's pen). Yields (start record or None, end record or None)."""
+    i = j = 0
+    while i < len(start) and j < len(end):
+        s, e = start[i], end[j]
+        if s[0] == 'style' and e[0] == 'style':
+            yield s, e; i += 1; j += 1
+        elif s[0] == 'style':
+            yield s, None; i += 1
+        elif e[0] == 'style':
+            yield None, e; j += 1
+        else:
+            yield s, e; i += 1; j += 1
+    for k in range(i, len(start)):
+        yield start[k], None
+    for k in range(j, len(end)):
+        yield None, end[k]
+
+
+def morph(r, ver, out, indent, full):
+    """DefineMorphShape (ver 1) / DefineMorphShape2 (ver 2). Returns the header text."""
+    cid = r.u16(); sb = r.rect(); eb = r.rect()
+    head = 'id=%d startBounds=%s endBounds=%s' % (cid, rect_px(sb), rect_px(eb))
+    if ver == 2:
+        seb, eeb = r.rect(), r.rect(); fl = r.u8()
+        head += ' startEdgeBounds=%s endEdgeBounds=%s nonScaling=%d scaling=%d' % (
+            rect_px(seb), rect_px(eeb), (fl >> 1) & 1, fl & 1)
+    off = r.u32()
+    off_base = r.p
+    n = r.u8()
+    if n == 0xFF:
+        n = r.u16()
+    for i in range(n):
+        out.append('%sfill %d: %s' % (indent, i + 1, morph_fillstyle(r)))
+    n = r.u8()
+    if n == 0xFF:
+        n = r.u16()
+    for i in range(n):
+        out.append('%sline %d: %s' % (indent, i + 1, morph_linestyle(r, ver)))
+    r.align()
+    nfb, nlb = r.ub(4), r.ub(4)
+    start = shape_records(r, nfb, nlb)
+    r.align()
+    head += ' endEdgesOffset=%d (%s)' % (off, 'ok' if off_base + off == r.p else 'MISMATCH: end edges at +%d' % (r.p - off_base))
+    end_bits = r.u8()
+    end = shape_records(r, end_bits >> 4, end_bits & 15)
+
+    def census(recs):
+        lines = sum(1 for x in recs if x[0] == 'line'); curves = sum(1 for x in recs if x[0] == 'curve')
+        moves = sum(1 for x in recs if x[0] == 'style' and x[1] is not None)
+        styles = sum(1 for x in recs if x[0] == 'style')
+        return '%d straight, %d curved, %d style changes (%d with moveTo)' % (lines, curves, styles, moves)
+    out.append('%sstart edges: %s' % (indent, census(start)))
+    out.append('%send edges:   %s (fill/line bits 0x%02X)' % (indent, census(end), end_bits))
+    kinds = {}
+    usage = {}
+    fs0 = fs1 = ls = 0
+    lone = []
+    for s, e in morph_pairs(start, end):
+        if s and s[0] == 'style':
+            fs0 = s[2] if s[2] is not None else fs0
+            fs1 = s[3] if s[3] is not None else fs1
+            ls = s[4] if s[4] is not None else ls
+        if s and e and s[0] != 'style':
+            key = '%s/%s' % (s[0], e[0])
+            kinds[key] = kinds.get(key, 0) + 1
+            for kind, idx in (('fill', fs0), ('fill', fs1), ('line', ls)):
+                if idx:
+                    usage[(kind, idx)] = usage.get((kind, idx), 0) + 1
+        elif (s is None) != (e is None) and (s or e)[0] != 'style':
+            lone.append('start' if s else 'end')
+        elif e and e[0] == 'style' and (e[2], e[3], e[4]) != (None, None, None):
+            lone.append('style selector in end edges')
+    out.append('%sedge pairs (start/end): %s%s' % (indent, ' '.join('%s=%d' % kv for kv in sorted(kinds.items())),
+                                                   (' UNPAIRED: %s' % ', '.join(lone)) if lone else ''))
+    out.append('%sstyle usage (kind index=edge pairs): %s' % (indent, ' '.join(
+        '%s%d=%d' % (k, i, c) for (k, i), c in sorted(usage.items()))))
+    if full:
+        k = 0
+        for s, e in morph_pairs(start, end):
+            if (s or e)[0] == 'style':
+                sel = s if s else e
+                parts = []
+                for name, v in (('fill0', sel[2]), ('fill1', sel[3]), ('line', sel[4])):
+                    if v is not None:
+                        parts.append('%s=%d' % (name, v))
+                mv = lambda rec: ('(%s,%s)' % (px(rec[1][0]), px(rec[1][1]))) if rec and rec[1] else '-'
+                out.append('%s  -- %s%s moveTo start %s end %s' % (indent, ' '.join(parts) or 'no selectors',
+                                                                     '' if s else ' (end only)', mv(s), mv(e)))
+            else:
+                out.append('%s  [%d] %s  ~  %s' % (indent, k, edge_text(s) if s else '(none)', edge_text(e) if e else '(none)'))
+                k += 1
+    return head
+
+
 # ---------------------------------------------------------------- filters
 def filters(r):
     out = []
@@ -435,6 +627,8 @@ def tags(d, pos, end, out, indent, ver, full):
                     line += ' edgeBounds=%s nonScaling=%d scaling=%d windingRule=%d' % (
                         rect_px(eb), (fl >> 1) & 1, fl & 1, (fl >> 2) & 1)
                 shape(r, v, sub, indent + '    ', full)
+            elif code in (46, 84):
+                line += ' ' + morph(r, 1 if code == 46 else 2, sub, indent + '    ', full)
             elif code in (26, 70):
                 f1 = r.u8(); f2 = r.u8() if code == 70 else 0
                 depth = r.u16()

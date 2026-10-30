@@ -13,7 +13,8 @@
 //! - [`document`], [`timeline`], [`element`], [`shape`], [`text`],
 //!   [`color`], [`filter`], [`publish`]: one module per part of the format;
 //! - [`edges`] and [`dat`]: the edge path grammar and bitmap media;
-//! - [`refs`]: dangling-reference checks after everything is read.
+//! - [`refs`] and [`guides`]: dangling-reference and motion-guide checks
+//!   after everything is read.
 
 mod color;
 mod ctx;
@@ -22,6 +23,7 @@ mod document;
 mod edges;
 mod element;
 mod filter;
+mod guides;
 mod publish;
 mod refs;
 mod shape;

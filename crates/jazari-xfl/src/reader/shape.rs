@@ -9,7 +9,7 @@ use crate::model::{
 };
 
 use super::ctx::Ctx;
-use super::edges::parse_edges;
+use super::edges::{CUBIC_TOLERANCE, parse_cubics, parse_edges};
 use super::values::excerpt;
 use super::xml::Node;
 
@@ -57,6 +57,10 @@ pub(crate) fn read_shape(ctx: &mut Ctx, node: &Node) -> Shape {
     let (fills, fill_map) = read_fill_styles(ctx, node.child("fills"));
     let (strokes, stroke_map) = read_stroke_styles(ctx, node.child("strokes"));
     let mut edges = Vec::new();
+    // Cubic groups of drawn edges approximated by us (no usable
+    // approximation from Animate), and those of them that could not be kept
+    // within the tolerance.
+    let (mut approximated, mut coarse) = (0, 0);
     if let Some(container) = node.child("edges") {
         for e in &container.children {
             if e.name != "Edge" {
@@ -69,6 +73,9 @@ pub(crate) fn read_shape(ctx: &mut Ctx, node: &Node) -> Shape {
             let f0 = ctx.u32(e, "fillStyle0", 0);
             let f1 = ctx.u32(e, "fillStyle1", 0);
             let st = ctx.u32(e, "strokeStyle", 0);
+            // Our own approximation of cubics is reported only where it is
+            // seen.
+            let drawn = f0 != 0 || f1 != 0 || st != 0;
             let path = match e.attr("edges") {
                 Some(text) => match parse_edges(text) {
                     Ok(path) => path,
@@ -85,15 +92,39 @@ pub(crate) fn read_shape(ctx: &mut Ctx, node: &Node) -> Shape {
                         err.partial
                     }
                 },
-                None => {
-                    if e.has_attr("cubics") {
-                        ctx.warn(
-                            WarningKind::Unsupported,
-                            "an <Edge> with only cubic curves (no edges attribute) was skipped",
-                        );
-                    }
-                    Vec::new()
-                }
+                // Animate writes `cubics` on edges of their own, so far
+                // always without styles: editor copies of curves that styled
+                // edges already draw (see `edges::cubics`). They are read
+                // anyway, so a styled one is drawn too; `edges` wins when an
+                // edge has both.
+                None => match e.attr("cubics") {
+                    Some(text) => match parse_cubics(text) {
+                        Ok(read) => {
+                            if drawn {
+                                approximated += read.approximated;
+                                coarse += read.coarse;
+                            }
+                            read.path
+                        }
+                        Err(err) => {
+                            ctx.warn(
+                                WarningKind::BadValue,
+                                format!(
+                                    "<Edge> cubics: {} at byte {} of \"{}\"; the rest of the edge is skipped",
+                                    err.message,
+                                    err.offset,
+                                    excerpt(text)
+                                ),
+                            );
+                            if drawn {
+                                approximated += err.partial.approximated;
+                                coarse += err.partial.coarse;
+                            }
+                            err.partial.path
+                        }
+                    },
+                    None => Vec::new(),
+                },
             };
             edges.push(Edge {
                 fill0: fill_map.position(ctx, "fillStyle0", f0),
@@ -102,6 +133,29 @@ pub(crate) fn read_shape(ctx: &mut Ctx, node: &Node) -> Shape {
                 path,
             });
         }
+    }
+    if approximated > coarse {
+        // Information rather than a problem: nothing visible is lost.
+        ctx.warn(
+            WarningKind::Info,
+            format!(
+                "{} cubic curve group(s) came without a usable quadratic \
+                 approximation from Animate; they were approximated within \
+                 {CUBIC_TOLERANCE} twip",
+                approximated - coarse
+            ),
+        );
+    }
+    if coarse > 0 {
+        // Only hostile data gets here (see `edges::cubics`).
+        ctx.warn(
+            WarningKind::Other,
+            format!(
+                "{coarse} cubic curve group(s) came without a usable quadratic \
+                 approximation from Animate and could only be approximated coarsely \
+                 (coordinates too large, or too many curves in one edge)"
+            ),
+        );
     }
     Shape {
         matrix,
@@ -610,9 +664,10 @@ mod tests {
             r##"<DOMShape><strokes>
               <StrokeStyle index="1"><DashedStroke weight="2" dash1="3" dash2="4"><fill><SolidColor/></fill></DashedStroke></StrokeStyle>
               <StrokeStyle index="2"><SolidStroke solidStyle="hairline" scaleMode="none"/></StrokeStyle>
-            </strokes><edges><Edge strokeStyle="1" edges="!0 0|5 5 ?"/><Edge cubics="!0 0(;1,1 2,2 3,3);"/></edges></DOMShape>"##,
+            </strokes><edges><Edge strokeStyle="1" edges="!0 0|5 5 ?"/><Edge cubics="!0 0(;1,1 2,2);"/></edges></DOMShape>"##,
         );
         assert_eq!(w.len(), 3, "{w:?}");
+        assert!(w[2].starts_with("<Edge> cubics: expected a number at byte 13"));
         assert_eq!(s.strokes[0].kind, "DashedStroke");
         assert!(s.strokes[1].hairline);
         assert_eq!(s.strokes[1].scale_mode, ScaleMode::None);
@@ -621,7 +676,102 @@ mod tests {
             2,
             "the commands before the error are kept"
         );
-        assert!(s.edges[1].path.is_empty());
+        assert_eq!(s.edges[1].path, [PathCmd::MoveTo(Pt::ORIGIN)]);
+    }
+
+    #[test]
+    fn cubic_edges_are_read_with_the_same_styles() {
+        let (s, w) = shape(
+            r##"<DOMShape>
+              <fills><FillStyle index="4"><SolidColor/></FillStyle></fills>
+              <strokes><StrokeStyle index="2"><SolidStroke/></StrokeStyle></strokes>
+              <edges>
+                <Edge fillStyle0="4" strokeStyle="2" cubics="!1000 0(;1000,552 552,1000 0,1000q1000 0Q1000 414q707 707Q414 1000q0 1000);"/>
+                <Edge fillStyle1="4" cubics="!0 1000(0,1000;0,1000 0,0 0,0q0 1000 0 0)0,0;"/>
+                <Edge fillStyle1="4" edges="!0 0|1000 0" cubics="!5 5(;6,6 7,7 8,8);"/>
+              </edges>
+            </DOMShape>"##,
+        );
+        assert!(w.is_empty(), "{w:?}");
+        let e = &s.edges;
+        assert_eq!((e[0].fill0, e[0].fill1, e[0].stroke), (1, 0, 1));
+        assert_eq!((e[1].fill0, e[1].fill1, e[1].stroke), (0, 1, 0));
+        assert_eq!(
+            e[0].path,
+            [
+                PathCmd::MoveTo(Pt::new(1000.0, 0.0)),
+                PathCmd::QuadTo(Pt::new(1000.0, 414.0), Pt::new(707.0, 707.0)),
+                PathCmd::QuadTo(Pt::new(414.0, 1000.0), Pt::new(0.0, 1000.0)),
+            ]
+        );
+        assert_eq!(
+            e[1].path,
+            [
+                PathCmd::MoveTo(Pt::new(0.0, 1000.0)),
+                PathCmd::LineTo(Pt::ORIGIN)
+            ]
+        );
+        assert_eq!(
+            e[2].path,
+            [
+                PathCmd::MoveTo(Pt::ORIGIN),
+                PathCmd::LineTo(Pt::new(1000.0, 0.0))
+            ],
+            "edges wins over cubics"
+        );
+    }
+
+    #[test]
+    fn approximating_cubics_ourselves_is_reported_once_per_shape() {
+        let mut ctx = Ctx::default();
+        let s = read_shape(
+            &mut ctx,
+            &parse_str(
+                r##"<DOMShape><fills><FillStyle index="1"><SolidColor/></FillStyle></fills><edges>
+              <Edge fillStyle1="1" cubics="!1000 0(;1000,552 552,1000 0,1000);"/>
+              <Edge fillStyle1="1" cubics="!0 1000(;0,1000 0,0 0,0q5 1000 0 0);"/>
+              <Edge cubics="!0 0(;0,552 448,1000 1000,1000);"/>
+            </edges></DOMShape>"##,
+            )
+            .unwrap(),
+        );
+        let kinds: Vec<WarningKind> = ctx.report.iter().map(|w| w.kind).collect();
+        assert_eq!(kinds, [WarningKind::Info], "information only");
+        let w: Vec<String> = ctx.report.iter().map(|w| w.message.clone()).collect();
+        assert_eq!(w.len(), 1, "{w:?}");
+        assert!(
+            w[0].starts_with("2 cubic curve group(s)"),
+            "the style-less edge is not counted: {w:?}"
+        );
+        assert!(s.edges[0].path.len() > 2);
+        assert_eq!(s.edges[1].path.last(), Some(&PathCmd::LineTo(Pt::ORIGIN)));
+        assert!(s.edges[2].path.len() > 2, "but it is read");
+    }
+
+    #[test]
+    fn coarse_approximations_of_cubics_are_not_reported_as_information() {
+        // Absurd coordinates: our own approximation cannot keep 0.5 twip.
+        let mut ctx = Ctx::default();
+        read_shape(
+            &mut ctx,
+            &parse_str(
+                r##"<DOMShape><fills><FillStyle index="1"><SolidColor/></FillStyle></fills><edges>
+              <Edge fillStyle1="1" cubics="!1000 0(;1000,552 552,1000 0,1000);"/>
+              <Edge fillStyle1="1" cubics="!0 0(;0,1e12 1e12,-1e12 1e12,0);"/>
+            </edges></DOMShape>"##,
+            )
+            .unwrap(),
+        );
+        let w: Vec<(WarningKind, &str)> = ctx
+            .report
+            .iter()
+            .map(|w| (w.kind, w.message.as_str()))
+            .collect();
+        assert_eq!(w.len(), 2, "{w:?}");
+        assert_eq!(w[0].0, WarningKind::Info);
+        assert!(w[0].1.starts_with("1 cubic curve group(s)"), "{w:?}");
+        assert_eq!(w[1].0, WarningKind::Other);
+        assert!(w[1].1.contains("coarsely"), "{w:?}");
     }
 
     fn path_bounds(path: &[PathCmd]) -> (f64, f64, f64, f64) {

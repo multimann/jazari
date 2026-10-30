@@ -1,0 +1,1106 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<DOMDocument backgroundColor="#FFFFFF" creatorInfo="FlaComDoc" currentTimeline="1" frameRate="12" gridColor="#C0C0C0" gridSnapAccuracy="Normal" gridSnapTo="false" gridSpacingX="18" gridSpacingY="18" gridVisible="false" guidesColor="#00FF00" guidesLocked="false" guidesSnapAccuracy="Normal" guidesSnapTo="true" guidesVisible="true" height="400" nextSceneIdentifier="2" objectsSnapTo="true" pixelSnap="false" playOptionsPlayFrameActions="false" playOptionsPlayLoop="false" playOptionsPlayPages="false" playOptionsPlaySounds="true" previewMode="anti alias text" rulerUnitType="pixels" rulerVisible="false" sharedLibraryURL="" snapAlign="true" snapAlignBorderSpacing="18" snapAlignHorizontalCenter="false" snapAlignHorizontalSpacing="0" snapAlignVerticalCenter="false" snapAlignVerticalSpacing="0" viewOptionsAnimationControlVisible="true" viewOptionsButtonsActive="false" viewOptionsLivePreview="true" viewOptionsPasteBoardView="true" width="550" xflVersion="2.0" xmlns="http://ns.adobe.com/xfl/2008/">
+    <folders/>
+    <media/>
+    <symbols/>
+    <timelines>
+        <DOMTimeline currentFrame="11" name="Scene 1">
+            <layers>
+                <DOMLayer autoNamed="false" color="#FF4FFF" current="false" heightMultiplier="1" isSelected="false" locked="false" name="sq_star_dist" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="10" index="0" keyMode="1538" motionTweenRotate="auto" motionTweenRotateTimes="0" shapeTweenBlend="distributive" tweenType="shape" useSingleEaseCurve="true">
+                            <MorphShape acceleration="0" mappingType="distributive">
+                                <morphSegments>
+                                    <MorphSegment fillIndex1="0" fillIndex2="1" startPointA="#8.98, #0.A0" startPointB="#8.98, #0.A0" strokeIndex1="0" strokeIndex2="0">
+                                        <MorphCurves anchorPointA="#A.8C, #0.A0" anchorPointB="#A.8C, #1.CC" controlPointA="#9.92, #0.A0" controlPointB="#9.92, #1.36" isLine="false"/>
+                                        <MorphCurves anchorPointA="#C.80, #0.A0" anchorPointB="#C.80, #0.A0" controlPointA="#B.86, #0.A0" controlPointB="#B.86, #1.36" isLine="false"/>
+                                        <MorphCurves anchorPointA="#C.80, #2.94" anchorPointB="#B.54, #2.94" controlPointA="#C.80, #1.9A" controlPointB="#B.EA, #1.9A" isLine="false"/>
+                                        <MorphCurves anchorPointA="#C.80, #4.88" anchorPointB="#C.80, #4.88" controlPointA="#C.80, #3.8E" controlPointB="#B.EA, #3.8E" isLine="false"/>
+                                        <MorphCurves anchorPointA="#A.8C, #4.88" anchorPointB="#A.8C, #3.5C" controlPointA="#B.86, #4.88" controlPointB="#B.86, #3.F2" isLine="false"/>
+                                        <MorphCurves anchorPointA="#8.98, #4.88" anchorPointB="#8.98, #4.88" controlPointA="#9.92, #4.88" controlPointB="#9.92, #3.F2" isLine="false"/>
+                                        <MorphCurves anchorPointA="#8.98, #2.94" anchorPointB="#9.C4, #2.94" controlPointA="#8.98, #3.8E" controlPointB="#9.2E, #3.8E" isLine="false"/>
+                                        <MorphCurves anchorPointA="#8.98, #0.A0" anchorPointB="#8.98, #0.A0" controlPointA="#8.98, #1.9A" controlPointB="#9.2E, #1.9A" isLine="false"/>
+                                    </MorphSegment>
+                                </morphSegments>
+                                <morphHintsList/>
+                            </MorphShape>
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#CC6699"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!3200 160|3200 1160" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!3200 1160|2200 1160" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 1160|2200 160" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 160|3200 160" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="2" index="10" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#6699CC"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!3200 160[3050 410 2900 660" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2900 660[3050 910 3200 1160" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!3200 1160[2950 1010 2700 860" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2700 860[2450 1010 2200 1160" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 1160[2350 910 2500 660" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2500 660[2350 410 2200 160" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 160[2450 310 2700 460" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2700 460[2950 310 3200 160" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#FFFF4F" current="false" heightMultiplier="1" isSelected="false" locked="false" name="sq_star_ang" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="10" index="0" keyMode="1538" motionTweenRotate="auto" motionTweenRotateTimes="0" shapeTweenBlend="angular" tweenType="shape" useSingleEaseCurve="true">
+                            <MorphShape acceleration="0" mappingType="angular vertex">
+                                <morphSegments>
+                                    <MorphSegment fillIndex1="0" fillIndex2="1" startPointA="#1D.B0, #0.A0" startPointB="#1D.B0, #0.A0" strokeIndex1="0" strokeIndex2="0">
+                                        <MorphCurves anchorPointA="#1F.A4, #0.A0" anchorPointB="#1F.A4, #1.CC" controlPointA="#1E.AA, #0.A0" controlPointB="#1E.AA, #1.36" isLine="false"/>
+                                        <MorphCurves anchorPointA="#21.98, #0.A0" anchorPointB="#21.98, #0.A0" controlPointA="#20.9E, #0.A0" controlPointB="#20.9E, #1.36" isLine="false"/>
+                                        <MorphCurves anchorPointA="#21.98, #2.94" anchorPointB="#20.6C, #2.94" controlPointA="#21.98, #1.9A" controlPointB="#21.02, #1.9A" isLine="false"/>
+                                        <MorphCurves anchorPointA="#21.98, #4.88" anchorPointB="#21.98, #4.88" controlPointA="#21.98, #3.8E" controlPointB="#21.02, #3.8E" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1F.A4, #4.88" anchorPointB="#1F.A4, #3.5C" controlPointA="#20.9E, #4.88" controlPointB="#20.9E, #3.F2" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1D.B0, #4.88" anchorPointB="#1D.B0, #4.88" controlPointA="#1E.AA, #4.88" controlPointB="#1E.AA, #3.F2" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1D.B0, #2.94" anchorPointB="#1E.DC, #2.94" controlPointA="#1D.B0, #3.8E" controlPointB="#1E.46, #3.8E" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1D.B0, #0.A0" anchorPointB="#1D.B0, #0.A0" controlPointA="#1D.B0, #1.9A" controlPointB="#1E.46, #1.9A" isLine="false"/>
+                                    </MorphSegment>
+                                </morphSegments>
+                                <morphHintsList/>
+                            </MorphShape>
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#CC6699"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!8600 1160|7600 1160" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 1160|7600 160" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 160|8600 160" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8600 160|8600 1160" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="2" index="10" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#6699CC"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!8600 160[8450 410 8300 660" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8300 660[8450 910 8600 1160" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8600 1160[8350 1010 8100 860" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8100 860[7850 1010 7600 1160" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 1160[7750 910 7900 660" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7900 660[7750 410 7600 160" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 160[7850 310 8100 460" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8100 460[8350 310 8600 160" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#9933CC" current="false" heightMultiplier="1" isSelected="false" locked="false" name="circle_star_dist" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="10" index="0" keyMode="1538" motionTweenRotate="auto" motionTweenRotateTimes="0" shapeTweenBlend="distributive" tweenType="shape" useSingleEaseCurve="true">
+                            <MorphShape acceleration="0" mappingType="distributive">
+                                <morphSegments>
+                                    <MorphSegment fillIndex1="0" fillIndex2="1" startPointA="#8.98, #7.94" startPointB="#8.98, #5.A0" strokeIndex1="0" strokeIndex2="0">
+                                        <MorphCurves anchorPointA="#9.2A, #6.32" anchorPointB="#A.8C, #6.CC" controlPointA="#8.98, #6.C5" controlPointB="#9.92, #6.36" isLine="false"/>
+                                        <MorphCurves anchorPointA="#A.8C, #5.A0" anchorPointB="#C.80, #5.A0" controlPointA="#9.BD, #5.A0" controlPointB="#B.86, #6.36" isLine="false"/>
+                                        <MorphCurves anchorPointA="#B.ED, #6.32" anchorPointB="#B.54, #7.94" controlPointA="#B.5B, #5.A0" controlPointB="#B.EA, #6.9A" isLine="false"/>
+                                        <MorphCurves anchorPointA="#C.80, #7.94" anchorPointB="#C.80, #9.88" controlPointA="#C.80, #6.C5" controlPointB="#B.EA, #8.8E" isLine="false"/>
+                                        <MorphCurves anchorPointA="#B.ED, #8.F5" anchorPointB="#A.8C, #8.5C" controlPointA="#C.80, #8.63" controlPointB="#B.86, #8.F2" isLine="false"/>
+                                        <MorphCurves anchorPointA="#A.8C, #9.88" anchorPointB="#8.98, #9.88" controlPointA="#B.5B, #9.88" controlPointB="#9.92, #8.F2" isLine="false"/>
+                                        <MorphCurves anchorPointA="#9.2A, #8.F5" anchorPointB="#9.C4, #7.94" controlPointA="#9.BD, #9.88" controlPointB="#9.2E, #8.8E" isLine="false"/>
+                                        <MorphCurves anchorPointA="#8.98, #7.94" anchorPointB="#8.98, #5.A0" controlPointA="#8.98, #8.63" controlPointB="#9.2E, #6.9A" isLine="false"/>
+                                    </MorphSegment>
+                                </morphSegments>
+                                <morphHintsList/>
+                            </MorphShape>
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#CC6699"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!2346 1586[2493 1440 2700 1440" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2700 1440[2907 1440 3053 1586" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!3053 1586[3200 1733 3200 1940" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!3200 1940[3200 2147 3053 2293" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!3053 2293[2907 2440 2700 2440" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2700 2440[2493 2440 2346 2293" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2346 2293[2200 2147 2200 1940" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 1940[2200 1733 2346 1586" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="2" index="10" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#6699CC"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!3200 1440[3050 1690 2900 1940" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2900 1940[3050 2190 3200 2440" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!3200 2440[2950 2290 2700 2140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2700 2140[2450 2290 2200 2440" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 2440[2350 2190 2500 1940" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2500 1940[2350 1690 2200 1440" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 1440[2450 1590 2700 1740" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2700 1740[2950 1590 3200 1440" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#4FFF4F" current="false" heightMultiplier="1" isSelected="false" locked="false" name="circle_star_ang" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="10" index="0" keyMode="1538" motionTweenRotate="auto" motionTweenRotateTimes="0" shapeTweenBlend="angular" tweenType="shape" useSingleEaseCurve="true">
+                            <MorphShape acceleration="0" mappingType="angular vertex">
+                                <morphSegments>
+                                    <MorphSegment fillIndex1="0" fillIndex2="1" startPointA="#1D.B0, #7.94" startPointB="#1D.B0, #5.A0" strokeIndex1="0" strokeIndex2="0">
+                                        <MorphCurves anchorPointA="#1E.42, #6.32" anchorPointB="#1F.A4, #6.CC" controlPointA="#1D.B0, #6.C5" controlPointB="#1E.AA, #6.36" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1F.A4, #5.A0" anchorPointB="#21.98, #5.A0" controlPointA="#1E.D5, #5.A0" controlPointB="#20.9E, #6.36" isLine="false"/>
+                                        <MorphCurves anchorPointA="#21.05, #6.32" anchorPointB="#20.6C, #7.94" controlPointA="#20.73, #5.A0" controlPointB="#21.02, #6.9A" isLine="false"/>
+                                        <MorphCurves anchorPointA="#21.98, #7.94" anchorPointB="#21.98, #9.88" controlPointA="#21.98, #6.C5" controlPointB="#21.02, #8.8E" isLine="false"/>
+                                        <MorphCurves anchorPointA="#21.05, #8.F5" anchorPointB="#1F.A4, #8.5C" controlPointA="#21.98, #8.63" controlPointB="#20.9E, #8.F2" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1F.A4, #9.88" anchorPointB="#1D.B0, #9.88" controlPointA="#20.73, #9.88" controlPointB="#1E.AA, #8.F2" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1E.42, #8.F5" anchorPointB="#1E.DC, #7.94" controlPointA="#1E.D5, #9.88" controlPointB="#1E.46, #8.8E" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1D.B0, #7.94" anchorPointB="#1D.B0, #5.A0" controlPointA="#1D.B0, #8.63" controlPointB="#1E.46, #6.9A" isLine="false"/>
+                                    </MorphSegment>
+                                </morphSegments>
+                                <morphHintsList/>
+                            </MorphShape>
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#CC6699"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!8453 1586[8600 1733 8600 1940" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8600 1940[8600 2147 8453 2293" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8453 2293[8307 2440 8100 2440" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8100 2440[7893 2440 7746 2293" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7746 2293[7600 2147 7600 1940" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 1940[7600 1733 7746 1586" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7746 1586[7893 1440 8100 1440" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8100 1440[8307 1440 8453 1586" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="2" index="10" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#6699CC"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!8600 1440[8450 1690 8300 1940" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8300 1940[8450 2190 8600 2440" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8600 2440[8350 2290 8100 2140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8100 2140[7850 2290 7600 2440" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 2440[7750 2190 7900 1940" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7900 1940[7750 1690 7600 1440" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 1440[7850 1590 8100 1740" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8100 1740[8350 1590 8600 1440" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#FF4F4F" current="false" heightMultiplier="1" isSelected="false" locked="false" name="star_sq_dist" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="10" index="0" keyMode="1538" motionTweenRotate="auto" motionTweenRotateTimes="0" shapeTweenBlend="distributive" tweenType="shape" useSingleEaseCurve="true">
+                            <MorphShape acceleration="0" mappingType="distributive">
+                                <morphSegments>
+                                    <MorphSegment fillIndex1="0" fillIndex2="1" startPointA="#8.98, #A.A0" startPointB="#8.98, #A.A0" strokeIndex1="0" strokeIndex2="0">
+                                        <MorphCurves anchorPointA="#A.8C, #B.CC" anchorPointB="#A.8C, #A.A0" controlPointA="#9.92, #B.36" controlPointB="#9.92, #A.A0" isLine="false"/>
+                                        <MorphCurves anchorPointA="#C.80, #A.A0" anchorPointB="#C.80, #A.A0" controlPointA="#B.86, #B.36" controlPointB="#B.86, #A.A0" isLine="false"/>
+                                        <MorphCurves anchorPointA="#B.54, #C.94" anchorPointB="#C.80, #C.94" controlPointA="#B.EA, #B.9A" controlPointB="#C.80, #B.9A" isLine="false"/>
+                                        <MorphCurves anchorPointA="#C.80, #E.88" anchorPointB="#C.80, #E.88" controlPointA="#B.EA, #D.8E" controlPointB="#C.80, #D.8E" isLine="false"/>
+                                        <MorphCurves anchorPointA="#A.8C, #D.5C" anchorPointB="#A.8C, #E.88" controlPointA="#B.86, #D.F2" controlPointB="#B.86, #E.88" isLine="false"/>
+                                        <MorphCurves anchorPointA="#8.98, #E.88" anchorPointB="#8.98, #E.88" controlPointA="#9.92, #D.F2" controlPointB="#9.92, #E.88" isLine="false"/>
+                                        <MorphCurves anchorPointA="#9.C4, #C.94" anchorPointB="#8.98, #C.94" controlPointA="#9.2E, #D.8E" controlPointB="#8.98, #D.8E" isLine="false"/>
+                                        <MorphCurves anchorPointA="#8.98, #A.A0" anchorPointB="#8.98, #A.A0" controlPointA="#9.2E, #B.9A" controlPointB="#8.98, #B.9A" isLine="false"/>
+                                    </MorphSegment>
+                                </morphSegments>
+                                <morphHintsList/>
+                            </MorphShape>
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#CC6699"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!2700 3420[2450 3570 2200 3720" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 3720[2350 3470 2500 3220" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2500 3220[2350 2970 2200 2720" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 2720[2450 2870 2700 3020" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2700 3020[2950 2870 3200 2720" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!3200 2720[3050 2970 2900 3220" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2900 3220[3050 3470 3200 3720" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!3200 3720[2950 3570 2700 3420" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="2" index="10" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#6699CC"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!3200 2720|3200 3720" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!3200 3720|2200 3720" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 3720|2200 2720" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 2720|3200 2720" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#4F80FF" current="false" heightMultiplier="1" isSelected="false" locked="false" name="star_sq_ang" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="10" index="0" keyMode="1538" motionTweenRotate="auto" motionTweenRotateTimes="0" shapeTweenBlend="angular" tweenType="shape" useSingleEaseCurve="true">
+                            <MorphShape acceleration="0" mappingType="angular vertex">
+                                <morphSegments>
+                                    <MorphSegment fillIndex1="0" fillIndex2="1" startPointA="#1D.B0, #A.A0" startPointB="#1D.B0, #A.A0" strokeIndex1="0" strokeIndex2="0">
+                                        <MorphCurves anchorPointA="#1F.A4, #B.CC" anchorPointB="#1F.A4, #A.A0" controlPointA="#1E.AA, #B.36" controlPointB="#1E.AA, #A.A0" isLine="false"/>
+                                        <MorphCurves anchorPointA="#21.98, #A.A0" anchorPointB="#21.98, #A.A0" controlPointA="#20.9E, #B.36" controlPointB="#20.9E, #A.A0" isLine="false"/>
+                                        <MorphCurves anchorPointA="#20.6C, #C.94" anchorPointB="#21.98, #C.94" controlPointA="#21.02, #B.9A" controlPointB="#21.98, #B.9A" isLine="false"/>
+                                        <MorphCurves anchorPointA="#21.98, #E.88" anchorPointB="#21.98, #E.88" controlPointA="#21.02, #D.8E" controlPointB="#21.98, #D.8E" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1F.A4, #D.5C" anchorPointB="#1F.A4, #E.88" controlPointA="#20.9E, #D.F2" controlPointB="#20.9E, #E.88" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1D.B0, #E.88" anchorPointB="#1D.B0, #E.88" controlPointA="#1E.AA, #D.F2" controlPointB="#1E.AA, #E.88" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1E.DC, #C.94" anchorPointB="#1D.B0, #C.94" controlPointA="#1E.46, #D.8E" controlPointB="#1D.B0, #D.8E" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1D.B0, #A.A0" anchorPointB="#1D.B0, #A.A0" controlPointA="#1E.46, #B.9A" controlPointB="#1D.B0, #B.9A" isLine="false"/>
+                                    </MorphSegment>
+                                </morphSegments>
+                                <morphHintsList/>
+                            </MorphShape>
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#CC6699"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!7900 3220[7750 2970 7600 2720" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 2720[7850 2870 8100 3020" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8100 3020[8350 2870 8600 2720" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8600 2720[8450 2970 8300 3220" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8300 3220[8450 3470 8600 3720" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8600 3720[8350 3570 8100 3420" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8100 3420[7850 3570 7600 3720" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 3720[7750 3470 7900 3220" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="2" index="10" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#6699CC"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!7600 2720|8600 2720" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8600 2720|8600 3720" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8600 3720|7600 3720" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 3720|7600 2720" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#808080" current="false" heightMultiplier="1" isSelected="false" locked="false" name="sq_saw_dist" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="10" index="0" keyMode="1538" motionTweenRotate="auto" motionTweenRotateTimes="0" shapeTweenBlend="distributive" tweenType="shape" useSingleEaseCurve="true">
+                            <MorphShape acceleration="0" mappingType="distributive">
+                                <morphSegments>
+                                    <MorphSegment fillIndex1="0" fillIndex2="1" startPointA="#8.98, #F.A0" startPointB="#8.98, #F.A0" strokeIndex1="0" strokeIndex2="0">
+                                        <MorphCurves anchorPointA="#C.04, #F.A0" anchorPointB="#C.80, #F.A0" controlPointA="#A.4E, #F.A0" controlPointB="#A.8C, #F.A0" isLine="true"/>
+                                        <MorphCurves anchorPointA="#C.80, #F.A0" anchorPointB="#C.80, #10.2C" controlPointA="#C.42, #F.A0" controlPointB="#C.80, #F.E6" isLine="true"/>
+                                        <MorphCurves anchorPointA="#C.80, #12.92" anchorPointB="#C.80, #13.88" controlPointA="#C.80, #11.19" controlPointB="#C.80, #11.DA" isLine="true"/>
+                                        <MorphCurves anchorPointA="#C.80, #13.88" anchorPointB="#B.CC, #12.B2" controlPointA="#C.80, #13.0D" controlPointB="#C.26, #13.1D" isLine="false"/>
+                                        <MorphCurves anchorPointA="#C.20, #13.88" anchorPointB="#B.86, #12.5C" controlPointA="#C.50, #13.88" controlPointB="#B.A9, #12.87" isLine="false"/>
+                                        <MorphCurves anchorPointA="#A.CA, #13.88" anchorPointB="#A.8C, #13.88" controlPointA="#B.75, #13.88" controlPointB="#B.09, #12.F2" isLine="false"/>
+                                        <MorphCurves anchorPointA="#9.74, #13.88" anchorPointB="#9.92, #12.5C" controlPointA="#A.1F, #13.88" controlPointB="#A.0F, #12.F2" isLine="false"/>
+                                        <MorphCurves anchorPointA="#8.98, #13.88" anchorPointB="#8.F2, #13.1C" controlPointA="#9.06, #13.88" controlPointB="#9.42, #12.BC" isLine="false"/>
+                                        <MorphCurves anchorPointA="#8.98, #13.0E" anchorPointB="#8.98, #13.88" controlPointA="#8.98, #13.4B" controlPointB="#8.C5, #13.52" isLine="false"/>
+                                        <MorphCurves anchorPointA="#8.98, #F.A2" anchorPointB="#8.98, #F.A0" controlPointA="#8.98, #11.58" controlPointB="#8.98, #11.94" isLine="true"/>
+                                        <MorphCurves anchorPointA="#8.98, #F.A0" anchorPointB="#8.98, #F.A0" controlPointA="#8.98, #F.A2" controlPointB="#8.98, #F.A0" isLine="true"/>
+                                    </MorphSegment>
+                                </morphSegments>
+                                <morphHintsList/>
+                            </MorphShape>
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#CC6699"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!3200 4000|3200 5000" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!3200 5000|2200 5000" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 5000|2200 4000" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 4000|3200 4000" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="2" index="10" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#6699CC"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!2450 4700[2325 4850 2200 5000" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 5000|2200 4000" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 4000|3200 4000" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!3200 4000|3200 5000" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!3200 5000[3075 4850 2950 4700" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2950 4700[2825 4850 2700 5000" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2700 5000[2575 4850 2450 4700" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#4FFFFF" current="false" heightMultiplier="1" isSelected="false" locked="false" name="sq_saw_ang" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="10" index="0" keyMode="1538" motionTweenRotate="auto" motionTweenRotateTimes="0" shapeTweenBlend="angular" tweenType="shape" useSingleEaseCurve="true">
+                            <MorphShape acceleration="0" mappingType="angular vertex">
+                                <morphSegments>
+                                    <MorphSegment fillIndex1="0" fillIndex2="1" startPointA="#1D.B0, #F.A0" startPointB="#1D.B0, #F.A0" strokeIndex1="0" strokeIndex2="0">
+                                        <MorphCurves anchorPointA="#21.1C, #F.A0" anchorPointB="#21.98, #F.A0" controlPointA="#1F.66, #F.A0" controlPointB="#1F.A4, #F.A0" isLine="true"/>
+                                        <MorphCurves anchorPointA="#21.98, #F.A0" anchorPointB="#21.98, #10.2C" controlPointA="#21.5A, #F.A0" controlPointB="#21.98, #F.E6" isLine="true"/>
+                                        <MorphCurves anchorPointA="#21.98, #12.92" anchorPointB="#21.98, #13.88" controlPointA="#21.98, #11.19" controlPointB="#21.98, #11.DA" isLine="true"/>
+                                        <MorphCurves anchorPointA="#21.98, #13.88" anchorPointB="#20.E4, #12.B2" controlPointA="#21.98, #13.0D" controlPointB="#21.3E, #13.1D" isLine="false"/>
+                                        <MorphCurves anchorPointA="#21.38, #13.88" anchorPointB="#20.9E, #12.5C" controlPointA="#21.68, #13.88" controlPointB="#20.C1, #12.87" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1F.E2, #13.88" anchorPointB="#1F.A4, #13.88" controlPointA="#20.8D, #13.88" controlPointB="#20.21, #12.F2" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1E.8C, #13.88" anchorPointB="#1E.AA, #12.5C" controlPointA="#1F.37, #13.88" controlPointB="#1F.27, #12.F2" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1D.B0, #13.88" anchorPointB="#1E.0A, #13.1C" controlPointA="#1E.1E, #13.88" controlPointB="#1E.5A, #12.BC" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1D.B0, #13.0E" anchorPointB="#1D.B0, #13.88" controlPointA="#1D.B0, #13.4B" controlPointB="#1D.DD, #13.52" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1D.B0, #F.A2" anchorPointB="#1D.B0, #F.A0" controlPointA="#1D.B0, #11.58" controlPointB="#1D.B0, #11.94" isLine="true"/>
+                                        <MorphCurves anchorPointA="#1D.B0, #F.A0" anchorPointB="#1D.B0, #F.A0" controlPointA="#1D.B0, #F.A2" controlPointB="#1D.B0, #F.A0" isLine="true"/>
+                                    </MorphSegment>
+                                </morphSegments>
+                                <morphHintsList/>
+                            </MorphShape>
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#CC6699"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!8600 5000|7600 5000" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 5000|7600 4000" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 4000|8600 4000" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8600 4000|8600 5000" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="2" index="10" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#6699CC"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!8600 5000[8475 4850 8350 4700" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8350 4700[8225 4850 8100 5000" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8100 5000[7975 4850 7850 4700" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7850 4700[7725 4850 7600 5000" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 5000|7600 4000" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 4000|8600 4000" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8600 4000|8600 5000" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#FF4FFF" current="false" heightMultiplier="1" isSelected="false" locked="false" name="house_sq_dist" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="10" index="0" keyMode="1538" motionTweenRotate="auto" motionTweenRotateTimes="0" shapeTweenBlend="distributive" tweenType="shape" useSingleEaseCurve="true">
+                            <MorphShape acceleration="0" mappingType="distributive">
+                                <morphSegments>
+                                    <MorphSegment fillIndex1="0" fillIndex2="1" startPointA="#8.98, #15.CC" startPointB="#8.98, #14.A0" strokeIndex1="0" strokeIndex2="0">
+                                        <MorphCurves anchorPointA="#A.8C, #14.A0" anchorPointB="#B.24, #14.A0" controlPointA="#9.92, #15.36" controlPointB="#9.DE, #14.A0" isLine="false"/>
+                                        <MorphCurves anchorPointA="#B.98, #15.40" anchorPointB="#C.80, #14.A0" controlPointA="#B.12, #14.F0" controlPointB="#B.D2, #14.A0" isLine="false"/>
+                                        <MorphCurves anchorPointA="#C.80, #15.CC" anchorPointB="#C.80, #15.CE" controlPointA="#C.0C, #15.86" controlPointB="#C.80, #15.37" isLine="false"/>
+                                        <MorphCurves anchorPointA="#C.80, #18.38" anchorPointB="#C.80, #18.88" controlPointA="#C.80, #17.02" controlPointB="#C.80, #17.2B" isLine="true"/>
+                                        <MorphCurves anchorPointA="#C.80, #18.88" anchorPointB="#C.26, #18.88" controlPointA="#C.80, #18.60" controlPointB="#C.53, #18.88" isLine="true"/>
+                                        <MorphCurves anchorPointA="#9.56, #18.88" anchorPointB="#8.98, #18.88" controlPointA="#A.EB, #18.88" controlPointB="#A.5F, #18.88" isLine="true"/>
+                                        <MorphCurves anchorPointA="#8.98, #18.88" anchorPointB="#8.98, #17.B4" controlPointA="#8.F7, #18.88" controlPointB="#8.98, #18.1E" isLine="true"/>
+                                        <MorphCurves anchorPointA="#8.98, #15.CC" anchorPointB="#8.98, #14.A0" controlPointA="#8.98, #17.2A" controlPointB="#8.98, #16.2A" isLine="true"/>
+                                    </MorphSegment>
+                                </morphSegments>
+                                <morphHintsList/>
+                            </MorphShape>
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#CC6699"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!3200 5580|3200 6280" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!3200 6280|2200 6280" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 6280|2200 5580" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 5580[2450 5430 2700 5280" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2700 5280[2950 5430 3200 5580" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="2" index="10" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#6699CC"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!3200 5280|3200 6280" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!3200 6280|2200 6280" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 6280|2200 5280" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 5280|3200 5280" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#FFFF4F" current="false" heightMultiplier="1" isSelected="false" locked="false" name="house_sq_ang" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="10" index="0" keyMode="1538" motionTweenRotate="auto" motionTweenRotateTimes="0" shapeTweenBlend="angular" tweenType="shape" useSingleEaseCurve="true">
+                            <MorphShape acceleration="0" mappingType="angular vertex">
+                                <morphSegments>
+                                    <MorphSegment fillIndex1="0" fillIndex2="1" startPointA="#1D.B0, #15.CC" startPointB="#1D.B0, #14.A0" strokeIndex1="0" strokeIndex2="0">
+                                        <MorphCurves anchorPointA="#1F.A4, #14.A0" anchorPointB="#20.3C, #14.A0" controlPointA="#1E.AA, #15.36" controlPointB="#1E.F6, #14.A0" isLine="false"/>
+                                        <MorphCurves anchorPointA="#20.B0, #15.40" anchorPointB="#21.98, #14.A0" controlPointA="#20.2A, #14.F0" controlPointB="#20.EA, #14.A0" isLine="false"/>
+                                        <MorphCurves anchorPointA="#21.98, #15.CC" anchorPointB="#21.98, #15.CE" controlPointA="#21.24, #15.86" controlPointB="#21.98, #15.37" isLine="false"/>
+                                        <MorphCurves anchorPointA="#21.98, #18.38" anchorPointB="#21.98, #18.88" controlPointA="#21.98, #17.02" controlPointB="#21.98, #17.2B" isLine="true"/>
+                                        <MorphCurves anchorPointA="#21.98, #18.88" anchorPointB="#21.3E, #18.88" controlPointA="#21.98, #18.60" controlPointB="#21.6B, #18.88" isLine="true"/>
+                                        <MorphCurves anchorPointA="#1E.6E, #18.88" anchorPointB="#1D.B0, #18.88" controlPointA="#20.03, #18.88" controlPointB="#1F.77, #18.88" isLine="true"/>
+                                        <MorphCurves anchorPointA="#1D.B0, #18.88" anchorPointB="#1D.B0, #17.B4" controlPointA="#1E.0F, #18.88" controlPointB="#1D.B0, #18.1E" isLine="true"/>
+                                        <MorphCurves anchorPointA="#1D.B0, #15.CC" anchorPointB="#1D.B0, #14.A0" controlPointA="#1D.B0, #17.2A" controlPointB="#1D.B0, #16.2A" isLine="true"/>
+                                    </MorphSegment>
+                                </morphSegments>
+                                <morphHintsList/>
+                            </MorphShape>
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#CC6699"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!8600 5580|8600 6280" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8600 6280|7600 6280" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 6280|7600 5580" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 5580[7850 5430 8100 5280" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8100 5280[8350 5430 8600 5580" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="2" index="10" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#6699CC"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!8600 5280|8600 6280" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8600 6280|7600 6280" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 6280|7600 5280" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 5280|8600 5280" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#9933CC" current="false" heightMultiplier="1" isSelected="false" locked="false" name="circle_sq_dist" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="10" index="0" keyMode="1538" motionTweenRotate="auto" motionTweenRotateTimes="0" shapeTweenBlend="distributive" tweenType="shape" useSingleEaseCurve="true">
+                            <MorphShape acceleration="0" mappingType="distributive">
+                                <morphSegments>
+                                    <MorphSegment fillIndex1="0" fillIndex2="1" startPointA="#8.98, #1B.94" startPointB="#8.98, #19.A0" strokeIndex1="0" strokeIndex2="0">
+                                        <MorphCurves anchorPointA="#9.2A, #1A.32" anchorPointB="#A.88, #19.A0" controlPointA="#8.98, #1A.C5" controlPointB="#9.90, #19.A0" isLine="false"/>
+                                        <MorphCurves anchorPointA="#A.8A, #19.A0" anchorPointB="#C.80, #19.A0" controlPointA="#9.BC, #19.A1" controlPointB="#B.84, #19.A0" isLine="false"/>
+                                        <MorphCurves anchorPointA="#A.8C, #19.A0" anchorPointB="#C.80, #19.A4" controlPointA="#A.8B, #19.A0" controlPointB="#C.80, #19.A2" isLine="false"/>
+                                        <MorphCurves anchorPointA="#B.ED, #1A.32" anchorPointB="#C.80, #1B.94" controlPointA="#B.5B, #19.A0" controlPointB="#C.80, #1A.9C" isLine="false"/>
+                                        <MorphCurves anchorPointA="#C.80, #1B.92" anchorPointB="#C.80, #1D.88" controlPointA="#C.7F, #1A.C4" controlPointB="#C.80, #1C.8E" isLine="false"/>
+                                        <MorphCurves anchorPointA="#C.80, #1B.94" anchorPointB="#C.7C, #1D.88" controlPointA="#C.80, #1B.93" controlPointB="#C.7E, #1D.88" isLine="false"/>
+                                        <MorphCurves anchorPointA="#B.ED, #1C.F5" anchorPointB="#A.8C, #1D.88" controlPointA="#C.80, #1C.63" controlPointB="#B.84, #1D.88" isLine="false"/>
+                                        <MorphCurves anchorPointA="#A.8E, #1D.88" anchorPointB="#8.98, #1D.88" controlPointA="#B.5C, #1D.87" controlPointB="#9.92, #1D.88" isLine="false"/>
+                                        <MorphCurves anchorPointA="#A.8C, #1D.88" anchorPointB="#8.98, #1D.84" controlPointA="#A.8D, #1D.88" controlPointB="#8.98, #1D.86" isLine="false"/>
+                                        <MorphCurves anchorPointA="#9.2A, #1C.F5" anchorPointB="#8.98, #1B.94" controlPointA="#9.BD, #1D.88" controlPointB="#8.98, #1C.8C" isLine="false"/>
+                                        <MorphCurves anchorPointA="#8.98, #1B.96" anchorPointB="#8.98, #19.A0" controlPointA="#8.98, #1C.63" controlPointB="#8.98, #1A.9A" isLine="false"/>
+                                        <MorphCurves anchorPointA="#8.98, #1B.94" anchorPointB="#8.98, #19.A0" controlPointA="#8.98, #1B.96" controlPointB="#8.98, #19.A0" isLine="true"/>
+                                    </MorphSegment>
+                                </morphSegments>
+                                <morphHintsList/>
+                            </MorphShape>
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#CC6699"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!3053 6706[3200 6853 3200 7060" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!3200 7060[3200 7267 3053 7413" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!3053 7413[2907 7560 2700 7560" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2700 7560[2493 7560 2346 7413" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2346 7413[2200 7267 2200 7060" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 7060[2200 6853 2346 6706" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2346 6706[2493 6560 2700 6560" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2700 6560[2907 6560 3053 6706" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="2" index="10" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#6699CC"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!3200 6560|3200 7560" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!3200 7560|2200 7560" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 7560|2200 6560" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!2200 6560|3200 6560" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#4FFF4F" current="true" heightMultiplier="1" isSelected="true" locked="false" name="circle_sq_ang" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="10" index="0" keyMode="1538" motionTweenRotate="auto" motionTweenRotateTimes="0" shapeTweenBlend="angular" tweenType="shape" useSingleEaseCurve="true">
+                            <MorphShape acceleration="0" mappingType="angular vertex">
+                                <morphSegments>
+                                    <MorphSegment fillIndex1="0" fillIndex2="1" startPointA="#1D.B0, #1B.94" startPointB="#1D.B0, #19.A0" strokeIndex1="0" strokeIndex2="0">
+                                        <MorphCurves anchorPointA="#1E.42, #1A.32" anchorPointB="#1F.A0, #19.A0" controlPointA="#1D.B0, #1A.C5" controlPointB="#1E.A8, #19.A0" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1F.A2, #19.A0" anchorPointB="#21.98, #19.A0" controlPointA="#1E.D4, #19.A1" controlPointB="#20.9C, #19.A0" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1F.A4, #19.A0" anchorPointB="#21.98, #19.A4" controlPointA="#1F.A3, #19.A0" controlPointB="#21.98, #19.A2" isLine="false"/>
+                                        <MorphCurves anchorPointA="#21.05, #1A.32" anchorPointB="#21.98, #1B.94" controlPointA="#20.73, #19.A0" controlPointB="#21.98, #1A.9C" isLine="false"/>
+                                        <MorphCurves anchorPointA="#21.98, #1B.92" anchorPointB="#21.98, #1D.88" controlPointA="#21.97, #1A.C4" controlPointB="#21.98, #1C.8E" isLine="false"/>
+                                        <MorphCurves anchorPointA="#21.98, #1B.94" anchorPointB="#21.94, #1D.88" controlPointA="#21.98, #1B.93" controlPointB="#21.96, #1D.88" isLine="false"/>
+                                        <MorphCurves anchorPointA="#21.05, #1C.F5" anchorPointB="#1F.A4, #1D.88" controlPointA="#21.98, #1C.63" controlPointB="#20.9C, #1D.88" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1F.A6, #1D.88" anchorPointB="#1D.B0, #1D.88" controlPointA="#20.74, #1D.87" controlPointB="#1E.AA, #1D.88" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1F.A4, #1D.88" anchorPointB="#1D.B0, #1D.84" controlPointA="#1F.A5, #1D.88" controlPointB="#1D.B0, #1D.86" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1E.42, #1C.F5" anchorPointB="#1D.B0, #1B.94" controlPointA="#1E.D5, #1D.88" controlPointB="#1D.B0, #1C.8C" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1D.B0, #1B.96" anchorPointB="#1D.B0, #19.A0" controlPointA="#1D.B0, #1C.63" controlPointB="#1D.B0, #1A.9A" isLine="false"/>
+                                        <MorphCurves anchorPointA="#1D.B0, #1B.94" anchorPointB="#1D.B0, #19.A0" controlPointA="#1D.B0, #1B.96" controlPointB="#1D.B0, #19.A0" isLine="true"/>
+                                    </MorphSegment>
+                                </morphSegments>
+                                <morphHintsList/>
+                            </MorphShape>
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#CC6699"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!7600 7060[7600 6853 7746 6706" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7746 6706[7893 6560 8100 6560" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8100 6560[8307 6560 8453 6706" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8453 6706[8600 6853 8600 7060" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8600 7060[8600 7267 8453 7413" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8453 7413[8307 7560 8100 7560" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8100 7560[7893 7560 7746 7413" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7746 7413[7600 7267 7600 7060" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="2" index="10" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#6699CC"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!7600 6560|8600 6560" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8600 6560|8600 7560" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!8600 7560|7600 7560" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!7600 7560|7600 6560" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+            </layers>
+        </DOMTimeline>
+    </timelines>
+    <swatchLists>
+        <swatchList>
+            <swatches>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="24" color="#003300" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#006600" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#009900" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#00CC00" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#00FF00" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="24" color="#330000" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="24" color="#333300" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#336600" hue="60" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#339900" hue="67" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#33CC00" hue="70" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#33FF00" hue="72" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#660000" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#663300" hue="20" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#666600" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#669900" hue="53" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#66CC00" hue="60" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#66FF00" hue="64" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#333333" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="24" color="#000033" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="24" color="#003333" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#006633" hue="100" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#009933" hue="93" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#00CC33" hue="90" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#00FF33" hue="88" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="24" color="#330033" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#333333" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#336633" hue="80" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#339933" hue="80" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#33CC33" hue="80" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#33FF33" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#660033" hue="220" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#663333" hue="0" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#666633" hue="40" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#669933" hue="60" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#66CC33" hue="67" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#66FF33" hue="70" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#666666" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#000066" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#003366" hue="140" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#006666" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#009966" hue="107" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#00CC66" hue="100" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#00FF66" hue="96" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#330066" hue="180" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#333366" hue="160" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#336666" hue="120" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#339966" hue="100" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#33CC66" hue="93" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#33FF66" hue="90" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#660066" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#663366" hue="200" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#666666" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#669966" hue="80" saturation="48"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#66CC66" hue="80" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#66FF66" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#999999" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#000099" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#003399" hue="147" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#006699" hue="133" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#009999" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#00CC99" hue="110" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#00FF99" hue="104" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#330099" hue="173" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#333399" hue="160" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#336699" hue="140" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#339999" hue="120" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#33CC99" hue="107" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#33FF99" hue="100" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#660099" hue="187" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#663399" hue="180" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#666699" hue="160" saturation="48"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#669999" hue="120" saturation="48"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#66CC99" hue="100" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#66FF99" hue="93" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#CCCCCC" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#0000CC" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#0033CC" hue="150" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#0066CC" hue="140" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#0099CC" hue="130" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#00CCCC" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#00FFCC" hue="112" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#3300CC" hue="170" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#3333CC" hue="160" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#3366CC" hue="147" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#3399CC" hue="133" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#33CCCC" hue="120" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#33FFCC" hue="110" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#6600CC" hue="180" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#6633CC" hue="173" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#6666CC" hue="160" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#6699CC" hue="140" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#66CCCC" hue="120" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#66FFCC" hue="107" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="240" color="#FFFFFF" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#0000FF" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#0033FF" hue="152" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#0066FF" hue="144" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#0099FF" hue="136" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#00CCFF" hue="128" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#00FFFF" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#3300FF" hue="168" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#3333FF" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#3366FF" hue="150" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#3399FF" hue="140" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#33CCFF" hue="130" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#33FFFF" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#6600FF" hue="176" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#6633FF" hue="170" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#6666FF" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#6699FF" hue="147" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#66CCFF" hue="133" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#66FFFF" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF0000" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#990000" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#993300" hue="13" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#996600" hue="27" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#999900" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#99CC00" hue="50" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#99FF00" hue="56" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#CC0000" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#CC3300" hue="10" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#CC6600" hue="20" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#CC9900" hue="30" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#CCCC00" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#CCFF00" hue="48" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF0000" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF3300" hue="8" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF6600" hue="16" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF9900" hue="24" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FFCC00" hue="32" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FFFF00" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#00FF00" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#990033" hue="227" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#993333" hue="0" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#996633" hue="20" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#999933" hue="40" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#99CC33" hue="53" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#99FF33" hue="60" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#CC0033" hue="230" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#CC3333" hue="0" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#CC6633" hue="13" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#CC9933" hue="27" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#CCCC33" hue="40" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#CCFF33" hue="50" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF0033" hue="232" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#FF3333" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#FF6633" hue="10" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#FF9933" hue="20" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#FFCC33" hue="30" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#FFFF33" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#0000FF" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#990066" hue="213" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#993366" hue="220" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#996666" hue="0" saturation="48"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#999966" hue="40" saturation="48"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#99CC66" hue="60" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#99FF66" hue="67" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#CC0066" hue="220" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#CC3366" hue="227" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#CC6666" hue="0" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#CC9966" hue="20" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#CCCC66" hue="40" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#CCFF66" hue="53" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF0066" hue="224" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#FF3366" hue="230" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#FF6666" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#FF9966" hue="13" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#FFCC66" hue="27" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#FFFF66" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FFFF00" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#990099" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#993399" hue="200" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#996699" hue="200" saturation="48"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#999999" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#99CC99" hue="80" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#99FF99" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#CC0099" hue="210" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#CC3399" hue="213" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#CC6699" hue="220" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#CC9999" hue="0" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#CCCC99" hue="40" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#CCFF99" hue="60" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF0099" hue="216" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#FF3399" hue="220" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#FF6699" hue="227" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#FF9999" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#FFCC99" hue="20" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#FFFF99" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#00FFFF" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#9900CC" hue="190" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#9933CC" hue="187" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#9966CC" hue="180" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#9999CC" hue="160" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#99CCCC" hue="120" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#99FFCC" hue="100" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#CC00CC" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#CC33CC" hue="200" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#CC66CC" hue="200" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#CC99CC" hue="200" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#CCCCCC" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="216" color="#CCFFCC" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF00CC" hue="208" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#FF33CC" hue="210" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#FF66CC" hue="213" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#FF99CC" hue="220" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="216" color="#FFCCCC" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="216" color="#FFFFCC" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF00FF" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#9900FF" hue="184" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#9933FF" hue="180" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#9966FF" hue="173" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#9999FF" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#99CCFF" hue="140" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#99FFFF" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#CC00FF" hue="192" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#CC33FF" hue="190" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#CC66FF" hue="187" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#CC99FF" hue="180" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="216" color="#CCCCFF" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="216" color="#CCFFFF" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF00FF" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#FF33FF" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#FF66FF" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#FF99FF" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="216" color="#FFCCFF" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="240" color="#FFFFFF" hue="0" saturation="0"/>
+            </swatches>
+        </swatchList>
+    </swatchLists>
+    <extendedSwatchLists>
+        <swatchList>
+            <swatches>
+                <LinearGradientSwatchItem interpolationMethod="rgb" spreadMethod="pad">
+                    <matrix>
+                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                    </matrix>
+                    <GradientEntry alpha="1" color="#FFFFFF" ratio="0"/>
+                    <GradientEntry alpha="1" color="#000000" ratio="1"/>
+                </LinearGradientSwatchItem>
+                <RadialGradientSwatchItem focalPointRatio="0" interpolationMethod="rgb" spreadMethod="pad">
+                    <matrix>
+                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                    </matrix>
+                    <GradientEntry alpha="1" color="#FFFFFF" ratio="0"/>
+                    <GradientEntry alpha="1" color="#000000" ratio="1"/>
+                </RadialGradientSwatchItem>
+                <RadialGradientSwatchItem focalPointRatio="0" interpolationMethod="rgb" spreadMethod="pad">
+                    <matrix>
+                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                    </matrix>
+                    <GradientEntry alpha="1" color="#FF0000" ratio="0"/>
+                    <GradientEntry alpha="1" color="#000000" ratio="1"/>
+                </RadialGradientSwatchItem>
+                <RadialGradientSwatchItem focalPointRatio="0" interpolationMethod="rgb" spreadMethod="pad">
+                    <matrix>
+                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                    </matrix>
+                    <GradientEntry alpha="1" color="#00FF00" ratio="0"/>
+                    <GradientEntry alpha="1" color="#000000" ratio="1"/>
+                </RadialGradientSwatchItem>
+                <RadialGradientSwatchItem focalPointRatio="0" interpolationMethod="rgb" spreadMethod="pad">
+                    <matrix>
+                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                    </matrix>
+                    <GradientEntry alpha="1" color="#0000FF" ratio="0"/>
+                    <GradientEntry alpha="1" color="#000000" ratio="1"/>
+                </RadialGradientSwatchItem>
+                <LinearGradientSwatchItem interpolationMethod="rgb" spreadMethod="pad">
+                    <matrix>
+                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                    </matrix>
+                    <GradientEntry alpha="1" color="#0066FD" ratio="0"/>
+                    <GradientEntry alpha="1" color="#FFFFFF" ratio="0.3764705882352941"/>
+                    <GradientEntry alpha="1" color="#FFFFFF" ratio="0.47843137254901963"/>
+                    <GradientEntry alpha="1" color="#996600" ratio="0.5019607843137255"/>
+                    <GradientEntry alpha="1" color="#FFCC00" ratio="0.6666666666666666"/>
+                    <GradientEntry alpha="1" color="#FFFFFF" ratio="1"/>
+                </LinearGradientSwatchItem>
+                <LinearGradientSwatchItem interpolationMethod="rgb" spreadMethod="pad">
+                    <matrix>
+                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                    </matrix>
+                    <GradientEntry alpha="1" color="#FF0000" ratio="0"/>
+                    <GradientEntry alpha="1" color="#FFFF00" ratio="0.16470588235294117"/>
+                    <GradientEntry alpha="1" color="#00FF00" ratio="0.36470588235294116"/>
+                    <GradientEntry alpha="1" color="#00FFFF" ratio="0.4980392156862745"/>
+                    <GradientEntry alpha="1" color="#0000FF" ratio="0.6666666666666666"/>
+                    <GradientEntry alpha="1" color="#FF00FF" ratio="0.8313725490196079"/>
+                    <GradientEntry alpha="1" color="#FF0000" ratio="1"/>
+                </LinearGradientSwatchItem>
+            </swatches>
+        </swatchList>
+    </extendedSwatchLists>
+    <PrinterSettings centerHorizontal="true" centerVertical="true" disablePostscript="false" frameCountAcrossPage="3" framesToPrint="first frame only" labelPages="false" layout="actual size" pageMarginBottom="360" pageMarginLeft="360" pageMarginRight="360" pageMarginTop="360" scale="100" storyBoardMargin="180"/>
+    <publishHistory/>
+</DOMDocument>

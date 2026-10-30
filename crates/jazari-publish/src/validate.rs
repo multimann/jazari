@@ -109,6 +109,12 @@ fn check_tag(tag: &Tag<'_>, defined: &mut HashSet<CharacterId>, p: &mut Vec<Stri
             }
             define(defined, s.id, p);
         }
+        Tag::DefineMorphShape(m) => {
+            for f in m.start.fill_styles.iter().chain(&m.end.fill_styles) {
+                check_fill(f, defined, p);
+            }
+            define(defined, m.id, p);
+        }
         Tag::DefineSprite(s) => {
             let frames = s
                 .tags

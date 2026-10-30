@@ -12,9 +12,11 @@
 //! warning in the [`crate::ImportReport`].
 
 mod document;
+mod ease;
 mod element;
 mod filter;
 mod geom;
+mod names;
 mod shape;
 mod text;
 mod timeline;
@@ -23,6 +25,7 @@ pub use document::{
     BitmapData, BitmapItem, ContainerKind, Document, FontItem, Library, Linkage, PublishSettings,
     SourceInfo, Symbol, SymbolKind,
 };
+pub use ease::ide_ease;
 pub use element::{
     BitmapInstance, BlendMode, ColorEffect, Element, GraphicPlayback, Group, LoopMode,
     SymbolInstance,
@@ -32,12 +35,13 @@ pub use filter::{
     ConvolutionFilter, DropShadowFilter, Filter, FilterKind, GlowFilter, GradientFilter,
 };
 pub use geom::{Decomposed, Matrix, Pt, Rect, Rgba};
+pub use names::display_name;
 pub use shape::{
     BitmapFill, Caps, Edge, FillStyle, Gradient, GradientStop, Interp, Joints, PathCmd, ScaleMode,
     Shape, Spread, StrokeStyle,
 };
 pub use text::{Align, LineType, TextAttrs, TextElement, TextKind, TextRun};
 pub use timeline::{
-    Frame, FrameLabel, LabelKind, Layer, LayerKind, MotionTween, RotateMode, ShapeTween, Timeline,
-    Tween,
+    Frame, FrameLabel, LabelKind, Layer, LayerKind, MorphCurve, MorphHint, MorphSegment,
+    MorphShape, MotionTween, RotateMode, ShapeTween, Timeline, Tween,
 };

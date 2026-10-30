@@ -254,6 +254,33 @@ impl<'a> Ctx<'a> {
         std::mem::take(&mut self.diagnostics)
     }
 
+    /// The diagnostics collected so far.
+    pub fn diagnostics(&self) -> &[Diagnostic] {
+        &self.diagnostics
+    }
+
+    /// Adds a diagnostic at position `index` of the list (clamped), for a
+    /// summary that belongs before the details it counts.
+    pub fn insert_diagnostic(
+        &mut self,
+        index: usize,
+        severity: Severity,
+        origin: Origin,
+        message: impl Into<String>,
+    ) {
+        let d = Diagnostic {
+            severity,
+            message: message.into(),
+            origin,
+            line: 0,
+            column: 0,
+        };
+        if self.seen.insert(format!("{d}")) {
+            let index = index.min(self.diagnostics.len());
+            self.diagnostics.insert(index, d);
+        }
+    }
+
     /// Defines a character. `build` receives the new id and returns the
     /// encoded definition tags; `deps` are characters that must be written
     /// first. On failure the id is still consumed (ids stay deterministic),

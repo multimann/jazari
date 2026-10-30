@@ -2,14 +2,16 @@
 //! import report.
 //!
 //! Frames are shown 1-based, as in the Flash IDE; layers are listed top
-//! first, elements back to front.
+//! first, elements back to front. Eases are the IDE's values (−100 = ease
+//! in), and names show Flash CC's `&#060` codes decoded.
 
 use std::fmt::Write as _;
 
 use jazari_xfl::ImportReport;
 use jazari_xfl::model::{
     BitmapData, ContainerKind, Document, Element, Frame, LabelKind, Layer, LayerKind, LineType,
-    MotionTween, RotateMode, SymbolKind, TextKind, Timeline, Tween,
+    MotionTween, RotateMode, ShapeTween, SymbolKind, TextKind, Timeline, Tween, display_name,
+    ide_ease,
 };
 
 /// How much detail to print.
@@ -178,7 +180,7 @@ fn frame_line(out: &mut String, frame: &Frame, opts: DumpOptions) {
     match &frame.tween {
         Tween::None => {}
         Tween::Motion(m) => parts.push(motion(m)),
-        Tween::Shape(s) => parts.push(format!("shape tween (ease {})", s.ease)),
+        Tween::Shape(s) => parts.push(shape(s)),
         Tween::Other(t) => parts.push(format!("tween '{t}'")),
     }
     if let Some(label) = &frame.label {
@@ -228,7 +230,7 @@ fn script_block(out: &mut String, title: &str, script: &str) {
 }
 
 fn motion(m: &MotionTween) -> String {
-    let mut s = format!("motion tween (ease {}", m.ease);
+    let mut s = format!("motion tween ({}", ease(ide_ease(m.ease)));
     match m.rotate {
         RotateMode::None => {}
         RotateMode::Auto => s.push_str(", rotate auto"),
@@ -247,6 +249,18 @@ fn motion(m: &MotionTween) -> String {
     }
     if m.orient_to_path {
         s.push_str(", orient to path");
+    }
+    s.push(')');
+    s
+}
+
+fn shape(t: &ShapeTween) -> String {
+    let mut s = format!("shape tween ({}", ease(ide_ease(t.ease)));
+    if t.custom_ease.is_some() {
+        s.push_str(", custom ease");
+    }
+    if t.morph.is_none() {
+        s.push_str(", no stored morph");
     }
     s.push(')');
     s
@@ -276,7 +290,7 @@ fn element(el: &Element) -> String {
         }
         Element::Instance(inst) => {
             let kind = symbol_kind(inst.kind);
-            let mut s = format!("{kind} '{}'", inst.library_item);
+            let mut s = format!("{kind} '{}'", display_name(&inst.library_item));
             if let Some(name) = &inst.name {
                 let _ = write!(s, " named '{name}'");
             }
@@ -312,7 +326,7 @@ fn element(el: &Element) -> String {
             }
             s
         }
-        Element::Bitmap(bitmap) => format!("bitmap '{}'", bitmap.library_item),
+        Element::Bitmap(bitmap) => format!("bitmap '{}'", display_name(&bitmap.library_item)),
         Element::Text(text) => {
             let kind = match text.kind {
                 TextKind::Static => "static text",
@@ -377,7 +391,7 @@ fn library(out: &mut String, doc: &Document, opts: DumpOptions) {
         let _ = writeln!(
             out,
             "  bitmap '{}': {} x {} px, {data}, smoothing {}{}",
-            bitmap.name,
+            display_name(&bitmap.name),
             bitmap.width,
             bitmap.height,
             if bitmap.smoothing { "on" } else { "off" },
@@ -402,7 +416,7 @@ fn library(out: &mut String, doc: &Document, opts: DumpOptions) {
         let _ = writeln!(out);
         let title = format!(
             "symbol '{}' ({}{}{})",
-            symbol.name,
+            display_name(&symbol.name),
             symbol_kind(symbol.kind),
             if symbol.scale9.is_some() {
                 ", 9-slice"
@@ -429,6 +443,17 @@ fn import_report(out: &mut String, report: &ImportReport) {
     );
     for w in report {
         let _ = writeln!(out, "  [{:?}] {w}", w.kind);
+    }
+}
+
+/// An IDE ease value: `ease 0`, `ease -100 (in)`, `ease +50 (out)`.
+fn ease(e: f64) -> String {
+    if e < 0.0 {
+        format!("ease {e:.0} (in)")
+    } else if e > 0.0 {
+        format!("ease {e:+.0} (out)")
+    } else {
+        "ease 0".to_owned()
     }
 }
 
@@ -483,7 +508,7 @@ fn shorten(s: &str, max: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jazari_xfl::model::{Frame, Layer, SymbolInstance, Timeline};
+    use jazari_xfl::model::{Frame, Layer, MotionTween, SymbolInstance, Timeline};
 
     #[test]
     fn summary_lists_scenes_layers_frames_and_report() {
@@ -517,6 +542,50 @@ mod tests {
         ));
         assert!(text.contains("      | stop();"));
         assert!(text.contains("import report: no warnings"));
+    }
+
+    #[test]
+    fn eases_are_ide_values_and_names_are_decoded() {
+        let mut doc = Document::default();
+        let mut scene = Timeline::new("Scene 1");
+        scene.layers.push(Layer {
+            name: "l".to_owned(),
+            frames: vec![
+                Frame {
+                    duration: 10,
+                    tween: Tween::Motion(MotionTween {
+                        ease: 100.0, // XFL: the IDE's ease in
+                        ..MotionTween::default()
+                    }),
+                    elements: vec![Element::Instance(SymbolInstance {
+                        library_item: "art/&#060Spoke&#062".to_owned(),
+                        ..SymbolInstance::default()
+                    })],
+                    ..Frame::default()
+                },
+                Frame {
+                    index: 10,
+                    duration: 5,
+                    tween: Tween::Shape(ShapeTween {
+                        ease: -40.0, // XFL: the IDE's ease out +40
+                        ..ShapeTween::default()
+                    }),
+                    ..Frame::default()
+                },
+            ],
+            ..Layer::default()
+        });
+        doc.scenes.push(scene);
+        let text = summary(&doc, &ImportReport::new(), DumpOptions::default());
+        assert!(text.contains("motion tween (ease -100 (in))"), "{text}");
+        assert!(
+            text.contains("shape tween (ease +40 (out), no stored morph)"),
+            "{text}"
+        );
+        assert!(text.contains("movie clip 'art/<Spoke>'"), "{text}");
+        assert_eq!(ease(-50.0), "ease -50 (in)");
+        assert_eq!(ease(30.0), "ease +30 (out)");
+        assert_eq!(ease(0.0), "ease 0");
     }
 
     #[test]

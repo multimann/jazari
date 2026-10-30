@@ -18,6 +18,7 @@
 //! | `shape` | DefineShape3/4 |
 //! | `graphic` | graphic symbol frame arithmetic |
 //! | `tween` | motion tween interpolation |
+//! | `morph` | shape tweens (DefineMorphShape/2) |
 //! | `group` | group flattening |
 //! | `filter` | filters and blend modes |
 //! | `script` | AS2 through `jazari-as2` |
@@ -35,6 +36,7 @@ mod filter;
 mod graphic;
 mod group;
 mod mask;
+mod morph;
 mod movie;
 mod script;
 mod shape;

@@ -23,18 +23,14 @@ use jazari_xfl::model::MotionTween;
 /// Converts the model's raw XFL `acceleration` to the Flash IDE's ease value
 /// (−100 = ease in, +100 = ease out).
 ///
-/// **The one place that decides the XFL ease sign.** In the JPEXS-converted
+/// The sign is decided in one place, [`jazari_xfl::model::ide_ease`], which
+/// the app and the CLI use to show an ease too: in the JPEXS-converted
 /// `tweens` fixture the IDE's ease −100 (a slow start in Flash 8's SWF) is
 /// written `acceleration="100"`, and the `tween-probes/ease` probe confirms
-/// it for −70, −30, 30 and 70, so the sign is flipped here. If
-/// Animate-saved files turn out to use the IDE sign, change this function
-/// (and its test) only.
+/// it for −70, −30, 30 and 70. If Animate-saved files turn out to use the
+/// IDE sign, change that function (and its test) only.
 pub fn ide_ease(xfl_acceleration: f64) -> f64 {
-    if xfl_acceleration.is_finite() {
-        -xfl_acceleration.clamp(-100.0, 100.0)
-    } else {
-        0.0
-    }
+    jazari_xfl::model::ide_ease(xfl_acceleration)
 }
 
 /// `floor(v + 0.5)`: Flash 8 rounds halves up.

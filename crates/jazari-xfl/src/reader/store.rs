@@ -6,13 +6,23 @@
 //! for a unique basename match inside a folder, because library file names
 //! do not always match the `Include` hrefs (`docs/research/xfl-format.md`,
 //! F03).
+//!
+//! A ZIP archive is read through its central directory, and its local
+//! headers are also walked ([`local`]): entries the directory does not list
+//! are recovered, an archive without a readable directory still opens, and
+//! an entry the directory points to wrongly is read from its local header.
+//! What was repaired is reported through [`Store::take_notes`].
 
-use std::collections::HashMap;
+mod local;
+
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{self, BufReader, Read};
 use std::path::{Path, PathBuf};
 
 use crate::{Error, Result};
+
+use local::LocalEntry;
 
 /// Largest single entry read into memory (a guard against ZIP bombs).
 const MAX_ENTRY_BYTES: u64 = 1 << 30;
@@ -30,16 +40,30 @@ pub(crate) struct Store {
     /// Lowercased path → index into `paths` (first one wins).
     lower: HashMap<String, usize>,
     backend: Backend,
+    /// What was repaired in a damaged archive, not yet reported.
+    notes: Vec<String>,
+    /// Whether an entry had to be read from its local header.
+    read_locally: bool,
 }
 
 enum Backend {
     /// Files on disk: one real path per entry of `paths`.
     Folder(Vec<PathBuf>),
-    /// A ZIP archive: one archive index per entry of `paths`.
-    Zip {
-        archive: Box<zip::ZipArchive<BufReader<File>>>,
-        indices: Vec<usize>,
-    },
+    /// A ZIP archive.
+    Zip(Box<ZipBackend>),
+}
+
+/// The entries of a ZIP archive, each found through the central directory,
+/// through its local header, or both.
+struct ZipBackend {
+    /// The archive read through its central directory, when that worked.
+    archive: Option<zip::ZipArchive<BufReader<File>>>,
+    /// The file again, for entries read from their local headers.
+    file: BufReader<File>,
+    /// Per entry of `paths`: its index in the central directory.
+    listed: Vec<Option<usize>>,
+    /// Per entry of `paths`: its last copy found by walking the local headers.
+    local: Vec<Option<LocalEntry>>,
 }
 
 impl Store {
@@ -52,32 +76,107 @@ impl Store {
     }
 
     /// Opens a ZIP archive and lists its entries (directories excluded).
+    ///
+    /// The central directory gives the entries and their order. The local
+    /// headers are walked too, which finds:
+    ///
+    /// - entries whose records the directory holds but its end record does
+    ///   not count (a declared count too small): they are added;
+    /// - every entry, when the directory cannot be read at all: the archive
+    ///   is opened from its local headers alone, and when a name occurs
+    ///   twice the later copy wins, as an appended save writes it;
+    /// - a local copy of each listed entry, read when the directory points
+    ///   to the wrong place.
+    ///
+    /// A local entry the directory does not list at all is an orphan of an
+    /// incremental save (an older copy, or a deleted item), not part of the
+    /// document. Fails only when neither way finds an entry.
     pub fn zip(path: &Path) -> Result<Self> {
-        let file = File::open(path).map_err(|source| Error::Io {
-            path: path.to_owned(),
-            source,
-        })?;
-        let archive = zip::ZipArchive::new(BufReader::new(file)).map_err(|source| Error::Zip {
-            path: path.to_owned(),
-            source,
-        })?;
+        let open = || {
+            File::open(path).map_err(|source| Error::Io {
+                path: path.to_owned(),
+                source,
+            })
+        };
+        let central = zip::ZipArchive::new(BufReader::new(open()?));
+        let mut file = BufReader::new(open()?);
+        // An unreadable stretch only ends the walk; the directory may still
+        // list everything.
+        let scanned = local::scan(&mut file, MAX_ENTRY_BYTES).unwrap_or_default();
+
         let mut paths = Vec::new();
-        let mut indices = Vec::new();
-        for (i, name) in archive.file_names().enumerate() {
-            let Ok(name) = name else { continue };
-            if name.ends_with('/') || name.ends_with('\\') {
+        let mut listed = Vec::new();
+        let mut recorded = HashSet::new();
+        let (archive, central_error) = match central {
+            Ok(archive) => {
+                let names = local::central_names(&mut file, archive.central_directory_start());
+                recorded.extend(names.unwrap_or_default().iter().map(|n| normalize(n)));
+                for (i, name) in archive.file_names().enumerate() {
+                    let Ok(name) = name else { continue };
+                    if is_folder(&name) {
+                        continue;
+                    }
+                    paths.push(normalize(&name));
+                    listed.push(Some(i));
+                }
+                (Some(archive), None)
+            }
+            Err(e) => (None, Some(e)),
+        };
+        let mut local = vec![None; paths.len()];
+        let mut index: HashMap<String, usize> = HashMap::with_capacity(paths.len());
+        for (i, p) in paths.iter().enumerate() {
+            index.entry(p.clone()).or_insert(i);
+        }
+        let mut recovered = 0usize;
+        for entry in scanned {
+            let p = normalize(&entry.name);
+            if is_folder(&entry.name) || p.is_empty() {
                 continue;
             }
-            paths.push(normalize(&name));
-            indices.push(i);
+            match index.get(&p) {
+                Some(&i) => local[i] = Some(entry),
+                // An orphan the directory dropped.
+                None if archive.is_some() && !recorded.contains(&p) => {}
+                None => {
+                    index.insert(p.clone(), paths.len());
+                    paths.push(p);
+                    listed.push(None);
+                    local.push(Some(entry));
+                    recovered += 1;
+                }
+            }
         }
-        Ok(Self::new(
-            paths,
-            Backend::Zip {
-                archive: Box::new(archive),
-                indices,
-            },
-        ))
+
+        let mut notes = Vec::new();
+        match central_error {
+            Some(source) if paths.is_empty() => {
+                return Err(Error::Zip {
+                    path: path.to_owned(),
+                    source,
+                });
+            }
+            Some(e) => notes.push(format!(
+                "the archive is damaged ({e}); {} recovered from their local headers",
+                entries(recovered)
+            )),
+            None if recovered > 0 => notes.push(format!(
+                "the archive is damaged: its central directory counts {}; {} more recovered \
+                 from their local headers",
+                entries(paths.len() - recovered),
+                recovered
+            )),
+            None => {}
+        }
+        let backend = ZipBackend {
+            archive,
+            file,
+            listed,
+            local,
+        };
+        let mut store = Self::new(paths, Backend::Zip(Box::new(backend)));
+        store.notes = notes;
+        Ok(store)
     }
 
     fn new(paths: Vec<String>, backend: Backend) -> Self {
@@ -92,7 +191,15 @@ impl Store {
             exact,
             lower,
             backend,
+            notes: Vec::new(),
+            read_locally: false,
         }
+    }
+
+    /// Takes what was repaired in a damaged archive since the last call, as
+    /// sentences for the import report.
+    pub fn take_notes(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.notes)
     }
 
     /// All normalised paths.
@@ -136,11 +243,49 @@ impl Store {
                 let file = File::open(&real[index])?;
                 read_limited(file)
             }
-            Backend::Zip { archive, indices } => {
-                let entry = archive.by_index(indices[index]).map_err(io::Error::other)?;
-                read_limited(entry)
+            Backend::Zip(zip) => {
+                let local = zip.local[index].as_ref();
+                if let (Some(archive), Some(i)) = (zip.archive.as_mut(), zip.listed[index]) {
+                    let result = archive
+                        .by_index(i)
+                        .map_err(io::Error::other)
+                        .and_then(read_limited);
+                    match (result, local) {
+                        (Ok(bytes), _) => return Ok(bytes),
+                        (Err(e), None) => return Err(e),
+                        // The directory points to the wrong place (or the
+                        // data there is damaged): try the local header.
+                        (Err(_), Some(_)) => {}
+                    }
+                }
+                let entry = local
+                    .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, path.to_owned()))?;
+                let bytes = local::read_entry(&mut zip.file, entry, MAX_ENTRY_BYTES)?;
+                if zip.listed[index].is_some() && !self.read_locally {
+                    self.read_locally = true;
+                    self.notes.push(
+                        "the archive is damaged: entries its central directory points to \
+                         wrongly were read from their local headers"
+                            .to_owned(),
+                    );
+                }
+                Ok(bytes)
             }
         }
+    }
+}
+
+/// Whether a ZIP entry name is a folder.
+fn is_folder(name: &str) -> bool {
+    name.ends_with('/') || name.ends_with('\\')
+}
+
+/// `n entries`, with the right number.
+fn entries(n: usize) -> String {
+    if n == 1 {
+        "1 entry".to_owned()
+    } else {
+        format!("{n} entries")
     }
 }
 

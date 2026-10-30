@@ -217,6 +217,10 @@ fn blend_mode(ctx: &mut Ctx, node: &Node) -> BlendMode {
 }
 
 /// Warns about instance attributes that SWF 8 cannot express.
+///
+/// 3D is a 3D rotation, a depth or a 3D matrix. `centerPoint3DX/Y` alone are
+/// not: Flash CC writes them on ordinary 2D instances (they equal the
+/// matrix translation when there is no transformation point).
 fn warn_animate_instance_attrs(ctx: &mut Ctx, node: &Node) {
     if !ctx.bool(node, "isVisible", true) {
         ctx.warn(
@@ -224,14 +228,7 @@ fn warn_animate_instance_attrs(ctx: &mut Ctx, node: &Node) {
             "an invisible instance (isVisible=false) is published visible",
         );
     }
-    let three_d = [
-        "rotationX",
-        "rotationY",
-        "rotationZ",
-        "centerPoint3DX",
-        "centerPoint3DY",
-        "centerPoint3DZ",
-    ];
+    let three_d = ["rotationX", "rotationY", "rotationZ", "centerPoint3DZ", "z"];
     let has_3d = three_d.iter().any(|a| {
         node.attr(a)
             .is_some_and(|v| v.trim().parse::<f64>().is_ok_and(|x| x != 0.0))
@@ -401,6 +398,29 @@ mod tests {
                 WarningKind::Unsupported,
                 WarningKind::AnimateFeature
             ]
+        );
+    }
+
+    #[test]
+    fn only_real_3d_attributes_warn() {
+        let three_d = |attrs: &str| {
+            let (_, report) = elements(&format!(
+                r#"<elements><DOMSymbolInstance libraryItemName="A" {attrs}/></elements>"#
+            ));
+            report
+                .iter()
+                .filter(|w| w.message.starts_with("3D transforms"))
+                .count()
+        };
+        // Flash CC writes these on 2D instances.
+        assert_eq!(three_d(r#"centerPoint3DX="120.5" centerPoint3DY="-40""#), 0);
+        assert_eq!(three_d(r#"rotationX="0" centerPoint3DZ="0""#), 0);
+        assert_eq!(three_d(r#"centerPoint3DX="12" rotationZ="15""#), 1);
+        assert_eq!(three_d(r#"centerPoint3DZ="-200""#), 1);
+        assert_eq!(three_d(r#"z="5""#), 1);
+        assert_eq!(
+            three_d(r#"matrix3D="1 0 0 0 0 1 0 0 0 0 1 0 10 20 0 1""#),
+            1
         );
     }
 

@@ -7,7 +7,9 @@
 //! (never AS3), SetBackgroundColor, Protect (when set), the `__Packages`
 //! class modules and the symbols exported for ActionScript.
 
-use jazari_as2::Origin;
+use std::collections::HashSet;
+
+use jazari_as2::{Origin, Severity};
 use jazari_xfl::model::{SymbolKind, Timeline};
 use swf::{CharacterId, Color, FileAttributes, Tag};
 
@@ -46,6 +48,8 @@ pub fn build(ctx: &mut Ctx<'_>) -> Movie {
     let doc = ctx.doc;
     let origin = Origin::default();
     check_settings(ctx);
+    // Where the ActionScript 3 summary goes, once its scripts are counted.
+    let as3_summary_at = ctx.diagnostics().len();
 
     let mut head = Vec::new();
     let mut attrs = FileAttributes::empty();
@@ -117,6 +121,7 @@ pub fn build(ctx: &mut Ctx<'_>) -> Movie {
     } else {
         Vec::new()
     };
+    summarize_as3(ctx, as3_summary_at);
 
     let mut out = head;
     out.extend(class_tags);
@@ -152,7 +157,8 @@ fn check_settings(ctx: &mut Ctx<'_>) {
             format!("published as SWF 8 (the document asks for Flash Player {v})"),
         );
     }
-    if p.actionscript_version != 2 {
+    // ActionScript 3 gets its own summary (`summarize_as3`).
+    if p.actionscript_version != 2 && p.actionscript_version < 3 {
         let v = p.actionscript_version;
         ctx.warn(
             origin.clone(),
@@ -164,6 +170,72 @@ fn check_settings(ctx: &mut Ctx<'_>) {
             origin,
             "\"Omit trace actions\" is not supported; trace() calls are kept",
         );
+    }
+}
+
+/// For an ActionScript 3 document, one diagnostic at `index` (before the
+/// script errors it counts) that says why its scripts fail: Al-Jazari
+/// compiles ActionScript 2 only. An error when scripts failed to compile;
+/// a warning otherwise (the stage build compiles none), because a script
+/// that happens to compile as ActionScript 2 may still behave differently
+/// (`gotoAndPlay(frame, scene)` takes its arguments in the opposite order).
+fn summarize_as3(ctx: &mut Ctx<'_>, index: usize) {
+    if ctx.doc.publish.actionscript_version < 3 {
+        return;
+    }
+    let origin = Origin {
+        file: Some("PublishSettings.xml".to_owned()),
+        ..Origin::default()
+    };
+    // A script can fail with several errors (one per import Rascal cannot
+    // load, say): count the scripts, not the errors.
+    let failed = ctx.diagnostics()[index.min(ctx.diagnostics().len())..]
+        .iter()
+        .filter(|d| d.severity == Severity::Error && d.line > 0)
+        .map(|d| script_of(&d.origin))
+        .collect::<HashSet<_>>()
+        .len();
+    let base = "this is an ActionScript 3 document, and Al-Jazari compiles ActionScript 2 only";
+    if failed > 0 {
+        ctx.insert_diagnostic(
+            index,
+            Severity::Error,
+            origin,
+            format!(
+                "{base}: {failed} script{} did not compile and do{} not run; the others may \
+                 behave differently than in Flash Player",
+                if failed == 1 { "" } else { "s" },
+                if failed == 1 { "es" } else { "" }
+            ),
+        );
+    } else {
+        ctx.insert_diagnostic(
+            index,
+            Severity::Warning,
+            origin,
+            format!(
+                "{base}: its scripts are compiled as ActionScript 2 and may fail or behave \
+                 differently than in Flash Player"
+            ),
+        );
+    }
+}
+
+/// The script a located error belongs to: its frame or instance, whose
+/// errors in an `#include`d file count for that script too; a class file
+/// (an origin with nothing but the file) is a script of its own.
+fn script_of(origin: &Origin) -> Origin {
+    let in_document = origin.timeline.is_some()
+        || origin.layer.is_some()
+        || origin.frame.is_some()
+        || origin.instance.is_some();
+    Origin {
+        file: if in_document {
+            None
+        } else {
+            origin.file.clone()
+        },
+        ..origin.clone()
     }
 }
 
@@ -196,15 +268,15 @@ fn exported_symbols(ctx: &mut Ctx<'_>) -> Vec<CharacterId> {
     out
 }
 
-/// The AS2 classes named by symbol linkage.
-fn linked_classes(ctx: &Ctx<'_>) -> Vec<String> {
+/// The AS2 classes named by symbol linkage, each with its symbol's name.
+fn linked_classes(ctx: &Ctx<'_>) -> Vec<(String, String)> {
     ctx.doc
         .library
         .symbols
-        .values()
-        .filter_map(|s| s.linkage.as_ref())
-        .filter(|l| l.export_for_as)
-        .filter_map(|l| l.class_name.clone())
-        .filter(|c| !c.trim().is_empty())
+        .iter()
+        .filter_map(|(name, s)| Some((name, s.linkage.as_ref()?)))
+        .filter(|(_, l)| l.export_for_as)
+        .filter_map(|(name, l)| Some((l.class_name.clone()?, name.clone())))
+        .filter(|(c, _)| !c.trim().is_empty())
         .collect()
 }

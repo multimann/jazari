@@ -89,17 +89,23 @@ pub struct Diagnostic {
 }
 
 impl fmt::Display for Diagnostic {
+    /// Formats as `severity: origin, line L, column C: message`, so a
+    /// position is not read as a time or a frame range (`frame 35, line 11,
+    /// column 28`); the parts that are not set are left out.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: ", self.severity)?;
-        let origin = self.origin.to_string();
-        if !origin.is_empty() {
-            write!(f, "{origin}")?;
-            if self.line > 0 {
-                write!(f, ":{}:{}", self.line, self.column)?;
+        let mut place = self.origin.to_string();
+        if self.line > 0 {
+            if !place.is_empty() {
+                place.push_str(", ");
             }
-            f.write_str(": ")?;
-        } else if self.line > 0 {
-            write!(f, "{}:{}: ", self.line, self.column)?;
+            place.push_str(&format!("line {}", self.line));
+            if self.column > 0 {
+                place.push_str(&format!(", column {}", self.column));
+            }
+        }
+        if !place.is_empty() {
+            write!(f, "{place}: ")?;
         }
         f.write_str(&self.message)
     }
@@ -125,7 +131,15 @@ mod tests {
         };
         assert_eq!(
             d.to_string(),
-            "error: Scene 1 › layer 'actions' › frame 1:3:7: unexpected token"
+            "error: Scene 1 › layer 'actions' › frame 1, line 3, column 7: unexpected token"
         );
+        let bare = Diagnostic {
+            origin: Origin::default(),
+            column: 0,
+            ..d.clone()
+        };
+        assert_eq!(bare.to_string(), "error: line 3: unexpected token");
+        let nowhere = Diagnostic { line: 0, ..bare };
+        assert_eq!(nowhere.to_string(), "error: unexpected token");
     }
 }

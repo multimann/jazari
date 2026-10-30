@@ -203,6 +203,30 @@ const TABLE: &[Row] = &[
         frames: &[1, 6, 12, 18, 24, 30, 36, 41],
         ..EXACT
     },
+    Row {
+        name: "shapetweens",
+        frames: &[1, 4, 7, 8, 12, 13, 14, 19, 24],
+        note: "in-between, end and blank keyframes, chains, a clip and a looping graphic; every \
+               morph equals Flash 8's records and ratios. Flash 8 also merges the static shapes \
+               of layers whose tweens end together into one DefineShape (root frame 13); we \
+               keep one per layer (more tags, same pixels)",
+        ..EXACT
+    },
+    Row {
+        name: "shapetween-probes/blend",
+        frames: &[1, 4, 8, 11, 12],
+        note: "blend angular and distributive give the same records; the end keyframes' static \
+               shapes are not merged across layers as Flash 8 does (same pixels)",
+        ..EXACT
+    },
+    Row {
+        name: "shapetween-probes/styles",
+        frames: &[1, 4, 8, 11, 12],
+        note: "style pairing as Flash 8 does it. The caps case's start bounds differ: Flash 8 \
+               grows a mitred stroke's bounds by its full width, we by half (bounds only, same \
+               pixels)",
+        ..EXACT
+    },
 ];
 
 fn repo_root() -> PathBuf {

@@ -5,15 +5,20 @@
 //! table, `docs/research/xfl-format.md` F08).
 
 use crate::model::{
-    Frame, FrameLabel, LabelKind, Layer, LayerKind, MotionTween, Rgba, RotateMode, ShapeTween,
-    Timeline, Tween,
+    Frame, FrameLabel, LabelKind, Layer, LayerKind, MorphCurve, MorphHint, MorphSegment,
+    MorphShape, MotionTween, Pt, Rgba, RotateMode, ShapeTween, Timeline, Tween,
 };
 use crate::{LayerRef, WarningKind};
 
 use super::ctx::Ctx;
+use super::edges::edge_number;
 use super::element::{read_elements, read_script};
-use super::values::excerpt;
+use super::values::{excerpt, parse_f64, parse_u32};
 use super::xml::Node;
+
+/// A `MorphShape` point value times this is twips (see
+/// [`crate::model::MorphShape`]).
+const MORPH_UNIT: f64 = 256.0;
 
 /// Children a `DOMFrame` may have. Those other than `Actionscript`,
 /// `elements` and `tweens` are handled as unsupported content.
@@ -359,19 +364,17 @@ fn read_tween(ctx: &mut Ctx, node: &Node) -> Tween {
     match node.attr("tweenType") {
         None | Some("none") => Tween::None,
         Some("motion") => Tween::Motion(read_motion_tween(ctx, node)),
-        Some("shape") => {
-            ctx.warn(
-                WarningKind::Unsupported,
-                "shape tween: milestone 1 publishes its keyframes only",
-            );
-            Tween::Shape(ShapeTween {
-                ease: ctx.f64(node, "acceleration", 0.0).clamp(-100.0, 100.0),
-                blend: node
-                    .attr("shapeTweenBlend")
-                    .unwrap_or("distributive")
-                    .to_owned(),
-            })
-        }
+        Some("shape") => Tween::Shape(ShapeTween {
+            ease: ctx.f64(node, "acceleration", 0.0).clamp(-100.0, 100.0),
+            custom_ease: read_custom_ease(ctx, node),
+            blend: node
+                .attr("shapeTweenBlend")
+                .unwrap_or("distributive")
+                .to_owned(),
+            morph: node
+                .child("MorphShape")
+                .and_then(|m| read_morph_shape(ctx, m)),
+        }),
         Some(other @ ("motion object" | "IK pose")) => {
             ctx.warn(
                 WarningKind::AnimateFeature,
@@ -395,8 +398,19 @@ fn read_tween(ctx: &mut Ctx, node: &Node) -> Tween {
 /// Reads the classic motion tween attributes.
 fn read_motion_tween(ctx: &mut Ctx, node: &Node) -> MotionTween {
     let rotate = match node.attr("motionTweenRotate") {
-        // Absent is the schema default (none); keyMode is never consulted.
-        None | Some("none") => RotateMode::None,
+        // Flash CC leaves the attribute out for its default, auto, and
+        // JPEXS always writes it. Bit 0x0400 of keyMode ("rotation is not
+        // none") tells the two apart: set with auto (and Flash CC's 22017),
+        // clear with none (6657). Without keyMode, absent is none.
+        None => {
+            let key_mode = node.attr("keyMode").and_then(parse_u32).unwrap_or(0);
+            if key_mode & 0x0400 != 0 {
+                RotateMode::Auto
+            } else {
+                RotateMode::None
+            }
+        }
+        Some("none") => RotateMode::None,
         Some("auto") => RotateMode::Auto,
         Some("clockwise") => RotateMode::Clockwise,
         Some("counter-clockwise") => RotateMode::CounterClockwise,
@@ -490,6 +504,114 @@ fn read_custom_ease(ctx: &mut Ctx, node: &Node) -> Option<Vec<[f64; 2]>> {
         );
     }
     (!points.is_empty()).then_some(points)
+}
+
+/// Reads a `<MorphShape>` (see [`MorphShape`] for its units). A point that
+/// cannot be read drops the whole correspondence with one warning: the
+/// publisher then computes its own from the keyframes.
+fn read_morph_shape(ctx: &mut Ctx, node: &Node) -> Option<MorphShape> {
+    ctx.check_children(node, &["morphSegments", "morphHintsList"]);
+    match morph_shape(ctx, node) {
+        Ok(m) => Some(m),
+        Err(problem) => {
+            ctx.warn(
+                WarningKind::BadValue,
+                format!(
+                    "the stored shape tween data cannot be read ({problem}); the in-between shapes are computed from the keyframes"
+                ),
+            );
+            None
+        }
+    }
+}
+
+/// The body of [`read_morph_shape`]: `Err` names the first unreadable point.
+fn morph_shape(ctx: &mut Ctx, node: &Node) -> Result<MorphShape, String> {
+    let mut segments = Vec::new();
+    if let Some(list) = node.child("morphSegments") {
+        ctx.check_children(list, &["MorphSegment"]);
+        for seg in list.children_named("MorphSegment") {
+            ctx.check_children(seg, &["MorphCurves"]);
+            let mut curves = Vec::new();
+            for c in seg.children_named("MorphCurves") {
+                curves.push(MorphCurve {
+                    control_a: morph_point(c, "controlPointA", MORPH_UNIT)?,
+                    anchor_a: morph_point(c, "anchorPointA", MORPH_UNIT)?,
+                    control_b: morph_point(c, "controlPointB", MORPH_UNIT)?,
+                    anchor_b: morph_point(c, "anchorPointB", MORPH_UNIT)?,
+                    is_line: ctx.bool(c, "isLine", false),
+                });
+            }
+            segments.push(MorphSegment {
+                start_a: morph_point(seg, "startPointA", MORPH_UNIT)?,
+                start_b: morph_point(seg, "startPointB", MORPH_UNIT)?,
+                fill_index: [
+                    style_index(ctx, seg, "fillIndex1"),
+                    style_index(ctx, seg, "fillIndex2"),
+                ],
+                stroke_index: [
+                    style_index(ctx, seg, "strokeIndex1"),
+                    style_index(ctx, seg, "strokeIndex2"),
+                ],
+                curves,
+            });
+        }
+    }
+    let mut hints = Vec::new();
+    if let Some(list) = node.child("morphHintsList") {
+        ctx.check_children(list, &["MorphHint"]);
+        for h in list.children_named("MorphHint") {
+            hints.push(MorphHint {
+                start: morph_point(h, "startPoint", 1.0)?,
+                end: morph_point(h, "endPoint", 1.0)?,
+            });
+        }
+    }
+    Ok(MorphShape { segments, hints })
+}
+
+/// A `MorphShape` point `"x, y"` (edge number syntax, comma or space
+/// separated) times `unit`, in twips.
+fn morph_point(node: &Node, name: &str, unit: f64) -> Result<Pt, String> {
+    let Some(value) = node.attr(name) else {
+        return Err(format!("<{}> has no {name}", node.name));
+    };
+    let coord = |s: &str| edge_number(s).map(|v| v * unit).filter(|v| v.is_finite());
+    let mut parts = value
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .filter(|p| !p.is_empty());
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some(x), Some(y), None) => match (coord(x), coord(y)) {
+            (Some(x), Some(y)) => Ok(Pt::new(x, y)),
+            _ => Err(format!("<{}> {name}=\"{}\"", node.name, excerpt(value))),
+        },
+        _ => Err(format!("<{}> {name}=\"{}\"", node.name, excerpt(value))),
+    }
+}
+
+/// A `fillIndex`/`strokeIndex` attribute: an integer, −1 when absent or
+/// unreadable (with a warning in the second case).
+fn style_index(ctx: &mut Ctx, node: &Node, name: &str) -> i32 {
+    let Some(value) = node.attr(name) else {
+        return -1;
+    };
+    match parse_f64(value) {
+        Some(v) if v.fract() == 0.0 && v >= f64::from(i32::MIN) && v <= f64::from(i32::MAX) => {
+            // Integral and in range, so the cast is exact.
+            v as i32
+        }
+        _ => {
+            ctx.warn(
+                WarningKind::BadValue,
+                format!(
+                    "<{}> {name}=\"{}\" cannot be read; -1 is used",
+                    node.name,
+                    excerpt(value)
+                ),
+            );
+            -1
+        }
+    }
 }
 
 /// Warns about frame content milestone 1 does not publish.
@@ -636,16 +758,142 @@ mod tests {
             f[2].tween,
             Tween::Shape(ShapeTween {
                 ease: 30.0,
-                blend: "distributive".into()
+                ..ShapeTween::default()
             })
         );
         assert_eq!(f[3].tween, Tween::Other("motion object".into()));
         let kinds: Vec<WarningKind> = report.iter().map(|w| w.kind).collect();
-        assert_eq!(
-            kinds,
-            [WarningKind::Unsupported, WarningKind::AnimateFeature]
+        assert_eq!(kinds, [WarningKind::AnimateFeature]);
+        assert_eq!(report.warnings[0].location.frame, Some(25));
+    }
+
+    #[test]
+    fn absent_rotation_follows_the_key_mode() {
+        let (t, report) = timeline(
+            r#"<DOMTimeline name="T"><layers><DOMLayer name="l"><frames>
+              <DOMFrame index="0" duration="4" tweenType="motion" motionTweenSnap="true" keyMode="22017"/>
+              <DOMFrame index="4" duration="4" tweenType="motion" keyMode="6657"/>
+              <DOMFrame index="8" duration="4" tweenType="motion" keyMode="22017" motionTweenRotate="clockwise" motionTweenRotateTimes="1"/>
+              <DOMFrame index="12" duration="4" tweenType="motion" keyMode="7681" motionTweenRotate="none"/>
+              <DOMFrame index="16" duration="4" tweenType="motion"/>
+            </frames></DOMLayer></layers></DOMTimeline>"#,
         );
-        assert_eq!(report.warnings[0].location.frame, Some(24));
+        assert!(report.is_empty(), "{report:?}");
+        let rotations: Vec<RotateMode> = t.layers[0]
+            .frames
+            .iter()
+            .map(|f| match &f.tween {
+                Tween::Motion(m) => m.rotate,
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(
+            rotations,
+            [
+                RotateMode::Auto, // Flash CC: default left out, 0x0400 set
+                RotateMode::None, // 0x0400 clear
+                RotateMode::Clockwise,
+                RotateMode::None, // an explicit value wins over keyMode
+                RotateMode::None, // no keyMode: the schema default
+            ]
+        );
+    }
+
+    #[test]
+    fn morph_shapes_are_read_in_twips() {
+        // Points as JPEXS writes them (`#` hex) and as Animate writes them
+        // (decimal): both are twips / 256.
+        let (t, report) = timeline(
+            r##"<DOMTimeline name="T"><layers><DOMLayer name="l"><frames>
+              <DOMFrame index="0" duration="12" tweenType="shape" acceleration="-40" shapeTweenBlend="angular">
+                <MorphShape acceleration="0" mappingType="angular vertex">
+                  <morphSegments>
+                    <MorphSegment fillIndex1="-1" fillIndex2="-1" startPointA="#2.58, #9.9C" startPointB="-0.25, -1.6796875" strokeIndex1="0" strokeIndex2="1">
+                      <MorphCurves anchorPointA="#4.92, #9.9C" anchorPointB="#FFFFFE.0C, 0" controlPointA="#3.75, #9.9C" controlPointB="1 2" isLine="true"/>
+                    </MorphSegment>
+                    <MorphSegment startPointA="0, 0" startPointB="0, 0" fillIndex1="0" fillIndex2="0"/>
+                  </morphSegments>
+                  <morphHintsList><MorphHint startPoint="9040, #2350.00" endPoint="-20, 40" key="0"/></morphHintsList>
+                </MorphShape>
+                <elements/>
+              </DOMFrame>
+            </frames></DOMLayer></layers></DOMTimeline>"##,
+        );
+        assert!(report.is_empty(), "{report:?}");
+        let Tween::Shape(st) = &t.layers[0].frames[0].tween else {
+            panic!("not a shape tween")
+        };
+        assert_eq!((st.ease, st.blend.as_str()), (-40.0, "angular"));
+        let m = st.morph.as_ref().expect("morph");
+        assert_eq!(m.segments.len(), 2);
+        let s = &m.segments[0];
+        assert_eq!(s.start_a, Pt::new(600.0, 2460.0));
+        assert_eq!(s.start_b, Pt::new(-64.0, -430.0));
+        assert_eq!((s.fill_index, s.stroke_index), ([-1, -1], [0, 1]));
+        assert!(!s.is_fill());
+        assert!(m.segments[1].is_fill());
+        assert_eq!(m.segments[1].stroke_index, [-1, -1]);
+        let c = s.curves[0];
+        assert_eq!(c.anchor_a, Pt::new(1170.0, 2460.0));
+        assert_eq!(c.control_a, Pt::new(885.0, 2460.0));
+        assert_eq!(c.anchor_b, Pt::new(-500.0, 0.0));
+        assert_eq!(c.control_b, Pt::new(256.0, 512.0));
+        assert!(c.is_line);
+        assert_eq!(
+            m.hints,
+            [MorphHint {
+                start: Pt::new(9040.0, 9040.0),
+                end: Pt::new(-20.0, 40.0)
+            }]
+        );
+    }
+
+    #[test]
+    fn unreadable_morph_points_drop_the_correspondence() {
+        let (t, report) = timeline(
+            r#"<DOMTimeline name="T"><layers><DOMLayer name="l"><frames>
+              <DOMFrame index="0" duration="5" tweenType="shape">
+                <MorphShape><morphSegments>
+                  <MorphSegment startPointA="1, 2" startPointB="1, 2" fillIndex1="1.5"/>
+                </morphSegments></MorphShape>
+              </DOMFrame>
+              <DOMFrame index="5" duration="5" tweenType="shape">
+                <MorphShape><morphSegments>
+                  <MorphSegment startPointA="1, 2" startPointB="x, 2"/>
+                </morphSegments></MorphShape>
+              </DOMFrame>
+              <DOMFrame index="10" duration="5" tweenType="shape">
+                <MorphShape><morphSegments>
+                  <MorphSegment startPointA="1, 2, 3" startPointB="1, 2"/>
+                </morphSegments></MorphShape>
+              </DOMFrame>
+              <DOMFrame index="15" tweenType="shape">
+                <MorphShape><morphSegments>
+                  <MorphSegment startPointA="1e308, 2" startPointB="0, 0"/>
+                  <MorphSegment startPointB="0, 0"/>
+                </morphSegments></MorphShape>
+              </DOMFrame>
+            </frames></DOMLayer></layers></DOMTimeline>"#,
+        );
+        for f in &t.layers[0].frames {
+            let Tween::Shape(st) = &f.tween else {
+                panic!("not a shape tween")
+            };
+            if f.index == 0 {
+                let m = st.morph.as_ref().expect("readable points");
+                assert_eq!(m.segments[0].fill_index, [-1, -1]);
+            } else {
+                assert_eq!(st.morph, None, "frame {}", f.index);
+            }
+        }
+        // The bad fillIndex, then one warning per dropped MorphShape.
+        let messages: Vec<&str> = report.iter().map(|w| w.message.as_str()).collect();
+        assert_eq!(messages.len(), 4, "{messages:?}");
+        assert!(messages[0].contains("fillIndex1"), "{messages:?}");
+        assert!(messages[1].contains("startPointB"), "{messages:?}");
+        assert!(messages[2].contains("startPointA"), "{messages:?}");
+        assert!(messages[3].contains("startPointA"), "{messages:?}");
+        assert!(report.iter().all(|w| w.kind == WarningKind::BadValue));
     }
 
     #[test]

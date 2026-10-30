@@ -56,6 +56,8 @@ pub fn tag_name(tag: &Tag<'_>) -> &'static str {
     match tag {
         Tag::ShowFrame => "ShowFrame",
         Tag::DefineShape(_) => "DefineShape",
+        Tag::DefineMorphShape(m) if m.version < 2 => "DefineMorphShape",
+        Tag::DefineMorphShape(_) => "DefineMorphShape2",
         Tag::DefineSprite(_) => "DefineSprite",
         Tag::DefineButton2(_) => "DefineButton2",
         Tag::PlaceObject(_) => "PlaceObject",
@@ -275,6 +277,34 @@ mod tests {
         );
         assert_eq!(out.len(), 9);
         assert_eq!(split_record(&out), Some((21, vec![0; 3])));
+    }
+
+    #[test]
+    fn morph_shapes_are_named_by_version() {
+        use swf::{DefineMorphShape, DefineMorphShapeFlag, MorphShape, Rectangle, Twips};
+        let side = || MorphShape {
+            shape_bounds: Rectangle::<Twips>::default(),
+            edge_bounds: Rectangle::<Twips>::default(),
+            fill_styles: Vec::new(),
+            line_styles: Vec::new(),
+            shape: Vec::new(),
+        };
+        let mut m = DefineMorphShape {
+            version: 1,
+            id: 1,
+            flags: DefineMorphShapeFlag::empty(),
+            start: side(),
+            end: side(),
+        };
+        assert_eq!(
+            tag_name(&Tag::DefineMorphShape(Box::new(m.clone()))),
+            "DefineMorphShape"
+        );
+        m.version = 2;
+        assert_eq!(
+            tag_name(&Tag::DefineMorphShape(Box::new(m))),
+            "DefineMorphShape2"
+        );
     }
 
     #[test]

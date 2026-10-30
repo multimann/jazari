@@ -16,6 +16,14 @@
 //! to 6 hex digits and the fraction right-padded to 2, the 8 digits are read as
 //! a two's-complement `i32`, and the result is divided by 256. So `#3E8.80` is
 //! 1000.5 twips and `#FFFF38.40` is −199.75 twips (the fraction is *added*).
+//!
+//! The `Edge@cubics` attribute, which Animate writes on edges of their own
+//! for curves drawn with its cubic tools, has its own grammar over the same
+//! numbers: see [`cubics`].
+
+mod cubics;
+
+pub(crate) use cubics::{TOLERANCE as CUBIC_TOLERANCE, parse_cubics};
 
 use crate::model::{PathCmd, Pt};
 
@@ -70,7 +78,12 @@ fn hex_fixed(int_part: &str, frac_part: &str) -> Option<f64> {
     }
 }
 
-/// A cursor over the bytes of an `edges` string.
+/// Whether `b` can start an edge number.
+fn is_number_start(b: u8) -> bool {
+    matches!(b, b'#' | b'-' | b'+' | b'.' | b'0'..=b'9')
+}
+
+/// A cursor over the bytes of an `edges` (or `cubics`) string.
 struct Lexer<'a> {
     s: &'a str,
     pos: usize,
@@ -95,10 +108,9 @@ impl<'a> Lexer<'a> {
     /// Whether a number starts at the next non-separator byte.
     fn at_number(&mut self) -> bool {
         self.skip_separators();
-        matches!(
-            self.bytes().get(self.pos),
-            Some(b'#' | b'-' | b'+' | b'.' | b'0'..=b'9')
-        )
+        self.bytes()
+            .get(self.pos)
+            .is_some_and(|&b| is_number_start(b))
     }
 
     /// Reads one number.

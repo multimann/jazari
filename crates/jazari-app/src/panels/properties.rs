@@ -5,6 +5,7 @@
 use eframe::egui::{self, Color32, CornerRadius, RichText, ScrollArea, Sense, Ui, Vec2};
 use jazari_xfl::model::{
     BitmapData, ContainerKind, Document, LabelKind, Layer, LayerKind, Rgba, RotateMode, Tween,
+    display_name, ide_ease,
 };
 
 use crate::doc::{OpenDoc, TimelineRef};
@@ -103,6 +104,17 @@ fn text_row(ui: &mut Ui, label: &str, value: &str) {
 
 fn yes_no(b: bool) -> &'static str {
     if b { tr!("props.yes") } else { tr!("props.no") }
+}
+
+/// An IDE ease value (-100 = ease in): `-100 (in)`, `+50 (out)` or `0`.
+fn ease_text(e: f64) -> String {
+    if e < 0.0 {
+        tr!("props.ease_in", value = format!("{e:.0}"))
+    } else if e > 0.0 {
+        tr!("props.ease_out", value = format!("{e:+.0}"))
+    } else {
+        "0".to_owned()
+    }
 }
 
 fn swatch(ui: &mut Ui, c: Rgba) {
@@ -280,7 +292,7 @@ fn frame_rows(ui: &mut Ui, shaped: &mut ShapedText, layer: &Layer, frame: u32) {
         Tween::None => text_row(ui, tr!("props.tween"), tr!("props.none")),
         Tween::Motion(m) => {
             text_row(ui, tr!("props.tween"), tr!("props.tween_motion"));
-            text_row(ui, tr!("props.ease"), &format!("{:+.0}", m.ease));
+            text_row(ui, tr!("props.ease"), &ease_text(ide_ease(m.ease)));
             if m.custom_ease.is_some() {
                 text_row(ui, tr!("props.custom_ease"), tr!("props.yes"));
             }
@@ -298,11 +310,11 @@ fn frame_rows(ui: &mut Ui, shaped: &mut ShapedText, layer: &Layer, frame: u32) {
         }
         Tween::Shape(t) => {
             text_row(ui, tr!("props.tween"), tr!("props.tween_shape"));
-            text_row(ui, tr!("props.ease"), &format!("{:+.0}", t.ease));
+            text_row(ui, tr!("props.ease"), &ease_text(ide_ease(t.ease)));
+            if t.custom_ease.is_some() {
+                text_row(ui, tr!("props.custom_ease"), tr!("props.yes"));
+            }
             text_row(ui, tr!("props.blend"), &t.blend);
-            row(ui, "", |ui| {
-                ui.label(RichText::new(tr!("props.shape_tween_note")).weak());
-            });
         }
         Tween::Other(name) => {
             text_row(
@@ -316,7 +328,7 @@ fn frame_rows(ui: &mut Ui, shaped: &mut ShapedText, layer: &Layer, frame: u32) {
 
 fn item_rows(ui: &mut Ui, shaped: &mut ShapedText, doc: &Document, item: &str) {
     row(ui, tr!("props.name"), |ui| {
-        shaped.label(ui, item, None);
+        shaped.label(ui, &display_name(item), None);
     });
     let lib = &doc.library;
     if let Some(sym) = lib.symbols.get(item) {

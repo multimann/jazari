@@ -159,7 +159,7 @@ fn diagnostics_carry_the_origin() {
     assert_eq!(diagnostics[0].origin, origin());
     assert_eq!(
         diagnostics[0].to_string(),
-        "error: Scene 1 › layer 'actions' › frame 1:2:9: invalid expression"
+        "error: Scene 1 › layer 'actions' › frame 1, line 2, column 9: invalid expression"
     );
 }
 

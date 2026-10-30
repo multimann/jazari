@@ -16,9 +16,11 @@
 //! consecutive shapes with the same matrix become one shape character,
 //! bitmap instances become shapes, texts become characters, and symbol
 //! instances are resolved (sprites and buttons built, handlers compiled).
-//! Each resulting item is one "slot"; a slot of one keyframe continues the
-//! same slot of the previous keyframe when it holds the same symbol (see
-//! [`crate::display`]).
+//! A keyframe that starts a shape tween becomes one morph item instead
+//! ([`crate::morph`]), placed on each frame of its span with that frame's
+//! ratio. Each resulting item is one "slot"; a slot of one keyframe
+//! continues the same slot of the previous keyframe when it holds the same
+//! symbol (see [`crate::display`]).
 //!
 //! # Frames
 //!
@@ -35,7 +37,7 @@ use std::rc::Rc;
 
 use jazari_as2::{ClipHandler, Origin};
 use jazari_xfl::model::{
-    ColorEffect, Element, LabelKind, LayerKind, Matrix, MotionTween, Shape, SymbolInstance,
+    ColorEffect, Element, LabelKind, Layer, LayerKind, Matrix, MotionTween, Shape, SymbolInstance,
     SymbolKind, TextKind, Timeline, Tween,
 };
 use swf::CharacterId;
@@ -46,6 +48,7 @@ use crate::display::{
     encode_frame,
 };
 use crate::mask::{self, LayerRole};
+use crate::morph::{self, Morph};
 use crate::tags::{self, RawTag};
 use crate::{bitmap, filter, graphic, group, script, shape, symbol, text, tween, units};
 
@@ -101,6 +104,8 @@ pub enum Item {
     },
     /// A symbol instance.
     Instance(Box<InstanceItem>),
+    /// A shape tween's morph, shown on every frame of its span.
+    Morph(Box<Morph>),
 }
 
 /// A resolved symbol instance.
@@ -241,7 +246,7 @@ fn layer_need(ctx: &mut Ctx<'_>, tl: &Timeline, layer: usize, scope: &Scope) -> 
 /// Depths one slot takes.
 fn item_need(ctx: &mut Ctx<'_>, item: &Item) -> u32 {
     match item {
-        Item::Shape { .. } | Item::Text { .. } => 1,
+        Item::Shape { .. } | Item::Text { .. } | Item::Morph(_) => 1,
         Item::Instance(ii) => match ii.target {
             Target::Graphic => symbol_need(ctx, &ii.inst.library_item, &ii.origin),
             _ => 1,
@@ -298,15 +303,37 @@ pub fn expand(
     if let Some(e) = ctx.expanded.get(&key) {
         return e.clone();
     }
-    let exp = Rc::new(expand_elements(
-        ctx,
-        &frame.elements,
-        scope,
-        &l.name,
-        frame.index,
-    ));
+    let exp = Rc::new(match morph_item(ctx, l, ki, scope) {
+        Some(item) => Expanded { items: vec![item] },
+        None => expand_elements(ctx, &frame.elements, scope, &l.name, frame.index),
+    });
     ctx.expanded.insert(key, exp.clone());
     exp
+}
+
+/// The morph of keyframe `ki` when it starts a shape tween that can be
+/// published as one (otherwise the keyframe shows as it is; the reason is
+/// reported).
+fn morph_item(ctx: &mut Ctx<'_>, layer: &Layer, ki: usize, scope: &Scope) -> Option<Item> {
+    let frame = layer.frames.get(ki)?;
+    let Tween::Shape(st) = &frame.tween else {
+        return None;
+    };
+    let origin = scope.origin(Some(&layer.name), Some(frame.index));
+    let Some(next) = layer.frames.get(ki + 1).filter(|n| n.index == frame.end()) else {
+        ctx.info(
+            origin,
+            "this shape tween has no keyframe right after it; its keyframe is shown as it is",
+        );
+        return None;
+    };
+    morph::define_morph(ctx, st, &frame.elements, &next.elements, &origin)
+        .map(|m| Item::Morph(Box::new(m)))
+}
+
+/// Whether an expansion is a morph.
+fn is_morph(exp: &Expanded) -> bool {
+    matches!(exp.items.as_slice(), [Item::Morph(_)])
 }
 
 /// Expands a list of elements (not cached; see [`expand`]).
@@ -548,8 +575,15 @@ pub fn plan_frame(
                 continue;
             };
             // The mask's backmost element, placed like content (matrix,
-            // instance name, motion tween) with the band's clip depth.
-            let exp = mask::mask_items(ctx, tl, band.layer, ki, scope);
+            // instance name, motion tween) with the band's clip depth. A
+            // shape tween's keyframe holds shapes only: its morph.
+            let exp = match &kf.tween {
+                Tween::Shape(_) => {
+                    Some(expand(ctx, tl, band.layer, ki, scope)).filter(|e| is_morph(e))
+                }
+                _ => None,
+            }
+            .unwrap_or_else(|| mask::mask_items(ctx, tl, band.layer, ki, scope));
             let partner = match &kf.tween {
                 Tween::Motion(mt) => layer
                     .frames
@@ -650,6 +684,16 @@ fn place_items(
                 };
                 if let Some(mut it) = leaf(ctx, depth, ident, *char, &x, &origin) {
                     it.replaceable = ctx.kind_of(*char) == Some(CharKind::Shape);
+                    out.push(it);
+                }
+            }
+            Item::Morph(m) => {
+                ident.push(part(IdentKind::Morph));
+                if let Some(mut it) = leaf(ctx, depth, ident, m.char, &p.xform, &origin) {
+                    // A morph continues the previous tween's morph of a
+                    // chain with *Replace*, as Flash 8 does.
+                    it.replaceable = true;
+                    it.ratio = Some(m.ratio(p.elapsed, p.duration));
                     out.push(it);
                 }
             }

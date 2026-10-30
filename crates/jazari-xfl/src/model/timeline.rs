@@ -1,6 +1,6 @@
 //! Timelines, layers, keyframes and tweens.
 
-use super::{Element, Rgba};
+use super::{Element, Pt, Rgba};
 
 /// A timeline: a scene of the document or the timeline of a symbol.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -187,7 +187,7 @@ pub enum Tween {
     None,
     /// Classic motion tween.
     Motion(MotionTween),
-    /// Shape tween (published as keyframes only in milestone 1).
+    /// Shape tween.
     Shape(ShapeTween),
     /// Any other `tweenType` (`motion object`, `IK pose`), kept verbatim.
     /// The reader adds a warning.
@@ -258,19 +258,104 @@ pub enum RotateMode {
 /// Parameters of a shape tween.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ShapeTween {
-    /// `acceleration`, −100..100.
+    /// The keyframe's `acceleration` exactly as written, −100..100, with the
+    /// same sign convention as [`MotionTween::ease`] (JPEXS writes the IDE's
+    /// ease −100 as `100`). `MorphShape@acceleration` is not used: JPEXS
+    /// always writes 0 there and Animate leaves it out.
     pub ease: f64,
-    /// `shapeTweenBlend` (`distributive` or `angular`).
+    /// Custom ease curve (`hasCustomEase`), read as for motion tweens.
+    pub custom_ease: Option<Vec<[f64; 2]>>,
+    /// `shapeTweenBlend` (`distributive` or `angular`). It only steers how
+    /// the authoring tool computes [`ShapeTween::morph`].
     pub blend: String,
+    /// The start/end correspondence the authoring tool stored with the
+    /// tween (`<MorphShape>`), or `None` when the keyframe has none (or it
+    /// could not be read).
+    pub morph: Option<MorphShape>,
 }
 
 impl Default for ShapeTween {
     fn default() -> Self {
         Self {
             ease: 0.0,
+            custom_ease: None,
             blend: "distributive".to_owned(),
+            morph: None,
         }
     }
+}
+
+/// The correspondence between the start and end shapes of a shape tween,
+/// as Flash or Animate computed it (`<MorphShape>`).
+///
+/// **Units.** Points are twips here. In the XFL a `MorphShape` point is
+/// written `"x, y"` in the edge number syntax (decimal or `#` 24.8 hex),
+/// but the value is a twip count divided by 256: `#FFFFFE.0C` is −500
+/// twips. JPEXS output and an Animate CC save both measure that way
+/// (`tests/fixtures/MANIFEST.md`, shape tweens), so the research note that
+/// calls them twips (F34) is off by a factor of 256. Hint points are read
+/// as plain edge numbers (twips), which is unverified.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MorphShape {
+    /// `morphSegments`, in order: one contour each.
+    pub segments: Vec<MorphSegment>,
+    /// `morphHintsList`: shape hints, in order.
+    pub hints: Vec<MorphHint>,
+}
+
+/// One contour of a shape tween (`MorphSegment`): where the pen starts on
+/// each shape, then pairs of edges drawn from there.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MorphSegment {
+    /// `startPointA`: the start of the contour on the start shape (twips).
+    pub start_a: Pt,
+    /// `startPointB`: the start of the contour on the end shape (twips).
+    pub start_b: Pt,
+    /// `fillIndex1` and `fillIndex2` as written; −1 (the default) means no
+    /// fill, so the contour is a stroke. The numbers index the authoring
+    /// tool's own style table, which the XFL does not contain (JPEXS and
+    /// Animate number it differently).
+    pub fill_index: [i32; 2],
+    /// `strokeIndex1` and `strokeIndex2` as written (−1 by default).
+    pub stroke_index: [i32; 2],
+    /// `MorphCurves`: edge pairs, each drawn from the end of the previous.
+    pub curves: Vec<MorphCurve>,
+}
+
+impl MorphSegment {
+    /// Whether the contour is a fill (rather than a stroke).
+    pub fn is_fill(&self) -> bool {
+        self.fill_index.iter().any(|&i| i >= 0)
+    }
+}
+
+/// One edge pair of a shape tween (`MorphCurves`), in twips: a quadratic
+/// curve on the start shape and one on the end shape. A straight edge has
+/// its control point on the chord.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct MorphCurve {
+    /// `controlPointA`.
+    pub control_a: Pt,
+    /// `anchorPointA`: the end of the start-shape edge.
+    pub anchor_a: Pt,
+    /// `controlPointB`.
+    pub control_b: Pt,
+    /// `anchorPointB`: the end of the end-shape edge.
+    pub anchor_b: Pt,
+    /// `isLine` as written. `true` has only been seen when both edges are
+    /// straight, while many straight pairs say `false`, so it decides
+    /// nothing.
+    pub is_line: bool,
+}
+
+/// A shape hint (`MorphHint`): a point of the start shape that must become
+/// a point of the end shape (twips, unverified).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct MorphHint {
+    /// `startPoint`.
+    pub start: Pt,
+    /// `endPoint`.
+    pub end: Pt,
 }
 
 #[cfg(test)]
