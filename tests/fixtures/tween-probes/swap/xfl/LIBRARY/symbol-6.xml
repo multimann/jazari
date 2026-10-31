@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<DOMSymbolItem itemID="6ae57735-00000016" lastModified="1793423157" lastUniqueIdentifier="1" name="W1" symbolType="graphic" xmlns="http://ns.adobe.com/xfl/2008/">
+    <timeline>
+        <DOMTimeline currentFrame="0" name="W1">
+            <layers>
+                <DOMLayer autoNamed="true" color="#4FFF4F" current="true" heightMultiplier="1" isSelected="true" locked="false" name="Layer 1" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="1" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Tick" locked="false" name="" selected="true" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="18" ty="0"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="-18" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+            </layers>
+        </DOMTimeline>
+    </timeline>
+</DOMSymbolItem>

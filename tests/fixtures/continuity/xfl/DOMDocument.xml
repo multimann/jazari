@@ -1,0 +1,1556 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<DOMDocument backgroundColor="#FFFFFF" creatorInfo="FlaComDoc" currentTimeline="1" frameRate="12" gridColor="#C0C0C0" gridSnapAccuracy="Normal" gridSnapTo="false" gridSpacingX="18" gridSpacingY="18" gridVisible="false" guidesColor="#00FF00" guidesLocked="false" guidesSnapAccuracy="Normal" guidesSnapTo="true" guidesVisible="true" height="580" nextSceneIdentifier="2" objectsSnapTo="true" pixelSnap="false" playOptionsPlayFrameActions="false" playOptionsPlayLoop="false" playOptionsPlayPages="false" playOptionsPlaySounds="true" previewMode="anti alias text" rulerUnitType="pixels" rulerVisible="false" sharedLibraryURL="" snapAlign="true" snapAlignBorderSpacing="18" snapAlignHorizontalCenter="false" snapAlignHorizontalSpacing="0" snapAlignVerticalCenter="false" snapAlignVerticalSpacing="0" viewOptionsAnimationControlVisible="true" viewOptionsButtonsActive="false" viewOptionsLivePreview="true" viewOptionsPasteBoardView="true" width="600" xflVersion="2.0" xmlns="http://ns.adobe.com/xfl/2008/">
+    <folders/>
+    <media/>
+    <symbols>
+        <Include href="symbol-1.xml"/>
+        <Include href="symbol-2.xml"/>
+        <Include href="symbol-3.xml"/>
+        <Include href="symbol-4.xml"/>
+        <Include href="symbol-5.xml"/>
+        <Include href="symbol-6.xml"/>
+        <Include href="symbol-7.xml"/>
+        <Include href="symbol-8.xml"/>
+        <Include href="symbol-9.xml"/>
+    </symbols>
+    <timelines>
+        <DOMTimeline currentFrame="14" name="Scene 1">
+            <layers>
+                <DOMLayer autoNamed="false" color="#4FFF4F" current="false" heightMultiplier="1" isSelected="false" locked="false" name="actions" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="4" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <Actionscript>
+                                <script>function dump(label) {
+	var a = [];
+	for (var k in _root) {
+		var o = _root[k];
+		if ((typeof o == "movieclip" || o instanceof Button) &amp;&amp; o._parent == _root &amp;&amp; o._name == k) {
+			a.push({n: k, o: o, d: o.getDepth()});
+		}
+	}
+	a.sortOn("d", Array.NUMERIC);
+	for (var i = 0; i &lt; a.length; i++) {
+		var c = a[i].o;
+		trace(label + " " + a[i].n + " tag=" + c.tag + " foo=" + c.foo + " alpha=" + Math.round(c._alpha) + " h=" + typeof c.onRelease + (typeof c == "movieclip" ? " cf=" + c._currentframe : " button") + " x=" + Math.round(c._x));
+	}
+}
+var names = ["a01", "b01", "a03", "b03", "a04", "b04", "a05", "a06", "x07", "s08", "t11", "p13", "q13", "p14", "r18", "a19", "b19", "c19", "m22a", "n23a", "a26", "b26", "c26", "a27", "b27", "c27", "k28", "k29", "f30", "e31", "o32"];
+for (var i = 0; i &lt; names.length; i++) {
+	var o = this[names[i]];
+	if (o != undefined) {
+		o.foo = names[i];
+		o._alpha = 50;
+		o.onRelease = function () {
+			trace("release " + this._name);
+		};
+	} else {
+		trace("f1 missing " + names[i]);
+	}
+}
+dump("f1");
+</script>
+                            </Actionscript>
+                            <elements/>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="1" index="4" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <Actionscript>
+                                <script>dump("f5");
+</script>
+                            </Actionscript>
+                            <elements/>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="1" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <Actionscript>
+                                <script>dump("f6");
+</script>
+                            </Actionscript>
+                            <elements/>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="4" index="6" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <Actionscript>
+                                <script>dump("f7");
+</script>
+                            </Actionscript>
+                            <elements/>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="1" index="10" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <Actionscript>
+                                <script>dump("f11");
+</script>
+                            </Actionscript>
+                            <elements/>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="3" index="11" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <Actionscript>
+                                <script>dump("f12");
+</script>
+                            </Actionscript>
+                            <elements/>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="1" index="14" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <Actionscript>
+                                <script>dump("f15");
+stop();
+</script>
+                            </Actionscript>
+                            <elements/>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#FF4F4F" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c32_alpha_changed" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="o32" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="540.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="o32" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="540.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                    <color>
+                                        <Color alphaMultiplier="0.3984375"/>
+                                    </color>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#4F80FF" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c31_blend_changed" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="e31" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="523.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="multiply" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="e31" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="523.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#808080" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c30_filter_added" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="f30" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="506.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="f30" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="506.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                    <filters>
+                                        <BlurFilter blurX="4" blurY="4" isEnabled="true" quality="1"/>
+                                    </filters>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#4FFFFF" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c29_script_same" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="k29" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="489.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                    <Actionscript>
+                                        <script>onClipEvent (load) {
+	trace("k29 load");
+}
+</script>
+                                    </Actionscript>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="k29" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="489.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                    <Actionscript>
+                                        <script>onClipEvent (load) {
+	trace("k29 load");
+}
+</script>
+                                    </Actionscript>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#FF4FFF" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c28_script_changed" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="k28" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="472.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                    <Actionscript>
+                                        <script>onClipEvent (load) {
+	trace("k28 load A");
+}
+</script>
+                                    </Actionscript>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="k28" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="472.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                    <Actionscript>
+                                        <script>onClipEvent (load) {
+	trace("k28 load B");
+}
+</script>
+                                    </Actionscript>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#FFFF4F" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c27_ABC_CAB" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="a27" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="455.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="b27" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="60" ty="455.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Green" locked="false" name="c27" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="90" ty="455.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Green" locked="false" name="c27" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="340" ty="455.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="a27" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="455.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="b27" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="310" ty="455.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#9933CC" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c26_ABC_BCA" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="a26" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="438.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="b26" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="60" ty="438.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Green" locked="false" name="c26" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="90" ty="438.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="b26" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="310" ty="438.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Green" locked="false" name="c26" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="340" ty="438.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="a26" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="438.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#4FFF4F" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c25_gloop_tween" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="7681" motionTweenOrientToPath="false" motionTweenRotate="auto" motionTweenRotateTimes="0" motionTweenScale="true" motionTweenSnap="true" motionTweenSync="true" tweenType="motion" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" firstFrame="0" isExtensible="false" libraryItemName="Counter" locked="false" loop="loop" name="" selected="false" symbolType="graphic">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="39" ty="421.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="4.5" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" firstFrame="5" isExtensible="false" libraryItemName="Counter" locked="false" loop="loop" name="" selected="false" symbolType="graphic">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="289" ty="421.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="4.5" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#FF4F4F" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c24_gloop" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" firstFrame="0" isExtensible="false" libraryItemName="Counter" locked="false" loop="loop" name="" selected="false" symbolType="graphic">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="39" ty="404.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="4.5" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" firstFrame="5" isExtensible="false" libraryItemName="Counter" locked="false" loop="loop" name="" selected="false" symbolType="graphic">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="289" ty="404.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="4.5" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#4F80FF" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c23_btn_rename_tween" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="7681" motionTweenOrientToPath="false" motionTweenRotate="auto" motionTweenRotateTimes="0" motionTweenScale="true" motionTweenSnap="true" motionTweenSync="true" tweenType="motion" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Btn" locked="false" name="n23a" selected="false" symbolType="button">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="387.95"/>
+                                    </matrix>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Btn" locked="false" name="n23b" selected="false" symbolType="button">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="387.95"/>
+                                    </matrix>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#808080" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c22_rename_tween" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="7681" motionTweenOrientToPath="false" motionTweenRotate="auto" motionTweenRotateTimes="0" motionTweenScale="true" motionTweenSnap="true" motionTweenSync="true" tweenType="motion" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="m22a" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="370.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="m22b" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="370.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#4FFFFF" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c21_swap_tween" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="7681" motionTweenOrientToPath="false" motionTweenRotate="auto" motionTweenRotateTimes="0" motionTweenScale="true" motionTweenSnap="true" motionTweenSync="true" tweenType="motion" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="353.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="353.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#FF4FFF" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c20_type_tween" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="7681" motionTweenOrientToPath="false" motionTweenRotate="auto" motionTweenRotateTimes="0" motionTweenScale="true" motionTweenSnap="true" motionTweenSync="true" tweenType="motion" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" firstFrame="0" isExtensible="false" libraryItemName="Red" locked="false" loop="loop" name="" selected="false" symbolType="graphic">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="336.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="336.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#FFFF4F" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c19_ABC_AC" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="a19" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="319.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="b19" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="60" ty="319.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Green" locked="false" name="c19" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="90" ty="319.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="a19" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="319.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Green" locked="false" name="c19" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="340" ty="319.95"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#9933CC" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c18_shape_A" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="r18" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="60" ty="303"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#999999"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!440 5940|440 6180" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!440 6180|200 6180" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!200 6180|200 5940" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!200 5940|440 5940" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="r18" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="310" ty="303"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#4FFF4F" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c17_fresh_un" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="286"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="286"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#FF4F4F" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c16_dup_un" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="269"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="60" ty="269"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="310" ty="269"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#4F80FF" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c15_g_AB_B" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" firstFrame="0" isExtensible="false" libraryItemName="GA" locked="false" loop="loop" name="" selected="false" symbolType="graphic">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="252"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" firstFrame="0" isExtensible="false" libraryItemName="GB" locked="false" loop="loop" name="" selected="false" symbolType="graphic">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="60" ty="252"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" firstFrame="0" isExtensible="false" libraryItemName="GB" locked="false" loop="loop" name="" selected="false" symbolType="graphic">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="310" ty="252"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#808080" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c14_btn_same" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Btn" locked="false" name="p14" selected="false" symbolType="button">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="235"/>
+                                    </matrix>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Btn" locked="false" name="p14" selected="false" symbolType="button">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="235"/>
+                                    </matrix>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#4FFFFF" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c13_btn_AB_B" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Btn" locked="false" name="p13" selected="false" symbolType="button">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="218"/>
+                                    </matrix>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Btn2" locked="false" name="q13" selected="false" symbolType="button">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="60" ty="218"/>
+                                    </matrix>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Btn2" locked="false" name="q13" selected="false" symbolType="button">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="310" ty="218"/>
+                                    </matrix>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#FF4FFF" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c12_ticker_un" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Ticker" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="201"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Ticker" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="201"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#FFFF4F" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c11_ticker" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Ticker" locked="false" name="t11" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="184"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Ticker" locked="false" name="t11" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="184"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#9933CC" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c10_same_un" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="167"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="167"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#4FFF4F" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c09_swap_un" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="150"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="150"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#FF4F4F" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c08_swap_named" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="s08" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="133"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="s08" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="133"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#4F80FF" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c07_rename" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="x07" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="116"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="y07" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="116"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#808080" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c06_A_BA" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="a06" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="99"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="b06" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="400" ty="99"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="a06" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="99"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#4FFFFF" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c05_A_AB" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="a05" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="82"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="a05" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="82"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="b05" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="400" ty="82"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#FF4FFF" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c04_AB_A" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="a04" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="65"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="b04" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="60" ty="65"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="a04" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="65"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#FFFF4F" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c03_AB_BA" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="a03" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="48"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="b03" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="60" ty="48"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="10" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="b03" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="310" ty="48"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="a03" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="280" ty="48"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#9933CC" current="false" heightMultiplier="1" isSelected="false" locked="false" name="c02_AB_B_un" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="31"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="60" ty="31"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="5" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="310" ty="31"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="5" index="10" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="450" ty="31"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="310" ty="31"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#4FFF4F" current="true" heightMultiplier="1" isSelected="true" locked="false" name="c01_AB_B" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="5" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="a01" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="30" ty="14"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="b01" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="60" ty="14"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="5" index="5" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="b01" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="310" ty="14"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="5" index="10" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Red" locked="false" name="a01" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="450" ty="14"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Blue" locked="false" name="b01" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="310" ty="14"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+            </layers>
+        </DOMTimeline>
+    </timelines>
+    <swatchLists>
+        <swatchList>
+            <swatches>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="24" color="#003300" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#006600" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#009900" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#00CC00" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#00FF00" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="24" color="#330000" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="24" color="#333300" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#336600" hue="60" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#339900" hue="67" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#33CC00" hue="70" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#33FF00" hue="72" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#660000" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#663300" hue="20" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#666600" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#669900" hue="53" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#66CC00" hue="60" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#66FF00" hue="64" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#333333" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="24" color="#000033" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="24" color="#003333" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#006633" hue="100" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#009933" hue="93" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#00CC33" hue="90" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#00FF33" hue="88" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="24" color="#330033" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#333333" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#336633" hue="80" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#339933" hue="80" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#33CC33" hue="80" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#33FF33" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#660033" hue="220" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#663333" hue="0" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#666633" hue="40" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#669933" hue="60" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#66CC33" hue="67" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#66FF33" hue="70" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#666666" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#000066" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#003366" hue="140" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#006666" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#009966" hue="107" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#00CC66" hue="100" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#00FF66" hue="96" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#330066" hue="180" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#333366" hue="160" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#336666" hue="120" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#339966" hue="100" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#33CC66" hue="93" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#33FF66" hue="90" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="48" color="#660066" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#663366" hue="200" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#666666" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#669966" hue="80" saturation="48"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#66CC66" hue="80" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#66FF66" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#999999" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#000099" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#003399" hue="147" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#006699" hue="133" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#009999" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#00CC99" hue="110" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#00FF99" hue="104" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#330099" hue="173" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#333399" hue="160" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#336699" hue="140" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#339999" hue="120" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#33CC99" hue="107" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#33FF99" hue="100" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#660099" hue="187" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#663399" hue="180" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#666699" hue="160" saturation="48"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#669999" hue="120" saturation="48"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#66CC99" hue="100" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#66FF99" hue="93" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#CCCCCC" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#0000CC" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#0033CC" hue="150" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#0066CC" hue="140" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#0099CC" hue="130" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#00CCCC" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#00FFCC" hue="112" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#3300CC" hue="170" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#3333CC" hue="160" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#3366CC" hue="147" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#3399CC" hue="133" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#33CCCC" hue="120" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#33FFCC" hue="110" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#6600CC" hue="180" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#6633CC" hue="173" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#6666CC" hue="160" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#6699CC" hue="140" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#66CCCC" hue="120" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#66FFCC" hue="107" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="240" color="#FFFFFF" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#0000FF" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#0033FF" hue="152" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#0066FF" hue="144" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#0099FF" hue="136" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#00CCFF" hue="128" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#00FFFF" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#3300FF" hue="168" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#3333FF" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#3366FF" hue="150" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#3399FF" hue="140" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#33CCFF" hue="130" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#33FFFF" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#6600FF" hue="176" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#6633FF" hue="170" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#6666FF" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#6699FF" hue="147" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#66CCFF" hue="133" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#66FFFF" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF0000" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#990000" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#993300" hue="13" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#996600" hue="27" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#999900" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#99CC00" hue="50" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#99FF00" hue="56" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#CC0000" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#CC3300" hue="10" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#CC6600" hue="20" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#CC9900" hue="30" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#CCCC00" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#CCFF00" hue="48" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF0000" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF3300" hue="8" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF6600" hue="16" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF9900" hue="24" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FFCC00" hue="32" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FFFF00" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#00FF00" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#990033" hue="227" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#993333" hue="0" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#996633" hue="20" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#999933" hue="40" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#99CC33" hue="53" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#99FF33" hue="60" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#CC0033" hue="230" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#CC3333" hue="0" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#CC6633" hue="13" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#CC9933" hue="27" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#CCCC33" hue="40" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#CCFF33" hue="50" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF0033" hue="232" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#FF3333" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#FF6633" hue="10" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#FF9933" hue="20" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#FFCC33" hue="30" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#FFFF33" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#0000FF" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#990066" hue="213" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#993366" hue="220" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#996666" hue="0" saturation="48"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#999966" hue="40" saturation="48"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#99CC66" hue="60" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#99FF66" hue="67" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#CC0066" hue="220" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#CC3366" hue="227" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#CC6666" hue="0" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#CC9966" hue="20" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#CCCC66" hue="40" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#CCFF66" hue="53" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF0066" hue="224" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#FF3366" hue="230" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#FF6666" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#FF9966" hue="13" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#FFCC66" hue="27" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#FFFF66" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FFFF00" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="72" color="#990099" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#993399" hue="200" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#996699" hue="200" saturation="48"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#999999" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#99CC99" hue="80" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#99FF99" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#CC0099" hue="210" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#CC3399" hue="213" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#CC6699" hue="220" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#CC9999" hue="0" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#CCCC99" hue="40" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#CCFF99" hue="60" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF0099" hue="216" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#FF3399" hue="220" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#FF6699" hue="227" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#FF9999" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#FFCC99" hue="20" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#FFFF99" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#00FFFF" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#9900CC" hue="190" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#9933CC" hue="187" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#9966CC" hue="180" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#9999CC" hue="160" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#99CCCC" hue="120" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#99FFCC" hue="100" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="96" color="#CC00CC" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#CC33CC" hue="200" saturation="144"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#CC66CC" hue="200" saturation="120"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#CC99CC" hue="200" saturation="80"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#CCCCCC" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="216" color="#CCFFCC" hue="80" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF00CC" hue="208" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#FF33CC" hue="210" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#FF66CC" hue="213" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#FF99CC" hue="220" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="216" color="#FFCCCC" hue="0" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="216" color="#FFFFCC" hue="40" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF00FF" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="0" color="#000000" hue="0" saturation="0"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#9900FF" hue="184" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#9933FF" hue="180" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#9966FF" hue="173" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#9999FF" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#99CCFF" hue="140" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#99FFFF" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#CC00FF" hue="192" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#CC33FF" hue="190" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#CC66FF" hue="187" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#CC99FF" hue="180" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="216" color="#CCCCFF" hue="160" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="216" color="#CCFFFF" hue="120" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="120" color="#FF00FF" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="144" color="#FF33FF" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="168" color="#FF66FF" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="192" color="#FF99FF" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="216" color="#FFCCFF" hue="200" saturation="239"/>
+                <SolidSwatchItem alpha="1" brightness="240" color="#FFFFFF" hue="0" saturation="0"/>
+            </swatches>
+        </swatchList>
+    </swatchLists>
+    <extendedSwatchLists>
+        <swatchList>
+            <swatches>
+                <LinearGradientSwatchItem interpolationMethod="rgb" spreadMethod="pad">
+                    <matrix>
+                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                    </matrix>
+                    <GradientEntry alpha="1" color="#FFFFFF" ratio="0"/>
+                    <GradientEntry alpha="1" color="#000000" ratio="1"/>
+                </LinearGradientSwatchItem>
+                <RadialGradientSwatchItem focalPointRatio="0" interpolationMethod="rgb" spreadMethod="pad">
+                    <matrix>
+                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                    </matrix>
+                    <GradientEntry alpha="1" color="#FFFFFF" ratio="0"/>
+                    <GradientEntry alpha="1" color="#000000" ratio="1"/>
+                </RadialGradientSwatchItem>
+                <RadialGradientSwatchItem focalPointRatio="0" interpolationMethod="rgb" spreadMethod="pad">
+                    <matrix>
+                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                    </matrix>
+                    <GradientEntry alpha="1" color="#FF0000" ratio="0"/>
+                    <GradientEntry alpha="1" color="#000000" ratio="1"/>
+                </RadialGradientSwatchItem>
+                <RadialGradientSwatchItem focalPointRatio="0" interpolationMethod="rgb" spreadMethod="pad">
+                    <matrix>
+                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                    </matrix>
+                    <GradientEntry alpha="1" color="#00FF00" ratio="0"/>
+                    <GradientEntry alpha="1" color="#000000" ratio="1"/>
+                </RadialGradientSwatchItem>
+                <RadialGradientSwatchItem focalPointRatio="0" interpolationMethod="rgb" spreadMethod="pad">
+                    <matrix>
+                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                    </matrix>
+                    <GradientEntry alpha="1" color="#0000FF" ratio="0"/>
+                    <GradientEntry alpha="1" color="#000000" ratio="1"/>
+                </RadialGradientSwatchItem>
+                <LinearGradientSwatchItem interpolationMethod="rgb" spreadMethod="pad">
+                    <matrix>
+                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                    </matrix>
+                    <GradientEntry alpha="1" color="#0066FD" ratio="0"/>
+                    <GradientEntry alpha="1" color="#FFFFFF" ratio="0.3764705882352941"/>
+                    <GradientEntry alpha="1" color="#FFFFFF" ratio="0.47843137254901963"/>
+                    <GradientEntry alpha="1" color="#996600" ratio="0.5019607843137255"/>
+                    <GradientEntry alpha="1" color="#FFCC00" ratio="0.6666666666666666"/>
+                    <GradientEntry alpha="1" color="#FFFFFF" ratio="1"/>
+                </LinearGradientSwatchItem>
+                <LinearGradientSwatchItem interpolationMethod="rgb" spreadMethod="pad">
+                    <matrix>
+                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                    </matrix>
+                    <GradientEntry alpha="1" color="#FF0000" ratio="0"/>
+                    <GradientEntry alpha="1" color="#FFFF00" ratio="0.16470588235294117"/>
+                    <GradientEntry alpha="1" color="#00FF00" ratio="0.36470588235294116"/>
+                    <GradientEntry alpha="1" color="#00FFFF" ratio="0.4980392156862745"/>
+                    <GradientEntry alpha="1" color="#0000FF" ratio="0.6666666666666666"/>
+                    <GradientEntry alpha="1" color="#FF00FF" ratio="0.8313725490196079"/>
+                    <GradientEntry alpha="1" color="#FF0000" ratio="1"/>
+                </LinearGradientSwatchItem>
+            </swatches>
+        </swatchList>
+    </extendedSwatchLists>
+    <PrinterSettings centerHorizontal="true" centerVertical="true" disablePostscript="false" frameCountAcrossPage="3" framesToPrint="first frame only" labelPages="false" layout="actual size" pageMarginBottom="360" pageMarginLeft="360" pageMarginRight="360" pageMarginTop="360" scale="100" storyBoardMargin="180"/>
+    <publishHistory/>
+</DOMDocument>

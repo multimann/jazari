@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<DOMSymbolItem itemID="6ae57738-0000001e" lastModified="1793423160" lastUniqueIdentifier="0" name="Tween 3" symbolType="graphic" xmlns="http://ns.adobe.com/xfl/2008/">
+    <timeline>
+        <DOMTimeline currentFrame="0" name="Tween 3">
+            <layers>
+                <DOMLayer autoNamed="true" color="#4FFF4F" current="true" heightMultiplier="1" isSelected="true" locked="false" name="Layer 1" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="1" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMGroup selected="true">
+                                    <members>
+                                        <DOMShape selected="true">
+                                            <matrix>
+                                                <Matrix a="1" b="0" c="0" d="1" tx="-51" ty="-344"/>
+                                            </matrix>
+                                            <fills>
+                                                <FillStyle index="1">
+                                                    <SolidColor alpha="1" color="#DAA520"/>
+                                                </FillStyle>
+                                                <FillStyle index="2">
+                                                    <SolidColor alpha="1" color="#8B4513"/>
+                                                </FillStyle>
+                                            </fills>
+                                            <edges>
+                                                <Edge edges="!1440 6720S2|1440 7040" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                                <Edge edges="!1440 7040S2|1040 7040" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                                <Edge edges="!1040 7040S2|1040 6720" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                                <Edge edges="!1040 6720S2|1440 6720" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                                <Edge edges="!1000 6720S2|1000 7040" fillStyle0="0" fillStyle1="2" strokeStyle="0"/>
+                                                <Edge edges="!1000 7040S2|600 7040" fillStyle0="0" fillStyle1="2" strokeStyle="0"/>
+                                                <Edge edges="!600 7040S2|600 6720" fillStyle0="0" fillStyle1="2" strokeStyle="0"/>
+                                                <Edge edges="!600 6720S2|1000 6720" fillStyle0="0" fillStyle1="2" strokeStyle="0"/>
+                                            </edges>
+                                        </DOMShape>
+                                    </members>
+                                </DOMGroup>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+            </layers>
+        </DOMTimeline>
+    </timeline>
+</DOMSymbolItem>

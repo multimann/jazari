@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<DOMSymbolItem itemID="6ae582a7-00000010" lastModified="1793426088" lastUniqueIdentifier="1" name="Mover" symbolType="movie clip" xmlns="http://ns.adobe.com/xfl/2008/">
+    <timeline>
+        <DOMTimeline currentFrame="40" name="Mover">
+            <layers>
+                <DOMLayer autoNamed="false" color="#9933CC" current="true" heightMultiplier="1" isSelected="true" layerType="guide" locked="false" name="Guide: dot" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="41" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <strokes>
+                                        <StrokeStyle index="1">
+                                            <SolidStroke caps="none" joints="miter" miterLimit="0" pixelHinting="false" scaleMode="none" sharpCorners="true" weight="1">
+                                                <fill>
+                                                    <SolidColor alpha="1" color="#00AA00"/>
+                                                </fill>
+                                            </SolidStroke>
+                                        </StrokeStyle>
+                                    </strokes>
+                                    <edges>
+                                        <Edge edges="!0 800[1200 -800 2400 800" fillStyle0="0" fillStyle1="0" strokeStyle="1"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+                <DOMLayer autoNamed="false" color="#4FFF4F" current="false" heightMultiplier="1" isSelected="false" locked="false" name="dot" open="true" outline="false" parentLayerIndex="0" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="40" index="0" keyMode="5633" motionTweenOrientToPath="false" motionTweenRotate="auto" motionTweenRotateTimes="0" motionTweenScale="true" motionTweenSnap="true" motionTweenSync="false" tweenType="motion" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Dot" locked="false" name="dot" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="40"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="1" index="40" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMSymbolInstance blendMode="normal" cacheAsBitmap="false" isExtensible="false" libraryItemName="Dot" locked="false" name="dot" selected="false" symbolType="movie clip">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="120" ty="40"/>
+                                    </matrix>
+                                    <transformationPoint>
+                                        <Point x="0" y="0"/>
+                                    </transformationPoint>
+                                </DOMSymbolInstance>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+            </layers>
+        </DOMTimeline>
+    </timeline>
+</DOMSymbolItem>

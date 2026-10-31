@@ -1,0 +1,331 @@
+﻿f1 a01 tag=undefined foo=a01 alpha=50 h=function cf=1 x=30
+f1 b01 tag=undefined foo=b01 alpha=50 h=function cf=1 x=60
+f1 instance1 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=30
+f1 instance2 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=60
+f1 a03 tag=undefined foo=a03 alpha=50 h=function cf=1 x=30
+f1 b03 tag=undefined foo=b03 alpha=50 h=function cf=1 x=60
+f1 a04 tag=undefined foo=a04 alpha=50 h=function cf=1 x=30
+f1 b04 tag=undefined foo=b04 alpha=50 h=function cf=1 x=60
+f1 a05 tag=undefined foo=a05 alpha=50 h=function cf=1 x=30
+f1 a06 tag=undefined foo=a06 alpha=50 h=function cf=1 x=30
+f1 x07 tag=undefined foo=x07 alpha=50 h=function cf=1 x=30
+f1 s08 tag=undefined foo=s08 alpha=50 h=function cf=1 x=30
+f1 instance3 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=30
+f1 instance4 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=30
+f1 t11 tag=undefined foo=t11 alpha=50 h=function cf=1 x=30
+f1 instance5 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=30
+f1 p13 tag=undefined foo=p13 alpha=50 h=function button x=30
+f1 q13 tag=undefined foo=q13 alpha=50 h=function button x=60
+f1 p14 tag=undefined foo=p14 alpha=50 h=function button x=30
+f1 instance6 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=30
+f1 instance7 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=60
+f1 instance8 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=30
+f1 r18 tag=undefined foo=r18 alpha=50 h=function cf=1 x=60
+f1 a19 tag=undefined foo=a19 alpha=50 h=function cf=1 x=30
+f1 b19 tag=undefined foo=b19 alpha=50 h=function cf=1 x=60
+f1 c19 tag=undefined foo=c19 alpha=50 h=function cf=1 x=90
+f1 instance9 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=30
+f1 m22a tag=undefined foo=m22a alpha=50 h=function cf=1 x=30
+f1 n23a tag=undefined foo=n23a alpha=50 h=function button x=30
+f1 a26 tag=undefined foo=a26 alpha=50 h=function cf=1 x=30
+f1 b26 tag=undefined foo=b26 alpha=50 h=function cf=1 x=60
+f1 c26 tag=undefined foo=c26 alpha=50 h=function cf=1 x=90
+f1 a27 tag=undefined foo=a27 alpha=50 h=function cf=1 x=30
+f1 b27 tag=undefined foo=b27 alpha=50 h=function cf=1 x=60
+f1 c27 tag=undefined foo=c27 alpha=50 h=function cf=1 x=90
+f1 k28 tag=undefined foo=k28 alpha=50 h=function cf=1 x=30
+f1 k29 tag=undefined foo=k29 alpha=50 h=function cf=1 x=30
+f1 f30 tag=undefined foo=f30 alpha=50 h=function cf=1 x=30
+f1 e31 tag=undefined foo=e31 alpha=50 h=function cf=1 x=30
+f1 o32 tag=undefined foo=o32 alpha=50 h=function cf=1 x=30
+born a01 tag=1 sym=Red
+born b01 tag=2 sym=Blue
+born instance1 tag=3 sym=Red
+born instance2 tag=4 sym=Blue
+born a03 tag=5 sym=Red
+born b03 tag=6 sym=Blue
+born a04 tag=7 sym=Red
+born b04 tag=8 sym=Blue
+born a05 tag=9 sym=Red
+born a06 tag=10 sym=Red
+born x07 tag=11 sym=Red
+born s08 tag=12 sym=Red
+born instance3 tag=13 sym=Red
+born instance4 tag=14 sym=Red
+born t11 tag=15 sym=Ticker
+born instance5 tag=16 sym=Ticker
+born instance6 tag=17 sym=Red
+born instance7 tag=18 sym=Red
+born instance8 tag=19 sym=Red
+born r18 tag=20 sym=Red
+born a19 tag=21 sym=Red
+born b19 tag=22 sym=Blue
+born c19 tag=23 sym=Green
+born instance9 tag=24 sym=Red
+born m22a tag=25 sym=Red
+born a26 tag=26 sym=Red
+born b26 tag=27 sym=Blue
+born c26 tag=28 sym=Green
+born a27 tag=29 sym=Red
+born b27 tag=30 sym=Blue
+born c27 tag=31 sym=Green
+k28 load A
+born k28 tag=32 sym=Red
+k29 load
+born k29 tag=33 sym=Red
+born f30 tag=34 sym=Red
+born e31 tag=35 sym=Red
+born o32 tag=36 sym=Red
+f5 a01 tag=1 foo=a01 alpha=50 h=function cf=1 x=30
+f5 b01 tag=2 foo=b01 alpha=50 h=function cf=1 x=60
+f5 instance1 tag=3 foo=undefined alpha=100 h=undefined cf=1 x=30
+f5 instance2 tag=4 foo=undefined alpha=100 h=undefined cf=1 x=60
+f5 a03 tag=5 foo=a03 alpha=50 h=function cf=1 x=30
+f5 b03 tag=6 foo=b03 alpha=50 h=function cf=1 x=60
+f5 a04 tag=7 foo=a04 alpha=50 h=function cf=1 x=30
+f5 b04 tag=8 foo=b04 alpha=50 h=function cf=1 x=60
+f5 a05 tag=9 foo=a05 alpha=50 h=function cf=1 x=30
+f5 a06 tag=10 foo=a06 alpha=50 h=function cf=1 x=30
+f5 x07 tag=11 foo=x07 alpha=50 h=function cf=1 x=30
+f5 s08 tag=12 foo=s08 alpha=50 h=function cf=1 x=30
+f5 instance3 tag=13 foo=undefined alpha=100 h=undefined cf=1 x=30
+f5 instance4 tag=14 foo=undefined alpha=100 h=undefined cf=1 x=30
+f5 t11 tag=15 foo=t11 alpha=50 h=function cf=5 x=30
+f5 instance5 tag=16 foo=undefined alpha=100 h=undefined cf=5 x=30
+f5 p13 tag=undefined foo=p13 alpha=50 h=function button x=30
+f5 q13 tag=undefined foo=q13 alpha=50 h=function button x=60
+f5 p14 tag=undefined foo=p14 alpha=50 h=function button x=30
+f5 instance6 tag=17 foo=undefined alpha=100 h=undefined cf=1 x=30
+f5 instance7 tag=18 foo=undefined alpha=100 h=undefined cf=1 x=60
+f5 instance8 tag=19 foo=undefined alpha=100 h=undefined cf=1 x=30
+f5 r18 tag=20 foo=r18 alpha=50 h=function cf=1 x=60
+f5 a19 tag=21 foo=a19 alpha=50 h=function cf=1 x=30
+f5 b19 tag=22 foo=b19 alpha=50 h=function cf=1 x=60
+f5 c19 tag=23 foo=c19 alpha=50 h=function cf=1 x=90
+f5 instance9 tag=24 foo=undefined alpha=100 h=undefined cf=1 x=230
+f5 m22a tag=25 foo=m22a alpha=50 h=function cf=1 x=30
+f5 n23a tag=undefined foo=n23a alpha=50 h=function button x=30
+f5 a26 tag=26 foo=a26 alpha=50 h=function cf=1 x=30
+f5 b26 tag=27 foo=b26 alpha=50 h=function cf=1 x=60
+f5 c26 tag=28 foo=c26 alpha=50 h=function cf=1 x=90
+f5 a27 tag=29 foo=a27 alpha=50 h=function cf=1 x=30
+f5 b27 tag=30 foo=b27 alpha=50 h=function cf=1 x=60
+f5 c27 tag=31 foo=c27 alpha=50 h=function cf=1 x=90
+f5 k28 tag=32 foo=k28 alpha=50 h=function cf=1 x=30
+f5 k29 tag=33 foo=k29 alpha=50 h=function cf=1 x=30
+f5 f30 tag=34 foo=f30 alpha=50 h=function cf=1 x=30
+f5 e31 tag=35 foo=e31 alpha=50 h=function cf=1 x=30
+f5 o32 tag=36 foo=o32 alpha=50 h=function cf=1 x=30
+f6 b01 tag=2 foo=b01 alpha=50 h=function cf=1 x=60
+f6 instance2 tag=4 foo=undefined alpha=100 h=undefined cf=1 x=310
+f6 b03 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=310
+f6 a03 tag=5 foo=a03 alpha=50 h=function cf=1 x=30
+f6 a04 tag=7 foo=a04 alpha=50 h=function cf=1 x=30
+f6 a05 tag=9 foo=a05 alpha=50 h=function cf=1 x=30
+f6 b05 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=400
+f6 b06 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=400
+f6 a06 tag=10 foo=a06 alpha=50 h=function cf=1 x=30
+f6 y07 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=280
+f6 s08 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=280
+f6 instance10 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=280
+f6 instance4 tag=14 foo=undefined alpha=100 h=undefined cf=1 x=30
+f6 t11 tag=15 foo=t11 alpha=50 h=function cf=6 x=30
+f6 instance5 tag=16 foo=undefined alpha=100 h=undefined cf=6 x=280
+f6 q13 tag=undefined foo=q13 alpha=50 h=function button x=60
+f6 p14 tag=undefined foo=p14 alpha=50 h=function button x=30
+f6 instance6 tag=17 foo=undefined alpha=100 h=undefined cf=1 x=310
+f6 instance8 tag=19 foo=undefined alpha=100 h=undefined cf=1 x=30
+f6 r18 tag=20 foo=r18 alpha=50 h=function cf=1 x=60
+f6 a19 tag=21 foo=a19 alpha=50 h=function cf=1 x=30
+f6 c19 tag=23 foo=c19 alpha=50 h=function cf=1 x=90
+f6 instance11 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=280
+f6 instance12 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=280
+f6 m22b tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=280
+f6 n23b tag=undefined foo=undefined alpha=100 h=undefined button x=280
+f6 b26 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=310
+f6 c26 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=340
+f6 a26 tag=26 foo=a26 alpha=50 h=function cf=1 x=30
+f6 c27 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=340
+f6 a27 tag=29 foo=a27 alpha=50 h=function cf=1 x=30
+f6 b27 tag=30 foo=b27 alpha=50 h=function cf=1 x=60
+f6 k28 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=280
+f6 k29 tag=33 foo=k29 alpha=50 h=function cf=1 x=30
+f6 f30 tag=34 foo=f30 alpha=50 h=function cf=1 x=30
+f6 e31 tag=35 foo=e31 alpha=50 h=function cf=1 x=30
+f6 o32 tag=36 foo=o32 alpha=50 h=function cf=1 x=30
+born b03 tag=37 sym=Blue
+born b05 tag=38 sym=Blue
+born b06 tag=39 sym=Blue
+born y07 tag=40 sym=Red
+born s08 tag=41 sym=Blue
+born instance10 tag=42 sym=Blue
+born instance11 tag=43 sym=Red
+born instance12 tag=44 sym=Blue
+born m22b tag=45 sym=Red
+born b26 tag=46 sym=Blue
+born c26 tag=47 sym=Green
+born c27 tag=48 sym=Green
+k28 load B
+born k28 tag=49 sym=Red
+f7 b01 tag=2 foo=b01 alpha=50 h=function cf=1 x=60
+f7 instance2 tag=4 foo=undefined alpha=100 h=undefined cf=1 x=310
+f7 b03 tag=37 foo=undefined alpha=100 h=undefined cf=1 x=310
+f7 a03 tag=5 foo=a03 alpha=50 h=function cf=1 x=30
+f7 a04 tag=7 foo=a04 alpha=50 h=function cf=1 x=30
+f7 a05 tag=9 foo=a05 alpha=50 h=function cf=1 x=30
+f7 b05 tag=38 foo=undefined alpha=100 h=undefined cf=1 x=400
+f7 b06 tag=39 foo=undefined alpha=100 h=undefined cf=1 x=400
+f7 a06 tag=10 foo=a06 alpha=50 h=function cf=1 x=30
+f7 y07 tag=40 foo=undefined alpha=100 h=undefined cf=1 x=280
+f7 s08 tag=41 foo=undefined alpha=100 h=undefined cf=1 x=280
+f7 instance10 tag=42 foo=undefined alpha=100 h=undefined cf=1 x=280
+f7 instance4 tag=14 foo=undefined alpha=100 h=undefined cf=1 x=30
+f7 t11 tag=15 foo=t11 alpha=50 h=function cf=7 x=30
+f7 instance5 tag=16 foo=undefined alpha=100 h=undefined cf=7 x=280
+f7 q13 tag=undefined foo=q13 alpha=50 h=function button x=60
+f7 p14 tag=undefined foo=p14 alpha=50 h=function button x=30
+f7 instance6 tag=17 foo=undefined alpha=100 h=undefined cf=1 x=310
+f7 instance8 tag=19 foo=undefined alpha=100 h=undefined cf=1 x=30
+f7 r18 tag=20 foo=r18 alpha=50 h=function cf=1 x=60
+f7 a19 tag=21 foo=a19 alpha=50 h=function cf=1 x=30
+f7 c19 tag=23 foo=c19 alpha=50 h=function cf=1 x=90
+f7 instance11 tag=43 foo=undefined alpha=100 h=undefined cf=1 x=280
+f7 instance12 tag=44 foo=undefined alpha=100 h=undefined cf=1 x=280
+f7 m22b tag=45 foo=undefined alpha=100 h=undefined cf=1 x=280
+f7 n23b tag=undefined foo=undefined alpha=100 h=undefined button x=280
+f7 b26 tag=46 foo=undefined alpha=100 h=undefined cf=1 x=310
+f7 c26 tag=47 foo=undefined alpha=100 h=undefined cf=1 x=340
+f7 a26 tag=26 foo=a26 alpha=50 h=function cf=1 x=30
+f7 c27 tag=48 foo=undefined alpha=100 h=undefined cf=1 x=340
+f7 a27 tag=29 foo=a27 alpha=50 h=function cf=1 x=30
+f7 b27 tag=30 foo=b27 alpha=50 h=function cf=1 x=60
+f7 k28 tag=49 foo=undefined alpha=100 h=undefined cf=1 x=280
+f7 k29 tag=33 foo=k29 alpha=50 h=function cf=1 x=30
+f7 f30 tag=34 foo=f30 alpha=50 h=function cf=1 x=30
+f7 e31 tag=35 foo=e31 alpha=50 h=function cf=1 x=30
+f7 o32 tag=36 foo=o32 alpha=50 h=function cf=1 x=30
+f11 a01 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=450
+f11 b01 tag=2 foo=b01 alpha=50 h=function cf=1 x=60
+f11 instance13 tag=undefined foo=undefined alpha=100 h=undefined cf=1 x=450
+f11 instance2 tag=4 foo=undefined alpha=100 h=undefined cf=1 x=310
+f11 b03 tag=37 foo=undefined alpha=100 h=undefined cf=1 x=310
+f11 a03 tag=5 foo=a03 alpha=50 h=function cf=1 x=30
+f11 a04 tag=7 foo=a04 alpha=50 h=function cf=1 x=30
+f11 a05 tag=9 foo=a05 alpha=50 h=function cf=1 x=30
+f11 b05 tag=38 foo=undefined alpha=100 h=undefined cf=1 x=400
+f11 b06 tag=39 foo=undefined alpha=100 h=undefined cf=1 x=400
+f11 a06 tag=10 foo=a06 alpha=50 h=function cf=1 x=30
+f11 y07 tag=40 foo=undefined alpha=100 h=undefined cf=1 x=280
+f11 s08 tag=41 foo=undefined alpha=100 h=undefined cf=1 x=280
+f11 instance10 tag=42 foo=undefined alpha=100 h=undefined cf=1 x=280
+f11 instance4 tag=14 foo=undefined alpha=100 h=undefined cf=1 x=30
+f11 t11 tag=15 foo=t11 alpha=50 h=function cf=11 x=30
+f11 instance5 tag=16 foo=undefined alpha=100 h=undefined cf=11 x=280
+f11 q13 tag=undefined foo=q13 alpha=50 h=function button x=60
+f11 p14 tag=undefined foo=p14 alpha=50 h=function button x=30
+f11 instance6 tag=17 foo=undefined alpha=100 h=undefined cf=1 x=310
+f11 instance8 tag=19 foo=undefined alpha=100 h=undefined cf=1 x=30
+f11 r18 tag=20 foo=r18 alpha=50 h=function cf=1 x=60
+f11 a19 tag=21 foo=a19 alpha=50 h=function cf=1 x=30
+f11 c19 tag=23 foo=c19 alpha=50 h=function cf=1 x=90
+f11 instance11 tag=43 foo=undefined alpha=100 h=undefined cf=1 x=280
+f11 instance12 tag=44 foo=undefined alpha=100 h=undefined cf=1 x=280
+f11 m22b tag=45 foo=undefined alpha=100 h=undefined cf=1 x=280
+f11 n23b tag=undefined foo=undefined alpha=100 h=undefined button x=280
+f11 b26 tag=46 foo=undefined alpha=100 h=undefined cf=1 x=310
+f11 c26 tag=47 foo=undefined alpha=100 h=undefined cf=1 x=340
+f11 a26 tag=26 foo=a26 alpha=50 h=function cf=1 x=30
+f11 c27 tag=48 foo=undefined alpha=100 h=undefined cf=1 x=340
+f11 a27 tag=29 foo=a27 alpha=50 h=function cf=1 x=30
+f11 b27 tag=30 foo=b27 alpha=50 h=function cf=1 x=60
+f11 k28 tag=49 foo=undefined alpha=100 h=undefined cf=1 x=280
+f11 k29 tag=33 foo=k29 alpha=50 h=function cf=1 x=30
+f11 f30 tag=34 foo=f30 alpha=50 h=function cf=1 x=30
+f11 e31 tag=35 foo=e31 alpha=50 h=function cf=1 x=30
+f11 o32 tag=36 foo=o32 alpha=50 h=function cf=1 x=30
+born a01 tag=50 sym=Red
+born instance13 tag=51 sym=Red
+f12 a01 tag=50 foo=undefined alpha=100 h=undefined cf=1 x=450
+f12 b01 tag=2 foo=b01 alpha=50 h=function cf=1 x=60
+f12 instance13 tag=51 foo=undefined alpha=100 h=undefined cf=1 x=450
+f12 instance2 tag=4 foo=undefined alpha=100 h=undefined cf=1 x=310
+f12 b03 tag=37 foo=undefined alpha=100 h=undefined cf=1 x=310
+f12 a03 tag=5 foo=a03 alpha=50 h=function cf=1 x=30
+f12 a04 tag=7 foo=a04 alpha=50 h=function cf=1 x=30
+f12 a05 tag=9 foo=a05 alpha=50 h=function cf=1 x=30
+f12 b05 tag=38 foo=undefined alpha=100 h=undefined cf=1 x=400
+f12 b06 tag=39 foo=undefined alpha=100 h=undefined cf=1 x=400
+f12 a06 tag=10 foo=a06 alpha=50 h=function cf=1 x=30
+f12 y07 tag=40 foo=undefined alpha=100 h=undefined cf=1 x=280
+f12 s08 tag=41 foo=undefined alpha=100 h=undefined cf=1 x=280
+f12 instance10 tag=42 foo=undefined alpha=100 h=undefined cf=1 x=280
+f12 instance4 tag=14 foo=undefined alpha=100 h=undefined cf=1 x=30
+f12 t11 tag=15 foo=t11 alpha=50 h=function cf=12 x=30
+f12 instance5 tag=16 foo=undefined alpha=100 h=undefined cf=12 x=280
+f12 q13 tag=undefined foo=q13 alpha=50 h=function button x=60
+f12 p14 tag=undefined foo=p14 alpha=50 h=function button x=30
+f12 instance6 tag=17 foo=undefined alpha=100 h=undefined cf=1 x=310
+f12 instance8 tag=19 foo=undefined alpha=100 h=undefined cf=1 x=30
+f12 r18 tag=20 foo=r18 alpha=50 h=function cf=1 x=60
+f12 a19 tag=21 foo=a19 alpha=50 h=function cf=1 x=30
+f12 c19 tag=23 foo=c19 alpha=50 h=function cf=1 x=90
+f12 instance11 tag=43 foo=undefined alpha=100 h=undefined cf=1 x=280
+f12 instance12 tag=44 foo=undefined alpha=100 h=undefined cf=1 x=280
+f12 m22b tag=45 foo=undefined alpha=100 h=undefined cf=1 x=280
+f12 n23b tag=undefined foo=undefined alpha=100 h=undefined button x=280
+f12 b26 tag=46 foo=undefined alpha=100 h=undefined cf=1 x=310
+f12 c26 tag=47 foo=undefined alpha=100 h=undefined cf=1 x=340
+f12 a26 tag=26 foo=a26 alpha=50 h=function cf=1 x=30
+f12 c27 tag=48 foo=undefined alpha=100 h=undefined cf=1 x=340
+f12 a27 tag=29 foo=a27 alpha=50 h=function cf=1 x=30
+f12 b27 tag=30 foo=b27 alpha=50 h=function cf=1 x=60
+f12 k28 tag=49 foo=undefined alpha=100 h=undefined cf=1 x=280
+f12 k29 tag=33 foo=k29 alpha=50 h=function cf=1 x=30
+f12 f30 tag=34 foo=f30 alpha=50 h=function cf=1 x=30
+f12 e31 tag=35 foo=e31 alpha=50 h=function cf=1 x=30
+f12 o32 tag=36 foo=o32 alpha=50 h=function cf=1 x=30
+f15 a01 tag=50 foo=undefined alpha=100 h=undefined cf=1 x=450
+f15 b01 tag=2 foo=b01 alpha=50 h=function cf=1 x=60
+f15 instance13 tag=51 foo=undefined alpha=100 h=undefined cf=1 x=450
+f15 instance2 tag=4 foo=undefined alpha=100 h=undefined cf=1 x=310
+f15 b03 tag=37 foo=undefined alpha=100 h=undefined cf=1 x=310
+f15 a03 tag=5 foo=a03 alpha=50 h=function cf=1 x=30
+f15 a04 tag=7 foo=a04 alpha=50 h=function cf=1 x=30
+f15 a05 tag=9 foo=a05 alpha=50 h=function cf=1 x=30
+f15 b05 tag=38 foo=undefined alpha=100 h=undefined cf=1 x=400
+f15 b06 tag=39 foo=undefined alpha=100 h=undefined cf=1 x=400
+f15 a06 tag=10 foo=a06 alpha=50 h=function cf=1 x=30
+f15 y07 tag=40 foo=undefined alpha=100 h=undefined cf=1 x=280
+f15 s08 tag=41 foo=undefined alpha=100 h=undefined cf=1 x=280
+f15 instance10 tag=42 foo=undefined alpha=100 h=undefined cf=1 x=280
+f15 instance4 tag=14 foo=undefined alpha=100 h=undefined cf=1 x=30
+f15 t11 tag=15 foo=t11 alpha=50 h=function cf=15 x=30
+f15 instance5 tag=16 foo=undefined alpha=100 h=undefined cf=15 x=280
+f15 q13 tag=undefined foo=q13 alpha=50 h=function button x=60
+f15 p14 tag=undefined foo=p14 alpha=50 h=function button x=30
+f15 instance6 tag=17 foo=undefined alpha=100 h=undefined cf=1 x=310
+f15 instance8 tag=19 foo=undefined alpha=100 h=undefined cf=1 x=30
+f15 r18 tag=20 foo=r18 alpha=50 h=function cf=1 x=60
+f15 a19 tag=21 foo=a19 alpha=50 h=function cf=1 x=30
+f15 c19 tag=23 foo=c19 alpha=50 h=function cf=1 x=90
+f15 instance11 tag=43 foo=undefined alpha=100 h=undefined cf=1 x=280
+f15 instance12 tag=44 foo=undefined alpha=100 h=undefined cf=1 x=280
+f15 m22b tag=45 foo=undefined alpha=100 h=undefined cf=1 x=280
+f15 n23b tag=undefined foo=undefined alpha=100 h=undefined button x=280
+f15 b26 tag=46 foo=undefined alpha=100 h=undefined cf=1 x=310
+f15 c26 tag=47 foo=undefined alpha=100 h=undefined cf=1 x=340
+f15 a26 tag=26 foo=a26 alpha=50 h=function cf=1 x=30
+f15 c27 tag=48 foo=undefined alpha=100 h=undefined cf=1 x=340
+f15 a27 tag=29 foo=a27 alpha=50 h=function cf=1 x=30
+f15 b27 tag=30 foo=b27 alpha=50 h=function cf=1 x=60
+f15 k28 tag=49 foo=undefined alpha=100 h=undefined cf=1 x=280
+f15 k29 tag=33 foo=k29 alpha=50 h=function cf=1 x=30
+f15 f30 tag=34 foo=f30 alpha=50 h=function cf=1 x=30
+f15 e31 tag=35 foo=e31 alpha=50 h=function cf=1 x=30
+f15 o32 tag=36 foo=o32 alpha=50 h=function cf=1 x=30
+born instance5 tag=52 sym=Ticker
+born t11 tag=53 sym=Ticker
+born instance5 tag=54 sym=Ticker
+born t11 tag=55 sym=Ticker
+born instance5 tag=56 sym=Ticker
+born t11 tag=57 sym=Ticker

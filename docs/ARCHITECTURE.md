@@ -28,8 +28,8 @@ A vertical slice through every layer of the tool:
    in Flash Player 8 and in Ruffle.
 
 Out of scope for M1 (warn, never crash): editing tools, saving XFL, motion
-guides (the tween moves in a straight line; each guided tween is reported),
-sounds, video, camera/layer depth, IK, Arabic in dynamic/input text, AS2
+guides (added after M1, below), sounds, video, camera/layer depth, IK,
+Arabic in dynamic/input text, AS2
 classes from external `.as` files (best effort), ActionScript 3 (scripts of
 an AS3 document that happen to parse as AS2 are compiled, the others are
 skipped under one summary diagnostic). Scene gotos are resolved at compile
@@ -37,8 +37,9 @@ time as Flash 8 does (section 6, Scenes); computed frames
 (`gotoAndPlay(expr)`) carry the scene bias, which is unverified against Flash.
 
 Added after M1: shape tweens, published as Flash 8 publishes them (section 6,
-Shape tweens), and the reading of real Flash CC and Animate files (section 5,
-Real Flash CC and Animate files).
+Shape tweens), the reading of real Flash CC and Animate files (section 5,
+Real Flash CC and Animate files), and classic tweens along motion guides
+(section 6, Motion guides).
 
 ## 2. Hard constraints
 
@@ -281,8 +282,15 @@ are decoded per JPEXS's format, including the versioned lossless header (see
   stale entries left by incremental saves and are reported as Info. Without
   `<symbols>`, or when an Include is missing (the renamed-file case, F03),
   every unlisted file is loaded as before.
-- **Motion guides.** Each classic tween on a guided layer whose guide holds
-  a path at the tween's first frame is reported once (`reader/guides.rs`).
+- **Motion guides.** `Timeline::guide_of(layer)` finds a layer's guide
+  (through folders); `GuidePath::of_elements` (`model/guide.rs`) is the
+  path a guide keyframe offers: its stroked edges, group members included,
+  each shape's matrix applied, in twips, at most `MAX_GUIDE_SEGMENTS`
+  (4096). `reader/guides.rs` reports, once per guided tween, only what the
+  publisher cannot do as Flash does: a guide over that bound (warning, not
+  followed), a guide keyframe with no stroked line (warning: fills, symbols
+  or text only, untested in Flash), and curved guides (Info: Flash 8's
+  speed along a curve is not known).
 - **3D.** The "3D transforms are ignored" warning needs a non-zero
   `rotationX/Y/Z`, `z` or `centerPoint3DZ`, or a `matrix3D`.
   `centerPoint3DX/Y`, which Flash CC writes on ordinary 2D instances, do not
@@ -311,8 +319,14 @@ their renders and notes go under `target/`. What it showed:
   pieces equal those exactly). None has both attributes.
 - **Classic tweens** are written `tweenType="motion" motionTweenSnap="true"
   keyMode="22017"`, with `acceleration` only when it is not zero and
-  `motionTweenRotate` only when it is not auto. Shape tweens have
-  `keyMode="17922"` and a `<MorphShape>` in decimal twips / 256, which
+  `motionTweenRotate` only when it is not auto. The ease sign is JPEXS's:
+  in the sample's own Animate-published SWF, `acceleration="-100"`
+  decelerates and `"100"` accelerates, as `ide_ease()` maps them, and its
+  eased in-betweens use Flash 8's progress and sine table. 27 of its
+  classic tweens end on another symbol (the IDE's per-keyframe `Tween N`
+  graphics, clips swapped at each keyframe, one graphic that becomes a
+  movie clip); Animate interpolates them all (section 6, Motion tweens).
+  Shape tweens have `keyMode="17922"` and a `<MorphShape>` in decimal twips / 256, which
   equals the morphs of the sample's own Animate-published SWF.
 - **Groups**: scene-timeline groups have no matrix; symbol-file groups often
   have one, but a single member's matrix always equals it (section 6,
@@ -320,9 +334,13 @@ their renders and notes go under `target/`. What it showed:
   lists it last).
 - **No real 3D**: `centerPoint3DX/Y` appear on ordinary instances and equal
   the matrix translation when there is no transformation point.
-- **Motion guides**: a guide layer holds one stroked path
-  (`isFloating="true"`), and the guided layers point to it through
-  `parentLayerIndex`.
+- **Motion guides**: a guide layer holds one stroked path, and the guided
+  layers point to it through `parentLayerIndex`. 62 of the sample's 84
+  guide shapes are raw shapes; 22 are `isFloating="true"` shapes with a
+  `<matrix>` that applies to their edges. With it, the 84 guided tweens
+  (self-crossing polylines) move in Animate's own SWF as the rules in
+  `tests/fixtures/MANIFEST.md` ("How Flash 8 publishes motion guides")
+  predict, to 1.1 twips.
 - **Colour effects and filters** write only non-default attributes
   (brightness alone, an alpha multiplier alone; a drop shadow without angle
   or strength; `quality="3"` explicitly).
@@ -374,17 +392,35 @@ Rules (details and citations in `docs/research/swf-writer.md`):
   `gotoAndPlay(n)` counts from the current scene's first frame,
   `gotoAndPlay("Scene", n)` from that scene's, and a scene-qualified label
   drops the scene. Symbol timelines and clip handlers get no scene context.
-- **Depths.** Each timeline gets depth bands per layer, bottom layer lowest.
-  Everything stays below 16384 (the AVM depth bias). Flattened graphic symbols
-  use sub-bands inside their parent's band.
-- **Instance identity across keyframes** follows Flash. The element at slot *k*
-  of a layer persists across consecutive keyframes when the library item and
-  kind are unchanged: emit a PlaceObject2 *Modify*. Otherwise emit Remove plus
-  Place. Name, clip depth and clip actions are set at first placement only.
-  When they change, re-place. A new placement of a movie clip after a
-  timeline's first frame carries `ratio` = its 0-based frame (absolute on the
-  root), as Flash 8 writes it; players use it on a backwards goto to replace
-  a later instance with a fresh one (`display::mark_ratios`).
+- **Instance identity across keyframes** follows Flash 8
+  (`tests/fixtures/continuity`, `src/timeline/plan.rs`). For consecutive
+  keyframes K -> K' of a layer, walk K's slots bottom to top: each instance
+  continues the first slot of K', after the previous match, with the same
+  library item, behaviour, instance name, instance script and (buttons)
+  track-as-menu; a text continues the same text character. Matching by
+  position, a common subsequence or a walk over K' all disagree with Flash 8
+  (`[A, B] -> [B]`, `[A, B] -> [B, A]`, `[A, B, C] -> [B, C, A]`); a private
+  Animate CC lesson agrees with the walk on all 263 of its clip and button
+  transitions. A matched chain is one object: PlaceObject2 *Modify* for what
+  changed, nothing when nothing did; everything else is Remove plus Place.
+  Filters, blend modes and colour effects never break continuity. Shapes
+  and morphs never continue, but a plain shape that lands where a plain
+  shape was (or a morph where a morph was) in the same scene is swapped in
+  with *Replace*, as Flash 8 does. Nothing survives a scene change. A new
+  placement of a movie clip or a button after a timeline's first frame
+  carries `ratio` = its 0-based frame (absolute on the root), as Flash 8 and
+  Animate CC write it; players use it on a backwards goto to replace a later
+  instance with a fresh one (`display::mark_ratios`).
+- **Depths** are planned per object over its whole life, as Flash 8 does:
+  objects are taken in stacking order (layers bottom first, then slot
+  order) and each gets the lowest depth above every object directly below
+  it at any frame of its life, so a kept instance keeps its depth while a
+  new one goes under it. A new slot that takes the place of an unmatched
+  old one between the same matched neighbours keeps at least the old depth.
+  A slot takes one depth, a flattened graphic its symbol's need (a
+  sub-band). A mask group gets an empty cap object above its masked layers
+  while each mask object lives; the mask clips up to the depth below it.
+  Everything stays below 16384 (the AVM depth bias).
 - **Shapes** become DefineShape3, or DefineShape4 when LineStyle2 or focal
   gradients are needed. `fill0/fill1/stroke` map 1:1. Re-specify all three
   selectors with every `new_styles`, and never emit an empty StyleChange.
@@ -402,7 +438,16 @@ Rules (details and citations in `docs/research/swf-writer.md`):
   shapes have their transform baked into the edges and are placed with the
   identity matrix, as Flash 8 does.
 - **Motion tweens.** Place on the keyframe, then one Modify per in-between
-  frame. Interpolate in `f64`, decomposing into scale, skew, rotation and
+  frame. A classic tween moves the keyframe's bottom element (in drawing
+  order) toward the next keyframe's bottom element when both are symbol
+  instances, whatever their symbols, behaviours or names: Flash 8 does
+  (`tween-probes/swap`, `continuity` c20-c23) and so does Animate CC (the
+  per-keyframe `Tween N` graphics of a private lesson). The in-between
+  frames show only that element, with its own symbol and playback; the
+  keyframe's other elements are hidden for the span. When either bottom
+  element is not an instance, or the next keyframe is blank, nothing moves.
+  The end keyframe is then placed from its own elements under the identity
+  rules above. Interpolate in `f64`, decomposing into scale, skew, rotation and
   translation with the rotate mode and times, and round once to twips and
   Fixed16. Colour effects and matching filter lists interpolate too. Calibrate
   the ease curve and the decomposition against the matrices in the Flash 8
@@ -415,6 +460,34 @@ Rules (details and citations in `docs/research/swf-writer.md`):
   like a diff by kind. The XFL-to-ease sign mapping lives in one place,
   `jazari_xfl::model::ide_ease()`, which `tween::ide_ease()` calls (JPEXS
   writes the sign flipped).
+- **Motion guides** (`src/tween/guide.rs`, `tests/fixtures/guides` and
+  `guide-probes`, MANIFEST "How Flash 8 publishes motion guides"; Animate's
+  own SWF of a private lesson follows the same rules). A classic tween on a
+  guided layer follows the guide keyframe that holds the tween's *first*
+  frame; guide layers are never published, the result is one PlaceObject2
+  move per frame like any tween. The path is the guide's stroked edges
+  with each shape's matrix applied. The walk starts at the odd-degree
+  vertex nearest the start keyframe's transformation point (end points
+  within half a twip are one vertex) and at each vertex takes the unused
+  edge that turns least (a tie: the first in document order), so it goes
+  straight through crossings and leaves unreached branches out; a path
+  without odd vertices is one loop, travelled the shorter way. The guide
+  is used only when both keyframes' transformation points are under 80
+  twips from the path and the edge nearest each is on the walk; otherwise
+  the tween is published straight, exactly as without a guide. In-between
+  frame k puts the transformation point at arc length `s0 + (s1 − s0)·q`
+  (s0, s1: the keyframes' nearest points on the walk; q: the eased 16.16
+  progress), and the translation is made from it as in `tween/matrix.rs`.
+  Orient to path interpolates the keyframes' rotations relative to the
+  travel direction (τ0 leaving s0, τ1 arriving at s1) with the rotate mode
+  and adds the direction at the frame's point. Scale, skew, colour and
+  filters interpolate as without a guide. The tweens that follow one guide
+  keyframe share its path and its walks (one per start vertex): a walk at
+  the segment bound is quadratic and its chords take megabytes, so they are
+  never computed per tween. Polylines match Flash 8 within 1
+  twip (2 with an off-centre transformation point and rotation); curves
+  are measured by arc length, which Flash 8 does not quite do (section
+  13).
 - **Shape tweens** (`src/morph/`, `tests/fixtures/shapetweens` and
   `shapetween-probes`, MANIFEST "How Flash 8 publishes shape tweens"):
   - One DefineMorphShape per tween span, or DefineMorphShape2 when a
@@ -465,10 +538,12 @@ Rules (details and citations in `docs/research/swf-writer.md`):
 - **Masks.** As Flash 8 does (`tests/fixtures/masks`), only the backmost
   element of a mask layer keyframe is published (the others are reported as
   warnings). It is placed directly like ordinary content (its own DefineShape
-  or sprite, with its instance name and motion tween) with `clip_depth` equal
-  to the top depth of the masked layers. Only an element that would take more
+  or sprite, with its instance name and motion tween) with `clip_depth` one
+  below its group's cap object (Depths, above): at least the top depth of
+  everything it masks while that mask object lives, and below every layer
+  above the group. Only an element that would take more
   than one depth (a graphic symbol, a group holding instances) is wrapped in
-  a generated one-frame sprite. A mask whose masked layers take no depth is
+  a generated one-frame sprite. A mask that masks nothing while it shows is
   left out. Guide layers are not published.
 - **Bitmaps** become DefineBitsLossless2 (zlib, premultiplied ARGB), or
   DefineBitsLossless version 1 when opaque (as Flash 8 writes them), or
@@ -707,11 +782,16 @@ jazari-cli compare <doc> <reference.swf> <outdir>   # publish, render both, per-
   count where our output is right and Flash 8's is not (the text fixture's
   Arabic line); they are drawn blue in the diff panel and reviewed by eye.
   Groups of fixtures one level down (`tests/fixtures/tween-probes/<name>`,
-  `tests/fixtures/shapetween-probes/<name>`) are discovered too.
+  `tests/fixtures/shapetween-probes/<name>`,
+  `tests/fixtures/guide-probes/<name>`) are discovered too.
 - **Opt-in sample tests** read the folder named by `JAZARI_SAMPLES` and skip
   when it is unset (`jazari-xfl` `tests/samples.rs` and the cubics survey,
-  `jazari-cli` `tests/sample_morphs.rs`). The samples may be private: the
-  tests never name a file, and their output goes under `target/`.
+  `jazari-cli` `tests/sample_morphs.rs`, `jazari-publish`
+  `tests/sample_parity.rs`, which compares our SWF with the one Animate
+  published from the same file: root clip and button census per frame, and
+  clip matrices inside sprites to 1 twip). The samples may be private: the
+  tests never name a file, print counts only, and their output goes under
+  `target/`.
 - **Unit tests** in each crate run without Ruffle.
 
 ## 12. Acceptance for M1
@@ -754,8 +834,10 @@ change behaviour, and are accepted:
   kept in the model as edges with no styles (82% of the private sample's
   edges; the publisher drops them, and the raw `cubics` string is not kept
   for a future writer). Unlisted library files are read after the scenes,
-  so their warnings come last. Motion-guide tweens are reported in the
-  import report, not as publish diagnostics. `MorphHint` points are read as
+  so their warnings come last. Motion-guide tweens the publisher cannot
+  follow as Flash does are reported in the import report, not as publish
+  diagnostics; a tween Flash itself publishes straight (a keyframe off the
+  path) is not reported at all. `MorphHint` points are read as
   plain twips, which no Flash output confirms (Flash 8 JSFL cannot add
   hints, and hints injected through JPEXS are dropped by Flash 8).
 - **jazari-as2.** Every compile runs on its own thread inside
@@ -783,7 +865,23 @@ change behaviour, and are accepted:
   where Flash 8 grows them by the full width (bounds only); edge records use
   minimal bit widths, so `endEdgesOffset` can be a byte smaller than Flash's
   (equal records); a button state frame inside a shape tween shows the
-  morph's start pose (DefineButton2 records carry no ratio).
+  morph's start pose (DefineButton2 records carry no ratio). Depth
+  planning (after M1): a movie clip or button reserves one depth where
+  Flash 8 reserves at least two, and a graphic with several keyframes is one
+  object while it continues where Flash 8 plans it frame by frame, so depth
+  numbers (`getDepth()`) are smaller than Flash 8's; stacking order and
+  identity are Flash's (`continuity`). After a classic tween's span Flash 8
+  sometimes moves shapes to other depths (`tween-probes/swap` frame 11); we
+  keep theirs (same pixels). Motion guides (after M1): on curved guide
+  edges we move at uniform arc length, Flash 8 does not (its rule is
+  unknown): the instance stays on the curve but can be up to ~1.5 % of the
+  curve's length ahead or behind (19-51 twips in `guides`, 101 on a
+  hairpin in `guide-probes/curves`), so those golden rows stay reported. A
+  guide with more than 4096 segments is not followed (a bound against
+  hostile files; Flash would follow it). Extrapolated, not probed: a guided
+  tween toward another symbol follows the guide like any other; loops with
+  equal ways round go forwards; distances are measured in the guided
+  timeline's own coordinates, whatever the parent clip's scale.
 - **jazari-app.** `--frame N` is a root frame of the movie and opens the
   scene that holds it. Hidden developer flags (`--test-movie`, `--test-swf`,
   `--stage-swf`, `--select-layer`, `--open-menu`, `--show-about`,

@@ -227,6 +227,100 @@ const TABLE: &[Row] = &[
                pixels)",
         ..EXACT
     },
+    // Motion guides (MANIFEST "How Flash 8 publishes motion guides"; the
+    // publisher's `tween/guide.rs`). Polyline cases match Flash 8 to a twip or
+    // two; curved guides keep a timing residual (up to ~100 twips on a hairpin,
+    // 20-65 on ordinary curves) because Flash 8's speed along a curve is not
+    // known yet, so `guides` and `guide-probes/curves` stay reported.
+    Row {
+        name: "guides",
+        frames: &[1, 6, 11, 16, 21, 26, 31, 36, 41],
+        pixels: Report,
+        traces: Report,
+        note: "motion guides: straight, curved, multi-segment and closed paths, ease, two layers \
+               on one guide, a guide that changes, scale/rotation/alpha, orient to path, a guided \
+               clip, an off-centre transformation point, keyframes 15/10 px off a guide (Flash \
+               ignores it there), a plain guide; the trace holds every instance's x, y, rotation \
+               and x scale per frame. The straight and polyline cases match to a twip; the 8 \
+               curved ones keep the curve timing residual (19-51 twips), which the pixels and \
+               the trace show",
+        ..EXACT
+    },
+    Row {
+        name: "guide-probes/offpath",
+        frames: &[1, 11, 21, 31, 41],
+        note: "keyframes off a straight guide: under 80 twips they sit on it, from 80 twips the \
+               guide is ignored (a straight tween)",
+        ..EXACT
+    },
+    Row {
+        name: "guide-probes/snapdist",
+        frames: &[1, 11, 21, 31, 41],
+        note: "the 80-twip distance refined (75 sits on the guide, 80 does not)",
+        ..EXACT
+    },
+    Row {
+        name: "guide-probes/offset",
+        frames: &[1, 11, 21, 31, 41],
+        note: "one keyframe 5-40 px off a bent guide: Flash 8 ignores the guide (straight tweens)",
+        ..EXACT
+    },
+    Row {
+        name: "guide-probes/attach",
+        frames: &[1, 11, 21, 31, 41],
+        note: "T junctions, forks, gaps, touching strokes: a keyframe on an edge the walk from \
+               the start does not reach makes Flash 8 ignore the guide",
+        ..EXACT
+    },
+    Row {
+        name: "guide-probes/graph",
+        frames: &[1, 11, 21, 31, 41],
+        max_share: 0.00003,
+        note: "self-crossing polylines (straightest continuation), closed squares and circles \
+               (the shorter way), a lasso, branches; the two circles keep up to 2 twips of curve \
+               timing residual (11 pixels at frame 31, 0.0023%)",
+        ..EXACT
+    },
+    Row {
+        name: "guide-probes/orient",
+        frames: &[1, 11, 21, 31, 41],
+        max_share: 0.00015,
+        ignore: &[(200, 450, 200, 150)],
+        note: "orient to path on polylines (rotate modes, offsets, spiral, ease, scale): within \
+               2 twips and the sine table's quarter degree (up to 49 pixels, 0.0102%, on the \
+               dots' edges). The curve_orient cell is left out: it keeps the curve timing \
+               residual (37 twips)",
+        ..EXACT
+    },
+    Row {
+        name: "guide-probes/curves",
+        frames: &[1, 11, 21, 31, 41],
+        pixels: Report,
+        traces: Report,
+        note: "curved guides: Flash 8's timing along a curve is not arc length (residual up to \
+               ~100 twips); kept as the reference for that open question",
+        ..EXACT
+    },
+    // Instance continuity (MANIFEST "continuity"): which elements of a keyframe
+    // keep the previous instance (its script-set state and handlers), and
+    // classic tweens toward another symbol, behaviour or name (c20-c23).
+    Row {
+        name: "continuity",
+        frames: &[1, 5, 6, 7, 11, 15],
+        trace_frames: Some(15),
+        note: "kept instances keep their tag, foo, _alpha and onRelease; the trace sorts by \
+               getDepth() but prints no depth, and our depth numbers are smaller than Flash 8's \
+               (a clip reserves one depth, not two)",
+        ..EXACT
+    },
+    Row {
+        name: "tween-probes/swap",
+        frames: &[1, 2, 4, 6, 10, 11, 16],
+        note: "classic tweens between different symbols, behaviours and multi-element keyframes: \
+               only the bottom element moves, the others are hidden for the span. At frame 11 \
+               Flash 8 moves some shapes to other depths; ours keep theirs (same pixels)",
+        ..EXACT
+    },
 ];
 
 fn repo_root() -> PathBuf {

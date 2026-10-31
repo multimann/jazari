@@ -27,6 +27,7 @@ use crate::BuildMode;
 use crate::error::PublishError;
 use crate::tags::RawTag;
 use crate::timeline::{Expanded, TimelinePlan};
+use crate::tween::{GuidePlan, GuideWalks};
 use crate::{bitmap, mask, text};
 
 /// Highest character id we hand out. Flash uses 65535 as a placeholder
@@ -156,12 +157,19 @@ pub struct Ctx<'a> {
     pub(crate) building: Vec<String>,
     /// Expanded keyframes, by the address of their `Frame`.
     pub(crate) expanded: HashMap<usize, Rc<Expanded>>,
-    /// Layer plans and depth bands, by the address of their `Timeline`.
+    /// Layer plans (objects and their depths), by the address of their
+    /// `Timeline`.
     pub(crate) plans: HashMap<usize, Rc<TimelinePlan>>,
     /// Depth needs of graphic symbols, by library name.
     pub(crate) needs: HashMap<String, u32>,
     /// Graphic symbols whose depth need is being computed (recursion guard).
     pub(crate) need_stack: Vec<String>,
+    /// Motion guide plans, by the addresses of the tween's keyframe and of
+    /// the guide keyframe (`None`: Flash ignores the guide).
+    pub(crate) guides: HashMap<(usize, usize), Option<Rc<GuidePlan>>>,
+    /// Guide keyframes prepared for planning, by the address of the guide
+    /// keyframe (their walks are shared by the tweens that follow them).
+    pub(crate) guide_walks: HashMap<usize, GuideWalks>,
     /// State owned by the text module.
     #[allow(dead_code)]
     pub text: text::TextState,
@@ -198,6 +206,8 @@ impl<'a> Ctx<'a> {
             plans: HashMap::new(),
             needs: HashMap::new(),
             need_stack: Vec::new(),
+            guides: HashMap::new(),
+            guide_walks: HashMap::new(),
             text: text::TextState::default(),
             bitmap: bitmap::BitmapState::default(),
             mask: mask::MaskState::default(),

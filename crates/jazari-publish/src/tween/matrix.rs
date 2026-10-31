@@ -18,7 +18,14 @@
 //!    keyframe positions, and the translation is whatever puts the start
 //!    keyframe's (local) transformation point there. With the point at the
 //!    registration point (the usual centred symbol) this is a linear
-//!    interpolation of `tx, ty`.
+//!    interpolation of `tx, ty`. On a motion guide ([`Guided`]) the point
+//!    is where the guide puts it instead (`guides`, `guide-probes`).
+//! 6. **Orient to path** on a guide: the keyframes' rotations are taken
+//!    relative to the path's travel direction there (`ry0 − τ0`,
+//!    `ry1 − τ1`); those offsets turn with the rotate mode exactly as `ry`
+//!    does without a guide, and the in-between rotation is the direction at
+//!    the frame's point plus the offset, `rx` keeping its skew to it
+//!    (`guide-probes/orient`: within 0.2°, the sine table's quirk).
 //!
 //! Known residuals (see the probe tests): keyframe angles that are not
 //! axis-aligned decompose in Flash 8 to values ~1e-4° away from `atan2`, so
@@ -107,10 +114,29 @@ fn apply(m: &Matrix, p: Pt) -> (f64, f64) {
     (m.a * p.x + m.c * p.y + m.tx, m.b * p.x + m.d * p.y + m.ty)
 }
 
-/// Interpolates between two keyframe placements at eased progress `q`.
-/// `tp_from` and `tp_to` are the keyframes' transformation points (local).
-/// The result is exact in Fixed16 and twips: `a..d` are multiples of
-/// 1/65536 and `tx, ty` multiples of 1/20 px.
+/// Where a motion guide puts an in-between frame (see [`super::guide`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Guided {
+    /// The transformation point, pixels.
+    pub point: Pt,
+    /// With orient to path: the travel directions (degrees) at this frame,
+    /// leaving the start keyframe and arriving at the end keyframe.
+    pub orient: Option<Orient>,
+}
+
+/// Path directions for orient to path, degrees.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Orient {
+    /// At this frame's point.
+    pub tau: f64,
+    /// Leaving the start keyframe's point.
+    pub tau0: f64,
+    /// Arriving at the end keyframe's point.
+    pub tau1: f64,
+}
+
+/// [`interpolate_guided`] without a motion guide.
+#[cfg(test)]
 pub(super) fn interpolate(
     tween: &MotionTween,
     from: &Matrix,
@@ -119,17 +145,49 @@ pub(super) fn interpolate(
     tp_to: Pt,
     q: f64,
 ) -> Matrix {
+    interpolate_guided(tween, from, to, tp_from, tp_to, q, None)
+}
+
+/// Interpolates between two keyframe placements at eased progress `q`,
+/// with the transformation point (and, with orient to path, the rotation)
+/// given by a motion guide when `guided` is set. `tp_from` and `tp_to` are
+/// the keyframes' transformation points (local). The result is exact in
+/// Fixed16 and twips: `a..d` are multiples of 1/65536 and `tx, ty`
+/// multiples of 1/20 px.
+pub(super) fn interpolate_guided(
+    tween: &MotionTween,
+    from: &Matrix,
+    to: &Matrix,
+    tp_from: Pt,
+    tp_to: Pt,
+    q: f64,
+    guided: Option<&Guided>,
+) -> Matrix {
     let finite = |p: Pt| p.x.is_finite() && p.y.is_finite();
+    let guided = guided.filter(|g| {
+        finite(g.point)
+            && g.orient
+                .is_none_or(|o| o.tau.is_finite() && o.tau0.is_finite() && o.tau1.is_finite())
+    });
     if !from.is_finite() || !to.is_finite() || !q.is_finite() || !finite(tp_from) || !finite(tp_to)
     {
         return *from;
     }
     let p0 = decompose(from);
     let p1 = decompose(to);
-    let turn = rotation_delta(tween, p0.ry, p1.ry);
     let skew = normalize((p1.rx - p1.ry) - (p0.rx - p0.ry));
-    let ry = p0.ry + turn * q;
-    let rx = p0.rx + (turn + skew) * q;
+    let (ry, rx) = match guided.and_then(|g| g.orient) {
+        Some(o) => {
+            // Rotations relative to the path, turned as without a guide.
+            let (off0, off1) = (p0.ry - o.tau0, p1.ry - o.tau1);
+            let ry = o.tau + off0 + rotation_delta(tween, off0, off1) * q;
+            (ry, ry + (p0.rx - p0.ry) + skew * q)
+        }
+        None => {
+            let turn = rotation_delta(tween, p0.ry, p1.ry);
+            (p0.ry + turn * q, p0.rx + (turn + skew) * q)
+        }
+    };
     let (sx, sy) = if tween.scale {
         (p0.sx + (p1.sx - p0.sx) * q, p0.sy + (p1.sy - p0.sy) * q)
     } else {
@@ -141,10 +199,16 @@ pub(super) fn interpolate(
     let b = round_half_up(fixed(sin_deg(ry)) * sx) / 65536.0;
     let c = round_half_up(-fixed(sin_deg(rx)) * sy) / 65536.0;
     let d = round_half_up(fixed(cos_deg(rx)) * sy) / 65536.0;
-    // The transformation point travels in a straight line.
-    let (x0, y0) = apply(from, tp_from);
-    let (x1, y1) = apply(to, tp_to);
-    let (px, py) = (x0 + (x1 - x0) * q, y0 + (y1 - y0) * q);
+    // The transformation point travels in a straight line, or along the
+    // guide.
+    let (px, py) = match guided {
+        Some(g) => (g.point.x, g.point.y),
+        None => {
+            let (x0, y0) = apply(from, tp_from);
+            let (x1, y1) = apply(to, tp_to);
+            (x0 + (x1 - x0) * q, y0 + (y1 - y0) * q)
+        }
+    };
     let tx = round_half_up((px - (a * tp_from.x + c * tp_from.y)) * 20.0) / 20.0;
     let ty = round_half_up((py - (b * tp_from.x + d * tp_from.y)) * 20.0) / 20.0;
     let m = Matrix { a, b, c, d, tx, ty };

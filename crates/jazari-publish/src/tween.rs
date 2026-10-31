@@ -3,9 +3,14 @@
 //!
 //! The timeline code calls [`tweened_state`] for every in-between frame of a
 //! keyframe whose tween is [`Tween::Motion`](jazari_xfl::model::Tween) when
-//! the next keyframe (starting right where this one ends) holds an instance
-//! of the same symbol in the same slot. The result is placed with one
-//! PlaceObject2 *Modify* per frame (Flash 8 bakes tweens the same way).
+//! the bottom element of that keyframe and the bottom element of the next
+//! keyframe (starting right where this one ends) are both symbol instances,
+//! of any symbols, behaviours or names (`tween-probes/swap`, `continuity`
+//! c20-c23; Animate CC agrees). The in-between frames show the start
+//! instance only, its other elements are hidden, and the result is placed
+//! with one PlaceObject2 *Modify* per frame (Flash 8 bakes tweens the same
+//! way). The end keyframe is then placed from its own elements, with the
+//! usual identity rules (a new instance when the symbol changed).
 //!
 //! # What Flash 8 does (and this module reproduces)
 //!
@@ -29,16 +34,25 @@
 //!   keyframe's first frame (`crate::graphic::inner_frame`, unchanged:
 //!   the `tween-probes/graphics` probe confirms it, "sync" included, since
 //!   the IDE already stores the synchronised first frame at each keyframe).
+//! - **Motion guides** ([`guide`]): on a guided layer the transformation
+//!   point follows the guide's path at the arc length the progress gives,
+//!   and orient to path turns the instance with the path; everything else
+//!   interpolates as without a guide (`guides`, `guide-probes`). When Flash
+//!   ignores the guide (a keyframe 80 twips or more off it, or on a branch
+//!   the path does not reach), so do we.
 
 mod ease;
 mod filters;
+mod guide;
 mod matrix;
 mod trig;
+
+pub(crate) use guide::{GuidePlan, GuideWalks};
 
 #[cfg(test)]
 mod tests;
 
-use jazari_xfl::model::{ColorEffect, Filter, Matrix, MotionTween, SymbolInstance};
+use jazari_xfl::model::{ColorEffect, Filter, Matrix, MotionTween, Pt, SymbolInstance};
 
 use crate::units;
 
@@ -55,12 +69,15 @@ pub struct TweenedState {
 
 /// The state of a tweened instance `step` frames after its keyframe, where
 /// the next keyframe is `steps` frames after it (`0 < step < steps`).
+/// `guide` is the tween's motion guide plan when its layer is guided and
+/// Flash follows the guide ([`GuidePlan::plan_on`]).
 pub fn tweened_state(
     tween: &MotionTween,
     from: &SymbolInstance,
     to: &SymbolInstance,
     step: u32,
     steps: u32,
+    guide: Option<&GuidePlan>,
 ) -> TweenedState {
     if steps == 0 || step == 0 {
         return TweenedState {
@@ -70,18 +87,46 @@ pub fn tweened_state(
         };
     }
     let q = ease::progress(tween, step, steps);
+    let guided = guide.map(|g| {
+        let pose = g.pose(q);
+        matrix::Guided {
+            point: Pt::new(pose.point.x / 20.0, pose.point.y / 20.0),
+            orient: tween.orient_to_path.then_some(matrix::Orient {
+                tau: pose.tau,
+                tau0: g.tau0,
+                tau1: g.tau1,
+            }),
+        }
+    });
     TweenedState {
-        matrix: matrix::interpolate(
+        matrix: matrix::interpolate_guided(
             tween,
             &from.matrix,
             &to.matrix,
             from.transformation_point,
             to.transformation_point,
             q,
+            guided.as_ref(),
         ),
         color: interpolate_color(&from.color, &to.color, q),
         filters: filters::interpolate_list(&from.filters, &to.filters, q),
     }
+}
+
+/// The motion guide plan of a tween from `from` to `to` on a layer guided
+/// by `guide` (the guide keyframe at the tween's first frame), or `None`
+/// when Flash 8 ignores the guide. Positions are the keyframes'
+/// transformation points in the guide's timeline.
+pub(crate) fn guide_plan(
+    guide: &mut GuideWalks,
+    from: &SymbolInstance,
+    to: &SymbolInstance,
+) -> Option<GuidePlan> {
+    let twips = |i: &SymbolInstance| {
+        let p = i.matrix.transform_point(i.transformation_point);
+        Pt::new(p.x * 20.0, p.y * 20.0)
+    };
+    GuidePlan::plan_on(guide, twips(from), twips(to))
 }
 
 /// The PlaceObject2 `ratio` of a shape tween's morph `step` frames after its

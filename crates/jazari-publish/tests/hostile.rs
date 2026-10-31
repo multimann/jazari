@@ -518,3 +518,279 @@ fn nine_slice_scaling_is_reported() {
         out.diagnostics
     );
 }
+
+/// A stroked guide shape whose single edge runs through `points` (twips),
+/// with curves when `curved`.
+fn guide_shape(points: &[(f64, f64)], curved: bool) -> Element {
+    let mut path = Vec::with_capacity(points.len());
+    for (i, &(x, y)) in points.iter().enumerate() {
+        let p = Pt::new(x, y);
+        path.push(match (i, curved) {
+            (0, _) => PathCmd::MoveTo(p),
+            (_, false) => PathCmd::LineTo(p),
+            (_, true) => PathCmd::QuadTo(Pt::new(x - 5.0, y + 7.0), p),
+        });
+    }
+    Element::Shape(Shape {
+        edges: vec![Edge {
+            stroke: 1,
+            path,
+            ..Edge::default()
+        }],
+        ..Shape::default()
+    })
+}
+
+/// Motion guides from hostile files: an empty path, a single point, NaN and
+/// absurd coordinates, more segments than the bound, thousands of curves,
+/// and a long tween on each. Publishing must finish quickly without a
+/// panic; a guide it cannot use leaves a straight tween.
+#[test]
+fn degenerate_and_huge_motion_guides_are_bounded() {
+    let n = jazari_xfl::model::MAX_GUIDE_SEGMENTS;
+    let zigzag = |count: usize| -> Vec<(f64, f64)> {
+        (0..=count)
+            .map(|i| (i as f64 * 3.0, if i % 2 == 0 { 0.0 } else { 3.0 }))
+            .collect()
+    };
+    let guides = vec![
+        Vec::new(),
+        vec![guide_shape(&[(0.0, 0.0)], false)],
+        vec![guide_shape(&[(0.0, 0.0), (0.0, 0.0), (0.0, 0.0)], true)],
+        vec![guide_shape(
+            &[(0.0, 0.0), (f64::NAN, 5.0), (40.0, f64::INFINITY)],
+            false,
+        )],
+        vec![guide_shape(
+            &[(-1e300, 0.0), (1e300, 0.0), (0.0, 1e308)],
+            false,
+        )],
+        vec![guide_shape(&zigzag(n + 10), false)],
+        vec![guide_shape(&zigzag(n - 1), true)],
+        // A star: every segment meets at the origin.
+        (0..n / 2)
+            .map(|i| {
+                let a = i as f64 * 0.01;
+                guide_shape(&[(0.0, 0.0), (900.0 * a.cos(), 900.0 * a.sin())], false)
+            })
+            .collect(),
+    ];
+    let mut layers = Vec::new();
+    for (i, path) in guides.into_iter().enumerate() {
+        let guide = layers.len();
+        layers.push(Layer {
+            kind: LayerKind::Guide,
+            ..layer(&format!("guide {i}"), vec![kf(0, 400, path)])
+        });
+        let mut start = inst("mc", SymbolKind::MovieClip);
+        start.matrix = Matrix::translate(0.0, 0.0);
+        let mut end = start.clone();
+        end.matrix = Matrix::translate(600.0, 0.0);
+        let mut first = kf(0, 400, vec![Element::Instance(start)]);
+        first.tween = jazari_xfl::model::Tween::Motion(Default::default());
+        layers.push(Layer {
+            parent: Some(guide),
+            ..layer(
+                &format!("guided {i}"),
+                vec![first, kf(400, 1, vec![Element::Instance(end)])],
+            )
+        });
+    }
+    let mut d = doc(layers);
+    add_symbol(
+        &mut d,
+        "mc",
+        SymbolKind::MovieClip,
+        vec![layer("l", vec![kf(0, 1, vec![square(10.0)])])],
+    );
+    let out = publish_bounded(d, 1 << 20, Duration::from_secs(120));
+    assert!(errors(&out).is_empty(), "{:?}", errors(&out));
+    // Every guided layer's clip moves on each of its 399 in-between frames
+    // and onto its end keyframe. On the guide of absurd coordinates every
+    // distance is NaN, so the tween is straight (it used to pass the
+    // 80-twip test and be thrown to the path's far end, where it stood
+    // still).
+    parsed_tags(&out, |tags| {
+        let moves = tags
+            .iter()
+            .filter(|t| {
+                matches!(t, Tag::PlaceObject(p) if p.action == PlaceObjectAction::Modify
+                    && p.matrix.is_some())
+            })
+            .count();
+        assert_eq!(moves, 8 * 400, "{moves} moves");
+    });
+}
+
+/// Many tweens on one guide at the segment bound, every segment joining the
+/// same two vertices. The walk on such a guide is quadratic and its
+/// flattened chords take megabytes; each tween used to pay both (150 tweens
+/// took 94 s and 940 MB in a debug build), now the tweens of a guide
+/// keyframe share its walk.
+#[test]
+fn tweens_on_one_huge_guide_share_its_walk() {
+    let n = jazari_xfl::model::MAX_GUIDE_SEGMENTS;
+    let mut path = Vec::with_capacity(2 * n);
+    for i in 0..n {
+        let (a, b) = if i % 2 == 0 {
+            (Pt::new(0.0, 0.0), Pt::new(2000.0, 0.0))
+        } else {
+            (Pt::new(2000.0, 0.0), Pt::new(0.0, 0.0))
+        };
+        path.push(PathCmd::MoveTo(a));
+        path.push(PathCmd::QuadTo(Pt::new(1000.0, 300.0 + i as f64 * 0.01), b));
+    }
+    let guide = Element::Shape(Shape {
+        edges: vec![Edge {
+            stroke: 1,
+            path,
+            ..Edge::default()
+        }],
+        ..Shape::default()
+    });
+    let tweens = 150;
+    let mut frames = Vec::new();
+    for k in 0..=tweens {
+        let mut i = inst("mc", SymbolKind::MovieClip);
+        // Alternately at either end of the guide, both on it.
+        i.matrix = Matrix::translate(if k % 2 == 0 { 0.0 } else { 100.0 }, 0.0);
+        let mut f = kf(
+            2 * k,
+            if k < tweens { 2 } else { 1 },
+            vec![Element::Instance(i)],
+        );
+        if k < tweens {
+            f.tween = jazari_xfl::model::Tween::Motion(Default::default());
+        }
+        frames.push(f);
+    }
+    let mut d = doc(vec![
+        Layer {
+            kind: LayerKind::Guide,
+            ..layer("guide", vec![kf(0, 2 * tweens + 1, vec![guide])])
+        },
+        Layer {
+            parent: Some(0),
+            ..layer("guided", frames)
+        },
+    ]);
+    add_symbol(
+        &mut d,
+        "mc",
+        SymbolKind::MovieClip,
+        vec![layer("l", vec![kf(0, 1, vec![square(10.0)])])],
+    );
+    let out = publish_bounded(d, 1 << 20, Duration::from_secs(60));
+    assert!(errors(&out).is_empty(), "{:?}", errors(&out));
+    // Each in-between frame is on the guide: on a curve, off the chord.
+    parsed_tags(&out, |tags| {
+        let off_chord = tags
+            .iter()
+            .filter(|t| {
+                matches!(t, Tag::PlaceObject(p) if p.action == PlaceObjectAction::Modify
+                    && p.matrix.is_some_and(|m| m.ty.get() != 0))
+            })
+            .count();
+        assert_eq!(off_chord, tweens as usize, "{off_chord} guided frames");
+    });
+}
+
+/// Large consecutive keyframes whose instances never continue one another
+/// (other symbols): Flash 8's matching walk scanned the whole next keyframe
+/// for every instance, quadratic in the keyframe size (a minute for these
+/// six keyframes in a debug build); it is now a lookup.
+#[test]
+fn large_keyframes_that_do_not_match_are_matched_in_linear_time() {
+    let n = 16_000;
+    let frames = (0..6u32)
+        .map(|k| {
+            let item = if k % 2 == 0 { "a" } else { "b" };
+            let els = (0..n)
+                .map(|i| {
+                    let mut e = inst(item, SymbolKind::MovieClip);
+                    e.matrix = Matrix::translate(0.0, f64::from(i) * 0.05);
+                    Element::Instance(e)
+                })
+                .collect();
+            kf(k, 1, els)
+        })
+        .collect();
+    let mut d = doc(vec![layer("l", frames)]);
+    for name in ["a", "b"] {
+        add_symbol(
+            &mut d,
+            name,
+            SymbolKind::MovieClip,
+            vec![layer("l", vec![kf(0, 1, vec![square(10.0)])])],
+        );
+    }
+    let out = publish_bounded(d, 1 << 20, Duration::from_secs(30));
+    assert!(errors(&out).is_empty(), "{:?}", errors(&out));
+    // Nothing continues: every keyframe places all its instances anew,
+    // on the depths the previous one left (gap inheritance).
+    parsed_tags(&out, |tags| {
+        let places = tags
+            .iter()
+            .filter(|t| matches!(t, Tag::PlaceObject(p) if matches!(p.action, PlaceObjectAction::Place(_))))
+            .count();
+        let max_depth = tags
+            .iter()
+            .filter_map(|t| match t {
+                Tag::PlaceObject(p) => Some(p.depth),
+                _ => None,
+            })
+            .max();
+        assert_eq!(places, 6 * n as usize);
+        assert_eq!(max_depth, Some(n as u16));
+    });
+}
+
+/// Layers at the bottom of a deep chain of folders under a motion guide.
+/// Finding a layer's guide walks the chain; it was walked again for every
+/// layer on every frame (24 s of the 26 s that 3,000 folders over 3,000
+/// layers took for 100 frames in a debug build), and is now found once per
+/// timeline.
+#[test]
+fn deep_folder_chains_are_walked_once() {
+    let depth = 2000usize;
+    let mut layers = vec![Layer {
+        kind: LayerKind::Guide,
+        ..layer("guide", vec![kf(0, 200, Vec::new())])
+    }];
+    for i in 0..depth {
+        layers.push(Layer {
+            kind: LayerKind::Folder,
+            parent: Some(i),
+            ..layer(&format!("folder {i}"), Vec::new())
+        });
+    }
+    for i in 0..depth {
+        let mut e = inst("mc", SymbolKind::MovieClip);
+        e.matrix = Matrix::translate(0.0, i as f64 * 0.05);
+        layers.push(Layer {
+            parent: Some(depth),
+            ..layer(
+                &format!("l{i}"),
+                vec![kf(0, 200, vec![Element::Instance(e)])],
+            )
+        });
+    }
+    let mut d = doc(layers);
+    add_symbol(
+        &mut d,
+        "mc",
+        SymbolKind::MovieClip,
+        vec![layer("l", vec![kf(0, 1, vec![square(10.0)])])],
+    );
+    assert!(d.scenes[0].guide_of(2 * depth).is_some());
+    // About 2 s now, 23 s before.
+    let out = publish_bounded(d, 1 << 20, Duration::from_secs(15));
+    assert!(errors(&out).is_empty(), "{:?}", errors(&out));
+    parsed_tags(&out, |tags| {
+        let places = tags
+            .iter()
+            .filter(|t| matches!(t, Tag::PlaceObject(_)))
+            .count();
+        assert_eq!(places, depth);
+    });
+}

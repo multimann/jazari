@@ -1,14 +1,5 @@
-//! Timelines: layers, depth bands, keyframe expansion and the display list
-//! of every frame.
-//!
-//! # Depth bands
-//!
-//! Each published layer of a timeline gets a band of consecutive depths,
-//! bottom layer lowest, in the order [`mask::plan_layers`] returns. A band is
-//! as wide as the largest keyframe of its layer, where a shape run, text,
-//! movie clip or button takes one depth and a flattened graphic takes the
-//! depth need of its own timeline (a sub-band inside the parent's band).
-//! The root starts at depth 1 and everything stays below 16384.
+//! Timelines: layers, depth planning, keyframe expansion and the display
+//! list of every frame.
 //!
 //! # Keyframe expansion
 //!
@@ -18,16 +9,29 @@
 //! instances are resolved (sprites and buttons built, handlers compiled).
 //! A keyframe that starts a shape tween becomes one morph item instead
 //! ([`crate::morph`]), placed on each frame of its span with that frame's
-//! ratio. Each resulting item is one "slot"; a slot of one keyframe
-//! continues the same slot of the previous keyframe when it holds the same
-//! symbol (see [`crate::display`]).
+//! ratio. Each resulting item is one "slot".
+//!
+//! # Objects and depths
+//!
+//! [`timeline_plan`] links the slots of consecutive keyframes into objects
+//! the way Flash 8 does (an instance continues the first later slot with
+//! the same symbol, behaviour, name and script) and gives every object one
+//! depth for its whole life, keeping the stacking order of every frame
+//! (see the `plan` submodule). A shape run, text, movie clip or button
+//! takes one depth, a flattened graphic the depth need of its own timeline
+//! (a sub-band). The root starts at depth 1 and everything stays below
+//! 16384.
 //!
 //! # Frames
 //!
 //! [`plan_frame`] lists what is visible at a frame, recursing into graphic
 //! symbols with [`graphic::inner_frame`] and interpolating motion tweens
-//! with [`tween::tweened_state`]. [`build_frames`] diffs consecutive frames
-//! into [`FrameOps`] and adds frame scripts and labels.
+//! with [`tween::tweened_state`]: a classic tween moves the bottom element
+//! of its keyframe toward the bottom element of the next one when both are
+//! instances, of any symbols, and hides the keyframe's other elements on
+//! the in-between frames ([`place_items`]). On a guided layer the moving
+//! element follows the guide's path ([`tween::GuidePlan`]). [`build_frames`] diffs
+//! consecutive frames into [`FrameOps`] and adds frame scripts and labels.
 //!
 //! Caches are keyed by the addresses of `Frame` and `Timeline` values, which
 //! all belong to the document borrowed for the whole publish.
@@ -37,8 +41,8 @@ use std::rc::Rc;
 
 use jazari_as2::{ClipHandler, Origin};
 use jazari_xfl::model::{
-    ColorEffect, Element, LabelKind, Layer, LayerKind, Matrix, MotionTween, Shape, SymbolInstance,
-    SymbolKind, TextKind, Timeline, Tween,
+    ColorEffect, Element, Frame, GuidePath, LabelKind, Layer, LayerKind, Matrix, MotionTween,
+    Shape, SymbolInstance, SymbolKind, TextKind, Timeline, Tween,
 };
 use swf::CharacterId;
 
@@ -52,35 +56,19 @@ use crate::morph::{self, Morph};
 use crate::tags::{self, RawTag};
 use crate::{bitmap, filter, graphic, group, script, shape, symbol, text, tween, units};
 
-/// The published layers of a timeline and their depth bands.
-#[derive(Debug)]
-pub struct TimelinePlan {
-    /// Bands, bottom first.
-    pub bands: Vec<Band>,
-    /// Total number of depths the timeline needs.
-    pub need: u32,
-}
+mod plan;
 
-/// The depth band of one published layer.
-#[derive(Debug)]
-pub struct Band {
-    /// Index into `Timeline::layers`.
-    pub layer: usize,
-    /// First depth of the band, relative to the timeline's base depth.
-    pub offset: u32,
-    /// Number of depths.
-    pub size: u32,
-    /// The layer's role.
-    pub role: LayerRole,
-    /// For a mask: the top depth of the masked bands, relative to the base.
-    pub mask_clip: Option<u32>,
-}
+pub use plan::{Slot, TimelinePlan};
 
 /// A keyframe after expansion.
 #[derive(Debug, Default)]
 pub struct Expanded {
     /// Slots, bottom first.
     pub items: Vec<Item>,
+    /// The slot of the keyframe's first element in drawing order (the bottom
+    /// of the layer) when that element is a symbol instance: the element a
+    /// classic tween interpolates (see [`place_items`]).
+    pub lead: Option<usize>,
 }
 
 /// One slot of an expanded keyframe.
@@ -189,58 +177,42 @@ pub fn timeline_plan(ctx: &mut Ctx<'_>, tl: &Timeline, scope: &Scope) -> Rc<Time
     if let Some(p) = ctx.plans.get(&key) {
         return p.clone();
     }
-    let layers = mask::plan_layers(ctx, tl, scope);
-    let mut bands = Vec::with_capacity(layers.len());
-    let mut offset: u32 = 0;
-    for lp in layers {
-        let size = match lp.role {
-            LayerRole::Mask { .. } => 1,
-            LayerRole::Content => layer_need(ctx, tl, lp.layer, scope),
-        };
-        bands.push(Band {
-            layer: lp.layer,
-            offset,
-            size,
-            role: lp.role,
-            mask_clip: None,
-        });
-        offset = offset.saturating_add(size);
+    let roles = mask::plan_layers(ctx, tl, scope);
+    let mut objs = Vec::new();
+    let mut ids = Vec::with_capacity(roles.len());
+    for lp in &roles {
+        ids.push(plan::layer_objects(ctx, tl, lp, scope, &mut objs));
     }
-    let tops: Vec<Option<u32>> = bands
-        .iter()
-        .map(|b| match &b.role {
-            LayerRole::Mask { masked } => bands
-                .iter()
-                .filter(|o| masked.contains(&o.layer) && o.size > 0)
-                .map(|o| (o.offset + o.size).saturating_sub(1))
-                .max(),
-            LayerRole::Content => None,
-        })
-        .collect();
-    for (b, top) in bands.iter_mut().zip(tops) {
-        b.mask_clip = top;
-    }
-    let plan = Rc::new(TimelinePlan {
-        bands,
-        need: offset,
-    });
+    let plan = Rc::new(plan::finish(tl, roles, ids, objs));
     ctx.plans.insert(key, plan.clone());
     plan
 }
 
-/// The widest keyframe of a layer, in depths.
-fn layer_need(ctx: &mut Ctx<'_>, tl: &Timeline, layer: usize, scope: &Scope) -> u32 {
-    let count = tl.layers.get(layer).map_or(0, |l| l.frames.len());
-    let mut most = 0u32;
-    for ki in 0..count {
-        let exp = expand(ctx, tl, layer, ki, scope);
-        let mut sum = 0u32;
-        for item in &exp.items {
-            sum = sum.saturating_add(item_need(ctx, item));
+/// What keyframe `ki` of a published layer shows: its expansion, or for a
+/// mask layer its backmost element (a shape tween's morph, when it starts
+/// one), as Flash 8 publishes masks.
+pub(crate) fn layer_items(
+    ctx: &mut Ctx<'_>,
+    tl: &Timeline,
+    layer: usize,
+    role: &LayerRole,
+    ki: usize,
+    scope: &Scope,
+) -> Rc<Expanded> {
+    match role {
+        LayerRole::Content => expand(ctx, tl, layer, ki, scope),
+        LayerRole::Mask { .. } => {
+            let shape_tween = tl
+                .layers
+                .get(layer)
+                .and_then(|l| l.frames.get(ki))
+                .is_some_and(|kf| matches!(kf.tween, Tween::Shape(_)));
+            shape_tween
+                .then(|| expand(ctx, tl, layer, ki, scope))
+                .filter(|e| is_morph(e))
+                .unwrap_or_else(|| mask::mask_items(ctx, tl, layer, ki, scope))
         }
-        most = most.max(sum);
     }
-    most
 }
 
 /// Depths one slot takes.
@@ -304,7 +276,10 @@ pub fn expand(
         return e.clone();
     }
     let exp = Rc::new(match morph_item(ctx, l, ki, scope) {
-        Some(item) => Expanded { items: vec![item] },
+        Some(item) => Expanded {
+            items: vec![item],
+            lead: None,
+        },
         None => expand_elements(ctx, &frame.elements, scope, &l.name, frame.index),
     });
     ctx.expanded.insert(key, exp.clone());
@@ -345,8 +320,15 @@ pub fn expand_elements(
     frame: u32,
 ) -> Expanded {
     let kf_origin = scope.origin(Some(layer_name), Some(frame));
+    // When the bottom element (in drawing order) is an instance, it is also
+    // the first flattened element: raw shapes come first, and there are none.
+    let lead_is_instance = matches!(
+        group::drawing_order(elements).first(),
+        Some(Element::Instance(_))
+    );
     let flat = group::flatten(ctx, elements, &kf_origin);
     let mut items = Vec::new();
+    let mut lead = None;
     let mut run: Vec<Shape> = Vec::new();
     for (i, el) in flat.into_iter().enumerate() {
         let origin = scope.element_origin(layer_name, frame, describe(&el, i));
@@ -360,6 +342,9 @@ pub fn expand_elements(
             Element::Instance(inst) => {
                 flush_run(ctx, &mut run, &mut items, &kf_origin);
                 if let Some(item) = resolve_instance(ctx, inst, origin, scope.scene) {
+                    if i == 0 && lead_is_instance {
+                        lead = Some(items.len());
+                    }
                     items.push(Item::Instance(Box::new(item)));
                 }
             }
@@ -385,7 +370,7 @@ pub fn expand_elements(
         }
     }
     flush_run(ctx, &mut run, &mut items, &kf_origin);
-    Expanded { items }
+    Expanded { items, lead }
 }
 
 fn push_shape(
@@ -529,18 +514,31 @@ fn tween_partner<'t>(
     Some((expand(ctx, tl, layer, ki + 1, scope), mt))
 }
 
+/// A guided keyframe: the keyframe and the guide's keyframe at its first
+/// frame (whose stroked path a classic tween follows).
+#[derive(Clone, Copy)]
+struct Guide<'p> {
+    keyframe: &'p Frame,
+    path: &'p Frame,
+}
+
 /// Context for placing one keyframe's items.
 struct Placing<'p> {
     scope: &'p Scope,
     layer: usize,
     layer_name: &'p str,
     base: u32,
+    /// Where each slot goes (`None`: one after the other from `base`, each
+    /// its own object).
+    slots: Option<&'p [Slot]>,
     xform: Xform,
     prefix: &'p [IdentPart],
     /// The keyframe's first frame (for diagnostics).
     keyframe: u32,
     elapsed: u32,
     duration: u32,
+    /// The motion guide of a keyframe on a guided layer.
+    guide: Option<Guide<'p>>,
 }
 
 /// Appends what timeline `tl` shows at `frame` to `out`, at depths from
@@ -559,49 +557,49 @@ pub fn plan_frame(
     out: &mut Vec<DisplayItem>,
 ) {
     let plan = timeline_plan(ctx, tl, scope);
-    for band in &plan.bands {
-        let Some(layer) = tl.layers.get(band.layer) else {
+    for pl in &plan.layers {
+        let Some(layer) = tl.layers.get(pl.layer) else {
             continue;
         };
         let Some(ki) = layer.keyframe_index_at(frame) else {
             continue;
         };
         let kf = &layer.frames[ki];
-        let band_base = base.saturating_add(band.offset);
-        if let LayerRole::Mask { .. } = band.role {
-            // A mask whose masked layers take no depth would only show
+        let slots = pl.slots.get(ki).map(Vec::as_slice);
+        let exp = layer_items(ctx, tl, pl.layer, &pl.role, ki, scope);
+        // A mask layer is never guided (`guide_of` says so).
+        let guide = pl
+            .guide
+            .and_then(|g| tl.layers.get(g)?.frame_at(kf.index))
+            .map(|path| Guide { keyframe: kf, path });
+        let p = Placing {
+            scope,
+            layer: pl.layer,
+            layer_name: &layer.name,
+            base,
+            slots,
+            xform: *xform,
+            prefix,
+            keyframe: kf.index,
+            elapsed: frame.saturating_sub(kf.index),
+            duration: kf.duration,
+            guide,
+        };
+        if let LayerRole::Mask { .. } = pl.role {
+            // A mask that masks nothing while it shows would only show
             // unclipped: leave it out.
-            let Some(mask_clip) = band.mask_clip else {
+            let Some(clip) = pl.clips.get(ki).copied().flatten() else {
                 continue;
             };
             // The mask's backmost element, placed like content (matrix,
-            // instance name, motion tween) with the band's clip depth. A
-            // shape tween's keyframe holds shapes only: its morph.
-            let exp = match &kf.tween {
-                Tween::Shape(_) => {
-                    Some(expand(ctx, tl, band.layer, ki, scope)).filter(|e| is_morph(e))
-                }
-                _ => None,
-            }
-            .unwrap_or_else(|| mask::mask_items(ctx, tl, band.layer, ki, scope));
+            // instance name, motion tween) with the clip depth.
             let partner = match &kf.tween {
                 Tween::Motion(mt) => layer
                     .frames
                     .get(ki + 1)
                     .filter(|next| next.index == kf.end())
-                    .map(|_| (mask::mask_items(ctx, tl, band.layer, ki + 1, scope), mt)),
+                    .map(|_| (mask::mask_items(ctx, tl, pl.layer, ki + 1, scope), mt)),
                 _ => None,
-            };
-            let p = Placing {
-                scope,
-                layer: band.layer,
-                layer_name: &layer.name,
-                base: band_base,
-                xform: *xform,
-                prefix,
-                keyframe: kf.index,
-                elapsed: frame.saturating_sub(kf.index),
-                duration: kf.duration,
             };
             let start = out.len();
             place_items(
@@ -612,25 +610,13 @@ pub fn plan_frame(
                 stack,
                 out,
             );
-            let clip = u16::try_from(base.saturating_add(mask_clip).min(MAX_TIMELINE_DEPTH)).ok();
+            let clip = u16::try_from(base.saturating_add(clip).min(MAX_TIMELINE_DEPTH)).ok();
             for item in out.iter_mut().skip(start) {
                 item.clip_depth = clip;
             }
             continue;
         }
-        let exp = expand(ctx, tl, band.layer, ki, scope);
-        let partner = tween_partner(ctx, tl, band.layer, ki, scope);
-        let p = Placing {
-            scope,
-            layer: band.layer,
-            layer_name: &layer.name,
-            base: band_base,
-            xform: *xform,
-            prefix,
-            keyframe: kf.index,
-            elapsed: frame.saturating_sub(kf.index),
-            duration: kf.duration,
-        };
+        let partner = tween_partner(ctx, tl, pl.layer, ki, scope);
         place_items(
             ctx,
             &exp,
@@ -652,11 +638,36 @@ fn place_items(
     out: &mut Vec<DisplayItem>,
 ) {
     let origin = p.scope.origin(Some(p.layer_name), Some(p.keyframe));
+    // A classic tween interpolates the keyframe's bottom element (its lead)
+    // toward the next keyframe's bottom element when both are symbol
+    // instances, whatever their symbols, behaviours or names; the in-between
+    // frames show only the lead (Flash 8: `tween-probes/swap`, `continuity`
+    // c20-c23; Animate CC does the same). Otherwise nothing moves and the
+    // keyframe shows as it is.
+    let between = p.elapsed > 0 && p.elapsed < p.duration;
+    let tween_to =
+        partner
+            .filter(|_| between)
+            .and_then(|(next, t)| match next.items.get(next.lead?) {
+                Some(Item::Instance(to)) => Some((exp.lead?, &to.inst, t)),
+                _ => None,
+            });
     let mut off = 0u32;
     for (slot, item) in exp.items.iter().enumerate() {
         let need = item_need(ctx, item);
-        let depth = p.base.saturating_add(off);
+        let (object, depth) = match p.slots {
+            Some(slots) => match slots.get(slot) {
+                Some(s) => (s.object, p.base.saturating_add(s.offset)),
+                None => continue,
+            },
+            None => (slot as u32, p.base.saturating_add(off)),
+        };
         off = off.saturating_add(need);
+        if tween_to.is_some_and(|(lead, ..)| lead != slot) {
+            // Hidden for the tween's in-between frames, as Flash 8 removes
+            // them at the first one.
+            continue;
+        }
         if depth > MAX_TIMELINE_DEPTH {
             // Depths only grow from here: nothing else in this keyframe can
             // be placed. Stopping also bounds the walk through graphics that
@@ -672,7 +683,7 @@ fn place_items(
         let mut ident = p.prefix.to_vec();
         let part = |what| IdentPart {
             layer: p.layer as u32,
-            slot: slot as u32,
+            object,
             what,
         };
         match item {
@@ -710,18 +721,17 @@ fn place_items(
             }
             Item::Instance(ii) => {
                 let inst = &ii.inst;
-                let to = partner.and_then(|(e, t)| match e.items.get(slot) {
-                    Some(Item::Instance(other))
-                        if other.inst.library_item == inst.library_item
-                            && other.inst.kind == inst.kind =>
-                    {
-                        Some((&other.inst, t))
-                    }
-                    _ => None,
-                });
-                let (matrix, color, tweened_filters) = match to {
-                    Some((to, t)) if p.elapsed > 0 && p.elapsed < p.duration => {
-                        let s = tween::tweened_state(t, inst, to, p.elapsed, p.duration);
+                let (matrix, color, tweened_filters) = match tween_to {
+                    Some((lead, to, t)) if lead == slot => {
+                        let plan = p.guide.and_then(|g| guide_plan(ctx, g, inst, to));
+                        let s = tween::tweened_state(
+                            t,
+                            inst,
+                            to,
+                            p.elapsed,
+                            p.duration,
+                            plan.as_deref(),
+                        );
                         (s.matrix, s.color, Some(s.filters))
                     }
                     _ => (inst.matrix, inst.color, None),
@@ -737,7 +747,7 @@ fn place_items(
                         SymbolKind::Graphic => 1,
                         SymbolKind::Button => 2,
                     },
-                    name: inst.name.clone(),
+                    name: inst.name.clone().filter(|n| !n.is_empty()),
                     script: ii.script_hash,
                     track_as_menu: inst.track_as_menu,
                 }));
@@ -764,6 +774,31 @@ fn place_items(
             }
         }
     }
+}
+
+/// The motion guide plan of the tween from `from` (on `g.keyframe`) to
+/// `to` (cached; `None` when Flash ignores the guide).
+fn guide_plan(
+    ctx: &mut Ctx<'_>,
+    g: Guide<'_>,
+    from: &SymbolInstance,
+    to: &SymbolInstance,
+) -> Option<Rc<tween::GuidePlan>> {
+    let key = (
+        std::ptr::from_ref(g.keyframe) as usize,
+        std::ptr::from_ref(g.path) as usize,
+    );
+    if let Some(plan) = ctx.guides.get(&key) {
+        return plan.clone();
+    }
+    // One prepared path per guide keyframe, shared by its tweens.
+    let walks = ctx
+        .guide_walks
+        .entry(key.1)
+        .or_insert_with(|| tween::GuideWalks::new(GuidePath::of_elements(&g.path.elements)));
+    let plan = tween::guide_plan(walks, from, to).map(Rc::new);
+    ctx.guides.insert(key, plan.clone());
+    plan
 }
 
 /// Flattens a graphic instance into the parent at `depth`.
@@ -863,6 +898,10 @@ pub fn build_frames(
     prefix: &[IdentPart],
     count: u32,
 ) -> Vec<FrameOps> {
+    // Plan first: planning expands every keyframe, which builds the nested
+    // sprites, and doing it here keeps `plan_frame` off that recursive path
+    // (deep nesting must fit the 1 MiB main-thread stack).
+    timeline_plan(ctx, tl, scope);
     let mut frames = Vec::with_capacity(count.min(MAX_FRAMES) as usize);
     for f in 0..count.min(MAX_FRAMES) {
         let mut desired = Vec::new();
@@ -959,11 +998,13 @@ pub fn define_static_sprite(
         layer: 0,
         layer_name,
         base: 1,
+        slots: None,
         xform: Xform::IDENTITY,
         prefix: &[],
         keyframe: frame,
         elapsed: 0,
         duration: 1,
+        guide: None,
     };
     let mut desired = Vec::new();
     place_items(ctx, &exp, None, &p, &mut Vec::new(), &mut desired);

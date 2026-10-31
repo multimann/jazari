@@ -37,7 +37,7 @@ fn clockwise_one_turn_matches_the_tweens_fixture() {
     let t = tween(RotateMode::Clockwise, 1);
     let a = Matrix::new(1.0, 0.0, 0.0, 1.0, 60.0, 50.0);
     let b = Matrix::new(1.0, 0.0, 0.0, 1.0, 260.0, 50.0);
-    let s = tweened_state(&t, &instance(a), &instance(b), 1, 23);
+    let s = tweened_state(&t, &instance(a), &instance(b), 1, 23, None);
     let m = s.matrix;
     assert_eq!(
         (fx(m.a), fx(m.b), fx(m.c), fx(m.d)),
@@ -153,12 +153,12 @@ fn hostile_input_does_not_panic() {
     let t = tween(RotateMode::Clockwise, u32::MAX);
     let a = Matrix::new(f64::NAN, 0.0, 0.0, 1.0, 0.0, 0.0);
     let b = Matrix::new(1e308, 1e308, -1e308, 1e308, 1e308, -1e308);
-    let s = tweened_state(&t, &instance(a), &instance(b), 1, 2);
+    let s = tweened_state(&t, &instance(a), &instance(b), 1, 2, None);
     assert!(s.matrix.a.is_nan());
-    let s = tweened_state(&t, &instance(b), &instance(a), 1, 2);
+    let s = tweened_state(&t, &instance(b), &instance(a), 1, 2, None);
     assert_eq!(s.matrix, b);
-    let s = tweened_state(&t, &instance(Matrix::IDENTITY), &instance(b), 1, 3);
+    let s = tweened_state(&t, &instance(Matrix::IDENTITY), &instance(b), 1, 3, None);
     assert!(s.matrix.is_finite());
-    let s = tweened_state(&t, &instance(Matrix::IDENTITY), &instance(b), 0, 0);
+    let s = tweened_state(&t, &instance(Matrix::IDENTITY), &instance(b), 0, 0, None);
     assert_eq!(s.matrix, Matrix::IDENTITY);
 }

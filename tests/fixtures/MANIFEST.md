@@ -1021,3 +1021,348 @@ the script to it, and the script's `fl.quit` closed it.
   settled. Resolve a segment's styles from the keyframe shapes instead.
 - JPEXS's XFL writer declares `MobileSettings.xml` as UTF-16 but writes UTF-8, and its own XFL reader then refuses
   that file (XFL → F8 conversion); the declaration had to be fixed by hand for J27.
+
+---
+
+## continuity
+
+When does an element of a keyframe **continue** the instance of the previous keyframe (same depth, a PlaceObject2
+move, its AS2 state and handlers kept) and when is it a **new** instance (RemoveObject2 + PlaceObject2), and which
+depth does each element get? Built on 2026-10-31 by `tools/oracle/fixtures/continuity.jsfl` (same Flash 8 IDE, same
+JPEXS); `tools/oracle/continuity-model.py` is the rule written out and checked against `flash8.swf`.
+
+- **Stage / frames:** 600x580, white, 12 fps, **15 frames**. Every case layer has keyframes at frames 1 and 6;
+  `c01` and `c02` also at frame 11. Elements kept by a keyframe copy move 250 px right at frame 6.
+- **Library:**
+  - `Red`, `Blue`, `Green` (MC): discs r=7 whose frame 1 runs
+    `_root.n++; this.tag = _root.n; trace("born " + this._name + " tag=" + this.tag + " sym=...")`, so every new
+    instance shows in the trace with a fresh tag.
+  - `Ticker` (MC): 20 frames, an orange bar, the same birth trace.
+  - `Btn`, `Btn2` (buttons): 14 px squares, four states.
+  - `GA`, `GB` (graphics): 12 px squares. `Counter` (graphic): 10 keyframes, a bar 3 px further right each frame.
+- **Scripts (layer `actions`):** frame 1 defines `dump(label)`, which traces the root's clips and buttons sorted by
+  `getDepth()` (name, tag, foo, `_alpha`, `typeof onRelease`, `_currentframe`, `_x`), and gives every named
+  instance `foo = <name>`, `_alpha = 50` and an `onRelease` function. `dump` runs on frames 1, 5, 6, 7, 11, 12 and
+  15; frame 15 ends with `stop()`. Absolute depths are not traced (they are in `flash8.swf`), so the trace checks
+  identity and stacking order whatever depth numbers a publisher picks.
+- **Cases** (one layer each, `c01` at the bottom; A = `Red`, B = `Blue`, C = `Green` unless stated; names in
+  quotes; depths from `flash8.swf`; "kept" = same tag, foo and handler after frame 6):
+
+  | layer | frame 1 -> frame 6 (-> 11) | Flash 8 |
+  |---|---|---|
+  | `c01_AB_B` | ['a01' A, 'b01' B] -> [B] -> [A again, B] | B kept at depth 3; A removed. At 11 a new A at depth 1 (A's old depth), B kept |
+  | `c02_AB_B_un` | the same, unnamed | B kept at 7; the new A at 11 at 5 |
+  | `c03_AB_BA` | ['a03' A, 'b03' B] -> [B, A] | A kept at 11; B new at 9 (below A; its old depth was 13) |
+  | `c04_AB_A` | [A, B] -> [A] | A kept at 15 |
+  | `c05_A_AB` | [A] -> [A, new B] | A kept at 19; B new at 21 |
+  | `c06_A_BA` | [A] -> [new B, A] | A kept at 25; B new at 23, below it |
+  | `c07_rename` | 'x07' A -> 'y07' A | new, same depth 27 |
+  | `c08_swap_named` | 's08' A -> 's08' B (Swap Symbol) | new, same depth 29 |
+  | `c09_swap_un` | A -> B, unnamed | new, same depth 31 |
+  | `c10_same_un` | A -> copied A, unchanged | kept, no tag at frame 6 |
+  | `c11_ticker`, `c12_ticker_un` | Ticker -> Ticker moved | kept; `_currentframe` 6 at frame 6, 11 at frame 11 |
+  | `c13_btn_AB_B` | ['p13' Btn, 'q13' Btn2] -> [q13] | q13 kept at 41 |
+  | `c14_btn_same` | 'p14' Btn -> moved | kept |
+  | `c15_g_AB_B` | [GA, GB] -> [GB] | GB's shape kept at 46 (move); GA's removed |
+  | `c16_dup_un` | [A1, A2] -> [one A at A2's place] | **A1** kept at 47 and moved to A2's position; A2 removed |
+  | `c17_fresh_un` | A -> blank keyframe + a new A at the same place | kept (no tag): no hidden identity in the FLA |
+  | `c18_shape_A` | [raw shape, 'r18' A] -> [A] | A kept at 54; the shape (53) removed |
+  | `c19_ABC_AC` | [A, B, C] -> [A, C] | A kept at 56, C at 60; B removed |
+  | `c20_type_tween` | A as graphic -> A as movie clip, classic tween | the graphic is tweened; new clip at 62 |
+  | `c21_swap_tween` | A -> B, classic tween | A **is tweened** toward B's matrix (x 30 -> 230); new B at 64 (A was at 63) |
+  | `c22_rename_tween` | 'm22a' -> 'm22b', classic tween | tweened; new at 66 (old 65) |
+  | `c23_btn_rename_tween` | 'n23a' Btn -> 'n23b', classic tween | tweened; new at 68 (old 67) |
+  | `c24_gloop`, `c25_gloop_tween` | looping Counter -> copied keyframe (25: tweened) | the loop goes on: Flash wrote `firstFrame="5"` on the frame-6 instance |
+  | `c26_ABC_BCA` | ['a26', 'b26', 'c26'] -> [B, C, A] | **A** kept at 76; B and C new at 72, 74 |
+  | `c27_ABC_CAB` | ['a27', 'b27', 'c27'] -> [C, A, B] | A, B kept at 82, 84; C new at 78 |
+  | `c28_script_changed` | 'k28' with `onClipEvent(load)` -> the same with another script | new, same depth 88 |
+  | `c29_script_same` | 'k29' with the same `onClipEvent(load)` on both keyframes | kept |
+  | `c30_filter_added`, `c31_blend_changed`, `c32_alpha_changed` | a blur filter / multiply / alpha 40% at frame 6 | kept (PlaceObject3 or PlaceObject2 move) |
+
+- **Expected trace:** 331 lines in `flash8-trace.txt`. Frame 1: `dump("f1")` first, then the birth lines (the root's
+  frame script runs before the children's frame-1 scripts; `onClipEvent(load)` runs before the clip's own frame 1).
+  At frame 6 the dump sees the new instances with `tag=undefined`, and their birth lines follow. Kept named
+  instances still have `foo`, `alpha=50` and `h=function`. The last lines are Ticker birth lines: the 20-frame
+  clips loop while the capture runs on.
+- **JSFL:** J10 (two placements needed a second attempt), J11, J12. `doc.arrange("back"/"front")`,
+  `instance.libraryItem = item` (Swap Symbol), `instance.symbolType = ...` and `instance.actionScript` work. No step
+  failed. Inserting a keyframe on a looping graphic makes the IDE write `firstFrame` (the loop position) on the new
+  instance, so loop continuity is in the data.
+- **JPEXS:** routine conversion reports only. Instance scripts are kept (`<Actionscript><script>`); copied graphic
+  keyframes carry `firstFrame="5"`; the raw shape of `c18` is listed after the instance (Flash draws it under).
+- **How Flash 8 decides** (reproduced exactly, depths and new placements on all 15 frames, by
+  `tools/oracle/continuity-model.py`, which also reproduces `symbols`, `as2` and `smoke`):
+  1. **Matching** between consecutive keyframes of a layer: walk the old keyframe's elements bottom to top; each
+     instance continues the first element of the new keyframe, after the previous match, with the same library
+     item, symbol type (behaviour) and instance name (`c03`, `c16`, `c26`, `c27` rule out matching by position,
+     LCS and a walk over the new keyframe). Different instance scripts also give a new instance (`c28`; its
+     RemoveObject2 is written just before its PlaceObject2, not with the frame's other removals). Filters, blend
+     mode and colour effects do not matter. Raw shapes never continue; their depth gets a move when the same
+     shape character lands there again (`c24`/`c25`). Nothing in the FLA beyond this data identifies an instance
+     (`c17`).
+  2. **Depths** are planned per object (a chain of continuing elements) over its whole life: objects are taken in
+     stacking order and each gets the lowest depth above every object directly below it at any frame of its life
+     (`c06`: A sits at 25 from frame 1 so that B fits under it at frame 6). A new element that takes the place of
+     an unmatched old one between the same matched neighbours gets at least that old depth (`c07`-`c09`, `c28`
+     keep the depth; `c21`-`c23` move up because the layer below grew). Depths reserved: shape 1, flattened
+     graphic its symbol's need, movie clip or button `max(2, its symbol's need)` (or `1 +` the top depth inside
+     the symbol: no fixture tells the two apart).
+  3. **Tags:** removals first (ascending), then the frame's DoAction, then placements and moves ascending.
+     A new movie clip or **button** after frame 1 carries `ratio` = its 0-based frame (`b03` ratio 5, `n23b`
+     ratio 5, `a01` ratio 10).
+- **Flash Player:** once a script sets a property of a timeline instance (`_alpha` here), later timeline moves of
+  that instance are ignored: the kept named clips stay at x 30/60 while the timeline moves them. A publisher that
+  re-creates them shows them moved and opaque. Ruffle playing `flash8.swf` prints the same trace as Flash 8.
+- **Verification:**
+
+  | fixture | FLA bytes | SWF bytes | first 8 bytes | sig | ver | stage | fps | frames | xfl/DOMDocument.xml | result |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | continuity | 79872 | 2371 | `43 57 53 08 10 13 00 00` | CWS | 8 | 600x580 | 12 | 15 | yes (122985 B) | OK |
+
+  The Test Movie SWF equals `flash8.swf` after decompression.
+
+---
+
+## tween-probes/swap
+
+Which keyframe pairs a classic motion tween interpolates, and what the in-between frames show, when the two
+keyframes do not hold one instance of the same symbol. Built on 2026-10-31 with
+`tests\fixtures\tween-probes\builders\build.ps1 -Names swap` (builder `builders/swap.jsfl`); no trace. Checked
+by `tween_oracle.rs` and a golden row (see "Publisher coverage of `continuity` and `tween-probes/swap`" below).
+
+- **Stage:** 550x400, 12 fps, 16 frames. One case per layer (`s01` at the bottom): keyframes at frames 1 and 11,
+  everything moved 250 px right at frame 11, a classic tween on frame 1, static to frame 16. The tween is set with
+  `frame.tweenType = "motion"` so that Flash does not wrap the elements into a symbol, except `s08` and `s10`,
+  which use `createMotionTween` like the Insert menu (it wrapped them into graphics `Tween 1` to `Tween 4`, one per
+  keyframe, the IDE's usual way and what real files hold).
+- **Library:** `Tick` (movie clip, 10 frames), `GA`, `GB` (graphics, rectangles), `MA`, `MB` (movie clips,
+  rectangles), `W1`, `W2` (graphics, each holding `Tick` at the same place), `Tween 1` to `Tween 4` (made by Flash).
+
+| layer | frame 1 -> frame 11 | Flash 8, frames 2-10 | Flash 8, frame 11 |
+|---|---|---|---|
+| `s01_g_swap_inner` | graphic W1 -> graphic W2 | the Tick inside W1 is moved (x 58 -> 283) | Tick removed and placed again (new instance, ratio 10) |
+| `s02_g_swap_alpha` | graphic GA -> graphic GB with alpha 30 % | GA's shape moved and faded (alpha 238/256 ... 95/256) | `move char=` GB's shape (same depth) |
+| `s03_mc_swap_ease` | clip MA -> clip MB, ease -100 | MA moved with the ease-in (42.5, 50, ... 242.5) | MA removed, MB placed (ratio 10), same depth |
+| `s04_two_two` | [MA, MA] -> [MA, MA] | only the **first** (bottom) MA is moved; the second is **removed** at frame 2 | first kept (move); second placed again (ratio 10) |
+| `s05_one_two` | [MA] -> [MA, MB] | MA moved | MA kept; MB placed |
+| `s06_two_one` | [MA, MB] -> [MB] | **MA** moved toward MB's end matrix (x 40 -> 310); the start MB is removed at frame 2 | MA removed; MB placed (ratio 10) |
+| `s07_to_shape` | MA -> MA broken apart (a raw shape) | MA not moved | shape placed |
+| `s08_auto_shape` | raw rectangle, `createMotionTween` -> `Tween 1` -> `Tween 2` | the shape moved | the same shape character placed again |
+| `s09_to_blank` | MA -> blank keyframe | MA not moved | removed |
+| `s10_group` | a group, `createMotionTween` -> `Tween 3` -> `Tween 4` | moved | the end shape (depths are renumbered at frame 11) |
+
+- **Rule read off it:** the tween pairs the **first element** (bottom of the layer) of the start keyframe with the
+  first element of the end keyframe and interpolates when both are symbol instances, whatever their symbols,
+  behaviours or names (`continuity` `c20`-`c23` agree); the in-between frames show that element only (the start
+  keyframe's other elements are removed for the span); the end keyframe is placed from its own elements, a new
+  instance when the symbol, behaviour or name changed. When the end's first element is not an instance, or the end
+  keyframe is blank, nothing moves. The private Animate CC sample does the same for its 27 such tweens (its
+  `Tween N` graphics, clips swapped at each keyframe and one graphic -> movie clip change).
+- **JSFL:** J10, J11, J12. `instance.libraryItem = item`, `frame.tweenType = "motion"`, `doc.breakApart()` (on an
+  instance it left a group) and `timeline.createMotionTween` work. No step failed.
+- **JPEXS:** routine conversion reports only. The `Tween N` symbols hold a drawing object (`isFloating="true"`) whose
+  matrix is the inverse of the instance translation.
+- **Verification:** `flash8.swf` 974 bytes, `CWS`, version 8, 550x400, 12 fps, 16 frames; `swap.fla` 43520 bytes;
+  `xfl/DOMDocument.xml` present.
+
+---
+
+## guides
+
+Classic motion tweens that follow motion guides. Built on 2026-10-31 by `tools/oracle/fixtures/guides.jsfl` (same
+Flash 8 IDE, same JPEXS); `tools/oracle/guide-check.py` is the rule of "How Flash 8 publishes motion guides" below
+written out and checked against `flash8.swf`.
+
+- **Stage / frames:** 640x480, white, 24 fps, **41 frames**; every tween runs over frames 0-40 unless noted, frame 41
+  calls `stop()`. One case per 160x120 cell; each case's guide layer is `Guide: <case>`, made with `addMotionGuide`.
+- **Library:**
+  - `Dot` (MC): red disc r=8 (`#CC3333`) with a black nose (0,-2)-(7,2), centred on its registration point.
+  - `Corner` (MC): green bar (0,0)-(30,12) with a red tip (24,3)-(30,9); registration point at the top-left corner, so
+    the transformation point is (15,6).
+  - `Mover` (MC, 41 frames): guide `Guide: dot` holding the quadratic (0,40) [60,-40] (120,40), and a guided layer
+    whose Dot `dot` is tweened from (0,40) to (120,40).
+- **Layers** (positions of the transformation point in px, `[x,y]` a control point):
+
+  | layer | guide path | tween |
+  |---|---|---|
+  | `line` | (20,60)-(140,60) | end to end |
+  | `line_rtl` | drawn (300,60)-(180,60) | (180,60) -> (300,60) |
+  | `quad` | (340,100) [350,10] (460,100) | end to end |
+  | `poly` | (495,100)-(495,20)-(625,20)-(615,40)-(540,100) | end to end |
+  | `circle` | `addNewOval` (30,130)-(130,230): 8 quadratics | top (80,130) -> right (130,180) |
+  | `snap_off`, `snap_on` | (180,180)-(300,180); (340,180)-(460,180) | 15 px below the start -> 10 px above the end; snap off / on |
+  | `orient` | (500,210) [530,130] (560,180) [590,230] (620,150) | end to end, orient to path |
+  | `ease_in`, `ease_out` | (20,340)-(70,260)-(140,340); the same +160 px | end to end (1 twip above), IDE ease -100 / +100 |
+  | `two_a` | (340,340) [390,240] (460,340) | left -> right |
+  | `two_b` | (a second guided layer on `two_a`'s guide) | static at the right end, 10 -> 30 right -> left, then static |
+  | `chg_a` | keyframe 0: (500,270)-(620,270); keyframe 20: (620,270) [560,360] (500,330) | 0 -> 20 along the line, 20 -> 40 along the curve |
+  | `chg_b` | (a second guided layer on `chg_a`'s guide) | (500,270) -> (620,270) over 0-40, across the guide's change |
+  | `combo` | (20,450) [70,370] (140,450) | end scaled x2, rotated 90, alpha 30 |
+  | `combo_orient` | the same +160 px | end scaled x1.5, rotated 45; orient to path |
+  | `nested` | - | `Mover` instance `nested_mc` at (400,379.95) |
+  | `corner` | (500,420)-(620,420) | `Corner`, transformation point end to end |
+  | `plain_guide` | a guide layer that guides nothing, (10,470)-(630,250) | - |
+  | `actions` | - | `dump()` on every frame, `stop()` on frame 41 |
+
+- **Expected trace:** 738 lines, one per instance and frame: `frame name _x _y rotation xscale` (rotation and x scale
+  rounded to 2 decimals), from `1 line 20 60 0 100` and `2 quad 340.5 96.15 0 100` to `41 corner 605 413.95 0 100`.
+- **JSFL problems / workarounds:** J10, J11, J12, J28 (no path is mirror-symmetric). No step failed.
+- **JPEXS:** routine conversion reports only. Guide layers are `layerType="guide"`; guided layers carry only
+  `parentLayerIndex` (no `layerType="guided"`); a guide's `DOMShape` has an identity `<matrix>` and the stroked edges.
+  Tween frames write `motionTweenSnap` and `motionTweenOrientToPath` explicitly (keyMode bit `0x1000` follows snap,
+  `0x100` orient to path); the ease sign is inverted as in `tweens`.
+- **SWF:** guide layers are not published (2 DefineShape: `Dot` and `Corner`); every in-between frame of a guided
+  tween is a PlaceObject2 move with a full matrix. The Test Movie SWF equals `flash8.swf`.
+- **Verification:** `flash8.swf` 5618 bytes, `CWS`, version 8, 640x480, 24 fps, 41 frames; `guides.fla` 58880 bytes;
+  `xfl/DOMDocument.xml` 123431 bytes.
+
+## guide-probes
+
+Probes that pin down the guide rules where `guides` does not, in `tests/fixtures/guide-probes/NAME/` (`NAME.fla`,
+`flash8.swf`, `xfl/`; no trace, no scripts). Built on 2026-10-31 like `guides`. The builders
+`tools/oracle/fixtures/guide-probes/NAME.jsfl` are generated by `make-builders.py` (case lists) from `_helpers.jsfl`
+(shared helpers); `build.ps1 -Names a,b [-OutRoot DIR]` builds and converts them. Every probe: 41 frames at 24 fps,
+one centred `Dot` (r=6) per case tweened over frames 0-40, positions set with `moveSelectionBy` and read back from the
+reopened FLA into the log.
+
+| probe | stage | cases |
+|---|---|---|
+| `offpath` | 900x300, 100x50 cells, 80 px lines | start 0.5-15 px below the line (snap on), 1-10 px (snap off), end 1-10 px above, both 3 / 6 px, 2 / 6 px before the start and beyond the end, a start in the middle (on and 10 px off), backwards, a diagonal line, `Corner` |
+| `snapdist` | 900x240, 100x80 cells | start 3.25 / 3.5 / 3.75 px off, two diagonal offsets, end 4-50 px off, start 20 / 40 px off, 20 px before / 20 and 40 px beyond, an eased tween with a 10 px offset, a 300 px line with the end 40 px off |
+| `offset` | 800x300, 200x150 cells | an L-shaped polyline and a curve with one keyframe 5, 10 or 40 px off, both off, an offset start mid-path |
+| `attach` | 800x450 | a T entered from its slanted branch (to the end the walk reaches / the other end), both keyframes 4 / 10 px off, touching strokes, a 2 px gap, a fork entered from a branch (stem / other branch), diagonal starts before the end point, an off start with the end on a branch |
+| `graph` | 800x600 | self-crossing polylines (one, two crossings, drawn reversed), T to the far end and into the branch, two separate strokes, closed squares (short way each way, drawn reversed, from mid-side), circles (each way, past the half), a lasso, two crossing strokes, a fork |
+| `orient` | 800x600 | orient to path on a 3-segment polyline: unrotated, 30 -> -20 degrees, rotate CW x1, none, reversed, a spiral turning 540 degrees, scaled end, ease -100, `Corner`, a line with 10 -> 110 degrees (with and without orient), a line drawn right to left, 170 -> -170 degrees, a curve |
+| `curves` | 800x450 | single quadratics (symmetric, shallow, control near either end, almost straight, hairpin), a cubic (Flash splits it into 4 quadratics), an S of two quadratics, a quadratic drawn reversed, travelled backwards, a line then a quadratic, keyframes 6 px off |
+
+**JSFL problems found (guides, guide-probes):**
+
+| # | API / situation | what happens in Flash 8 | workaround used |
+|---|---|---|---|
+| J28 | `createMotionTween` on a guided layer whose guide is two mirrored segments (an upside-down V) with the keyframes on both ends | Flash hung (killed at the timeout; 5 of 5 tries at three positions). Asymmetric variants never hung. | No mirror-symmetric guide. |
+| J29 | `addItem` / `addItemToDocument` on a stage that already holds many guided layers | Flash hung inside the call now and then (no dialog). Locking each finished case's two layers made the probes pass; one 51-case build still hung, so the probes stay at 34 cases or fewer and a hung build is simply rerun. | `_helpers.jsfl` locks finished layers (unlocked again before saving); `build.ps1` reruns. |
+| J30 | Keyframe positions after save and reopen | In three `offpath` cases Flash moved a start keyframe 5-6 px off the path's end point exactly onto it (snap on or off); the reopened FLA, the XFL and the SWF agree with the moved keyframe. | Positions are logged from the reopened FLA; only the XFL counts. |
+
+## How Flash 8 publishes motion guides (guides and guide-probes)
+
+`tools/oracle/guide-check.py XFL FILE.swf` implements this and compares it with any SWF. Flash 8 bakes a guided tween
+into per-frame matrices like any classic tween; only the transformation point's path (and, with orient to path, the
+rotation) change.
+
+- **Which tweens.** A classic motion tween on a layer whose `parentLayerIndex` leads (through folders, as
+  `reader/guides.rs` walks it) to a `layerType="guide"` layer, with the usual tween partner. The guide is the guide
+  layer's keyframe that holds the tween's **first** frame: a guide keyframe in the middle of a tween changes nothing
+  (`chg_b`), the next tween uses the new one (`chg_a`). A guide layer that guides nothing is a plain guide; no guide
+  layer is published.
+- **The path.** All stroked edges (`strokeStyle` not 0) of the guide keyframe's shapes, in twips, **each `DOMShape`
+  `<matrix>` applied**: of a private Animate sample's 84 guides, 62 are raw shapes and 22 are `isFloating="true"`
+  shapes whose non-identity matrix only matches the published motion when applied. Animate's style-less
+  `cubics` edges are not part of it. Crossing strokes are already split into edges meeting at a vertex. The drawing
+  direction and edge order do not matter (`line_rtl`, `cross_rev`, `square_rev`, `q_left_drawn_rev`), except below.
+- **The walk.** End points within 1/2 twip are one vertex. Start at the odd-degree vertex nearest the start
+  keyframe's transformation point (`attach`: starting from the other end gets 5 tweens wrong). At each vertex take the
+  unused edge whose leaving tangent turns least from the arriving tangent (a tie: the first in the XFL edge order,
+  `fork`); stop at a vertex without unused edges. A self-crossing polyline is walked straight through its crossings
+  and covered whole (`cross`, `cross2`, `lasso`; all 84 guided tweens of the sample are such polylines); a T or a fork
+  is walked along its straightest branch only. A path with no odd vertex (closed square, circle) is one loop.
+- **Whether the guide is used.** Let p0 and p1 be the keyframes' transformation points (the matrix applied to
+  `transformationPoint`; the registration point plays no part: `corner`, `poly_corner`). The guide is used only when
+  both are **closer than 80 twips** to the path (75 twips: used; 80 twips: not; `snapdist`, `offpath`) **and** the edge
+  nearest each is one the walk reached. Otherwise the tween is published exactly as without a guide, as a straight
+  tween (`offpath` and `snapdist` offsets of 4 px or more, `offset` (on bent guides too: no offset is carried along),
+  `attach` `both_off_*`, `tee_in_other`, `fork_across`, `gap_2`, `start_off_end_branch`, `graph` `tee_branch`,
+  `disjoint`, `x_two`, `fork`, `curves` `q_left_off`, `guides` `snap_on`/`snap_off`). `motionTweenSnap` changes
+  nothing (`s_off_*` equal `s_on_*`).
+- **The position.** s0 and s1 are the arc lengths along the walk of the points nearest p0 and p1; on a loop the
+  instance travels the shorter way round (`square_*`, `circle_*`; equal ways not tested). In-between frame k puts the
+  transformation point at arc length `s0 + (s1 - s0) * q`, where q is the tween's eased 16.16 progress
+  (`tween::ease::progress`, the q of the matrix and colour: `ease_in`, `ease_out`, `poly_ease`); s1 < s0 runs
+  backwards (`backwards`). The keyframes keep their own matrices, so a keyframe up to 79 twips off the path jumps
+  onto it on the next frame. The translation is then made as for any tween (`tween/matrix.rs`): `tx = round((px -
+  (a*tp.x + c*tp.y)) * 20) / 20` with halves up.
+- **Orient to path** (`motionTweenOrientToPath`). tau(s) is the travel direction at s: the edge's direction for a
+  line (the leaving edge exactly at a vertex), the curve's derivative for a quadratic; tau0 = tau leaving s0, tau1 =
+  tau arriving at s1. The keyframes decompose as usual; the offsets `ry0 - tau0` and `ry1 - tau1` interpolate with
+  the tween's rotate mode exactly as `ry` does without orient (auto: the short way, `poly_rev`, `poly_rot_big`;
+  clockwise / anticlockwise with turns, `poly_cw`; none: the start offset stays, `poly_none`), and the in-between
+  angle is `tau(s) + offset(q)` (rx keeps its skew to ry). tau is used as it is, without unwrapping (`spiral`, 540
+  degrees of turn). The angle goes through Flash's quarter-degree sine table like any tween rotation (`tween/trig.rs`),
+  which is why unrotated keyframes give scales of 0.998 on the way. Polyline cases agree to 0.2 degrees.
+- **Everything else** interpolates as without a guide: scale, skew, colour, filters (`combo`: x scale 1 -> 2 linear,
+  alpha multiplier 256 -> 77 with halves up, rotation 0 -> 90 through the sine table).
+- **Curves: open.** On quadratic edges the instance stays on the curve (within 0.55 twip), but Flash 8's distance along
+  a curve is not its arc length: against arc length the instance lags in the travel direction on ordinary curves
+  (`Mover`: 31 twips at q = 0.42 on a 149 px curve) and runs ahead on an almost straight one whose control point is
+  near one end (`q_flat`: 37 twips); travelling a curve backwards is not the time-reverse of travelling it forwards
+  (`q_left` / `q_left_back`); the drawing direction does not matter. Rejected (worst error on `quad`, `Mover`, `two_a`):
+  the Bezier parameter (419 twips), chord tables at uniform t (N = 2-128: 188 down to 42), left/right Riemann sums
+  (25 at best), one-sided chord / control-polygon prefix estimates and blends (19 at best), forward Euler steps
+  (15-20), L1 / Linf / octagonal metrics (34 at best). Plain arc length is the best simple model: 1.7 twips on the
+  circle, 7.8 on a shallow quadratic, 20-65 on ordinary ones, 101 on the hairpin.
+- **Model against Flash 8** (`guide-check.py`, transformation point on every in-between frame):
+
+  | fixture | tweens | frames | exact after rounding to twips | worst (twips) |
+  |---|---|---|---|---|
+  | `offpath` | 34 | 1326 | 98.3 % | 0.67 |
+  | `snapdist` | 17 | 663 | 99.5 % | 0.51 |
+  | `offset` | 8 | 312 | 98.7 % | 0.51 |
+  | `attach` | 12 | 468 | 95.1 % | 0.71 |
+  | `graph` | 16 | 624 | 84.6 % | 0.71; 1.62 on the 3 circles |
+  | `orient` | 14 | 546 | 63.9 % | 2.03 (polylines; rotated instances keep the 1-2 twip transformation-point residual of `tween-probes/tpoint`); 43.2 on `curve_orient` |
+  | `guides` | 19 | 681 | 55.8 % | 0.66 on straight and polyline cases, 1.70 on `circle`, 21.7-52.4 on the 8 curved ones |
+  | `curves` | 12 | 468 | 10.5 % | 7.8-100.9 (curves) |
+
+  A private Animate CC sample and the SWF Animate published from it (SWF 20): 84 guided tweens in 14 clips, all
+  self-crossing polylines with both keyframes within 38.5 twips of the path, 22 guides with a shape matrix; 3816
+  in-between frames, worst 1.09 twips, 95.1 % exact after rounding. Animate's SWF follows the same rules.
+
+---
+
+## Publisher coverage of `continuity` and `tween-probes/swap`
+
+Added on 2026-10-31 with the publisher's continuity, depth planning and tween-partner rules
+(`crates/jazari-publish/src/timeline/plan.rs`, ARCHITECTURE section 6).
+
+- `continuity`: golden row, pixels and traces **Pass** on frames 1, 5, 6, 7, 11 and 15 (0 differing pixels; the trace
+  equals `flash8.swf`'s in Ruffle line for line). Every root clip and button has Flash 8's identity (the frame it was
+  placed), stacking order and position on all 15 frames; only the depth numbers differ (a clip reserves one depth
+  in ours, at least two in Flash 8).
+- `tween-probes/swap`: golden row **Pass** on frames 1, 2, 4, 6, 10, 11 and 16, and
+  `tween_oracle.rs::swap_probe_matches_flash_8`: on every frame the root shows the same objects as `flash8.swf`, in
+  the same stacking order, at the same place to the twip (shapes compared by their bounds on the stage), with the same
+  colour transforms. At frame 11 Flash 8 moves some shapes to other depths; ours keep theirs.
+
+---
+
+## Publisher coverage of the motion guide fixtures
+
+Added on 2026-10-31 with the publisher's motion guides (`crates/jazari-publish/src/tween/guide.rs`,
+`crates/jazari-xfl/src/model/guide.rs`, ARCHITECTURE section 6 "Motion guides"). Our SWF compared with `flash8.swf`
+per named instance and frame (`crates/jazari-publish/tests/guide_oracle.rs`, root instances; a..d in 1/65536, tx/ty
+in twips):
+
+| fixture | golden row | worst against Flash 8 |
+|---|---|---|
+| `guide-probes/offpath` | **Pass**, exact pixels | 1 twip, a..d exact |
+| `guide-probes/snapdist` | **Pass**, exact pixels | 1 twip, a..d exact |
+| `guide-probes/offset` | **Pass**, exact pixels | 1 twip, a..d exact |
+| `guide-probes/attach` | **Pass**, exact pixels | 1 twip, a..d exact |
+| `guide-probes/graph` | **Pass**, at most 0.003 % of the pixels | polylines and squares 1 twip; the 3 circles 2 twips (curve timing) |
+| `guide-probes/orient` | **Pass**, at most 0.015 % of the pixels, the `curve_orient` cell left out | polylines 2 twips and 2/65536 (the `tween-probes/tpoint` residual); `line_rot`, `line_rot_plain` 199/65536 (the `tween-probes/matrices` residual of keyframe angles that are not axis-aligned, with or without orient); `curve_orient` 37 twips, 3107/65536 |
+| `guides` | Report (pixels 0.29 %, trace differs) | straight, polyline, eased, snapped, changed-guide (`chg_b`) and `corner` cases 1 twip; `circle` 2; the 8 curved cases 19-51 twips |
+| `guide-probes/curves` | Report (pixels 0.25 %) | 8 (`q_shallow`) to 101 (`q_hairpin`) twips; `q_left_off` (guide ignored) 1 |
+
+The remaining differences are all the open curve timing question (Flash 8's speed along a quadratic is not arc
+length). Tried in this round and rejected as well (worst error over the 16 single-quadratic tweens of `curves`,
+`guides` and `orient`, against 101 for arc length): forward Euler per frame (43, also normalised to end at t = 1),
+Euler with two sub-steps (82), the speed of a point 0.02-0.06 earlier in t (45-268), one-panel Simpson, trapezoid,
+midpoint and Gauss-Legendre (2, 3 points) estimates of the prefix length (249-1383), prefix chord sums of the
+sub-curve with 2-32 chords (74-323) and prefix control-polygon sums (107-848). Every length estimate leaves `q_flat`
+(an almost straight curve whose control point is near its start) 36-37 twips off, because on such a curve all
+lengths agree: Flash 8 runs ahead of uniform arc length there by up to 35 twips, so the answer is not a better
+length estimate.
+
+`crates/jazari-cli/tests/guide_goto.rs`: the `guides` fixture (scripts and the nested clip emptied) shows the same
+pixels after `gotoAndStop` forwards and backwards, and through the stage build's `jz_goto` in mixed order, as when
+played. `crates/jazari-publish/tests/hostile.rs` (`degenerate_and_huge_motion_guides_are_bounded`): empty,
+single-point, NaN, absurd, over-the-bound, 4095-curve and 2048-spoke guides publish in well under a second.

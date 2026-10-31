@@ -93,7 +93,7 @@ pub fn build(ctx: &mut Ctx<'_>) -> Movie {
         }
         let prefix = [IdentPart {
             layer: u32::MAX,
-            slot: 0,
+            object: 0,
             what: IdentKind::Scene(si),
         }];
         let mut ops = timeline::build_frames(ctx, scene, &scope, &mut dl, &prefix, count);

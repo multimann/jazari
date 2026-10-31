@@ -27,8 +27,9 @@
 //!   symbol, or a group holding instances) it is wrapped in a generated
 //!   one-frame sprite, so a single placement can carry the clip depth. This
 //!   is the Flash-faithful seam: the timeline places it like ordinary
-//!   content (matrix, instance name, motion tween) with the band's clip
-//!   depth.
+//!   content (matrix, instance name, motion tween) with the clip depth its
+//!   plan gives (one below the mask group's cap object, see the timeline's
+//!   `plan` submodule).
 //!
 //! Generated wrappers follow the sprite rules: `stop()` on frame 1 in the
 //! stage build.
@@ -232,6 +233,8 @@ pub fn mask_items(
                         })
                         .into_iter()
                         .collect(),
+                    // A wrapper is no instance: it is never tweened.
+                    lead: None,
                 }
             }
         }

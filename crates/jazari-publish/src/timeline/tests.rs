@@ -395,6 +395,411 @@ fn motion_tweens_modify_every_in_between_frame() {
     }
 }
 
+/// Root placements per frame: (op, depth, tx in twips when written, ratio).
+type Ops = Vec<Vec<(&'static str, u16, Option<i32>, Option<u16>)>>;
+
+/// The root placements of a published movie, per frame.
+fn root_ops(out: &PublishOutput) -> Ops {
+    let bytes = out.swf.as_ref().expect("swf");
+    let buf = swf::decompress_swf(&bytes[..]).expect("decompress");
+    let parsed = swf::parse_swf(&buf).expect("parse");
+    let mut all = vec![Vec::new()];
+    for t in &parsed.tags {
+        let op = match t {
+            Tag::ShowFrame => {
+                all.push(Vec::new());
+                continue;
+            }
+            Tag::RemoveObject(r) => ("remove", r.depth, None, None),
+            Tag::PlaceObject(p) => {
+                let what = match p.action {
+                    PlaceObjectAction::Place(_) => "place",
+                    PlaceObjectAction::Replace(_) => "replace",
+                    PlaceObjectAction::Modify => "modify",
+                };
+                (what, p.depth, p.matrix.map(|m| m.tx.get()), p.ratio)
+            }
+            _ => continue,
+        };
+        if let Some(last) = all.last_mut() {
+            last.push(op);
+        }
+    }
+    all.pop();
+    all
+}
+
+fn at_x(mut i: SymbolInstance, x: f64) -> Element {
+    i.matrix = Matrix::translate(x, 0.0);
+    Element::Instance(i)
+}
+
+fn tweened(index: u32, duration: u32, elements: Vec<Element>) -> Frame {
+    Frame {
+        tween: Tween::Motion(MotionTween::default()),
+        ..kf(index, duration, elements)
+    }
+}
+
+/// Symbols GA, GB (graphics) and MA, MB (movie clips), each one square.
+fn swap_doc(layers: Vec<Layer>) -> Document {
+    let mut d = doc(layers);
+    for (name, kind, size) in [
+        ("GA", SymbolKind::Graphic, 10.0),
+        ("GB", SymbolKind::Graphic, 20.0),
+        ("MA", SymbolKind::MovieClip, 30.0),
+        ("MB", SymbolKind::MovieClip, 40.0),
+    ] {
+        add_symbol(
+            &mut d,
+            name,
+            kind,
+            vec![layer("x", vec![kf(0, 1, vec![square(size, 1)])])],
+        );
+    }
+    d
+}
+
+#[test]
+fn a_classic_tween_moves_toward_another_symbol() {
+    // Graphic GA -> graphic GB (the `Tween N` graphics Flash makes per
+    // keyframe), and movie clip MA -> graphic GB: both move, 10 px a frame
+    // (tween-probes/swap s01-s03, continuity c20-c21).
+    for start in [
+        inst("GA", SymbolKind::Graphic),
+        inst("MA", SymbolKind::MovieClip),
+    ] {
+        let d = swap_doc(vec![layer(
+            "a",
+            vec![
+                tweened(0, 4, vec![at_x(start.clone(), 0.0)]),
+                kf(4, 1, vec![at_x(inst("GB", SymbolKind::Graphic), 40.0)]),
+            ],
+        )]);
+        let out = run(&d, BuildMode::Release);
+        assert!(errors(&out).is_empty(), "{:?}", errors(&out));
+        let f = root_ops(&out);
+        for (k, frame) in f.iter().enumerate().take(4).skip(1) {
+            assert_eq!(
+                *frame,
+                vec![("modify", 1, Some(200 * k as i32), None)],
+                "frame {k} of {}",
+                start.library_item
+            );
+        }
+        // The end keyframe is another symbol: a new placement, except that
+        // a shape where a shape was is swapped in (s02: `move char=`).
+        if start.kind == SymbolKind::Graphic {
+            assert_eq!(f[4], vec![("replace", 1, Some(800), None)]);
+        } else {
+            assert_eq!(f[4][0], ("remove", 1, None, None));
+            assert_eq!(f[4][1].0, "place");
+        }
+    }
+}
+
+#[test]
+fn only_the_bottom_element_is_tweened_the_others_are_hidden() {
+    // [MA, MB] -> [MB]: MA moves toward MB's end matrix, the start MB is
+    // removed for the in-between frames, and the end MB is a new placement
+    // at the start MB's depth (tween-probes/swap s06); [MA, MA] -> [MA, MA]:
+    // the first moves and is kept, the second comes back as a new instance
+    // at the end (s04).
+    let d = swap_doc(vec![
+        layer(
+            "two-one",
+            vec![
+                tweened(
+                    0,
+                    4,
+                    vec![
+                        at_x(inst("MA", SymbolKind::MovieClip), 0.0),
+                        at_x(inst("MB", SymbolKind::MovieClip), 100.0),
+                    ],
+                ),
+                kf(4, 1, vec![at_x(inst("MB", SymbolKind::MovieClip), 40.0)]),
+            ],
+        ),
+        layer(
+            "two-two",
+            vec![
+                tweened(
+                    0,
+                    4,
+                    vec![
+                        at_x(inst("MA", SymbolKind::MovieClip), 0.0),
+                        at_x(inst("MA", SymbolKind::MovieClip), 100.0),
+                    ],
+                ),
+                kf(
+                    4,
+                    1,
+                    vec![
+                        at_x(inst("MA", SymbolKind::MovieClip), 40.0),
+                        at_x(inst("MA", SymbolKind::MovieClip), 140.0),
+                    ],
+                ),
+            ],
+        ),
+    ]);
+    let out = run(&d, BuildMode::Release);
+    assert!(errors(&out).is_empty(), "{:?}", errors(&out));
+    let f = root_ops(&out);
+    // Depths: "two-two" (the bottom layer) 1-2, "two-one" 3-4.
+    assert_eq!(
+        f[1],
+        vec![
+            ("remove", 2, None, None),
+            ("remove", 4, None, None),
+            ("modify", 1, Some(200), None),
+            ("modify", 3, Some(200), None),
+        ]
+    );
+    assert_eq!(
+        f[3],
+        vec![
+            ("modify", 1, Some(600), None),
+            ("modify", 3, Some(600), None)
+        ]
+    );
+    assert_eq!(
+        f[4],
+        vec![
+            ("remove", 3, None, None),
+            ("modify", 1, Some(800), None),
+            ("place", 2, Some(2800), Some(4)),
+            ("place", 4, Some(800), Some(4)),
+        ]
+    );
+}
+
+#[test]
+fn a_tween_to_a_shape_or_a_blank_keyframe_does_not_move() {
+    // tween-probes/swap s07 and s09.
+    let d = swap_doc(vec![
+        layer(
+            "to-shape",
+            vec![
+                tweened(0, 4, vec![at_x(inst("MA", SymbolKind::MovieClip), 0.0)]),
+                kf(4, 1, vec![moved(square(10.0, 2), 40.0)]),
+            ],
+        ),
+        layer(
+            "to-blank",
+            vec![
+                tweened(0, 4, vec![at_x(inst("MB", SymbolKind::MovieClip), 0.0)]),
+                kf(4, 1, Vec::new()),
+            ],
+        ),
+    ]);
+    let out = run(&d, BuildMode::Release);
+    assert!(errors(&out).is_empty(), "{:?}", errors(&out));
+    let f = root_ops(&out);
+    for frame in &f[1..4] {
+        assert!(frame.is_empty(), "{frame:?}");
+    }
+}
+
+fn named(item: &str, name: &str, x: f64) -> Element {
+    let mut i = inst(item, SymbolKind::MovieClip);
+    i.name = Some(name.to_owned());
+    at_x(i, x)
+}
+
+/// Root ops of a one-layer movie with consecutive one-frame keyframes.
+fn keyframes(kfs: Vec<Vec<Element>>) -> Ops {
+    let frames = kfs
+        .into_iter()
+        .enumerate()
+        .map(|(i, els)| kf(i as u32, 1, els))
+        .collect();
+    let d = swap_doc(vec![layer("a", frames)]);
+    let out = run(&d, BuildMode::Release);
+    assert!(errors(&out).is_empty(), "{:?}", errors(&out));
+    root_ops(&out)
+}
+
+#[test]
+fn kept_instances_follow_flash_8_matching() {
+    // continuity c03: ['a', 'b'] -> ['b', 'a']: 'a' is kept (moved), the old
+    // 'b' is removed and a new 'b' is placed below 'a'.
+    let f = keyframes(vec![
+        vec![named("MA", "a", 0.0), named("MB", "b", 10.0)],
+        vec![named("MB", "b", 20.0), named("MA", "a", 30.0)],
+    ]);
+    assert_eq!(
+        f[0].iter().map(|o| o.1).collect::<Vec<_>>(),
+        vec![2, 3],
+        "'a' sits above the depth the new 'b' needs from the start"
+    );
+    assert_eq!(
+        f[1],
+        vec![
+            ("remove", 3, None, None),
+            ("place", 1, Some(400), Some(1)),
+            ("modify", 2, Some(600), None),
+        ]
+    );
+    // c06: ['a'] -> [new 'b', 'a'].
+    let f = keyframes(vec![
+        vec![named("MA", "a", 0.0)],
+        vec![named("MB", "b", 10.0), named("MA", "a", 20.0)],
+    ]);
+    assert_eq!(f[0], vec![("place", 2, Some(0), None)]);
+    assert_eq!(
+        f[1],
+        vec![
+            ("place", 1, Some(200), Some(1)),
+            ("modify", 2, Some(400), None)
+        ]
+    );
+    // c26: ['a', 'b', 'c'] -> ['b', 'c', 'a']: only 'a' is kept.
+    let f = keyframes(vec![
+        vec![
+            named("MA", "a", 0.0),
+            named("MA", "b", 10.0),
+            named("MA", "c", 20.0),
+        ],
+        vec![
+            named("MA", "b", 0.0),
+            named("MA", "c", 10.0),
+            named("MA", "a", 20.0),
+        ],
+    ]);
+    assert_eq!(
+        f[1],
+        vec![
+            ("remove", 4, None, None),
+            ("remove", 5, None, None),
+            ("place", 1, Some(0), Some(1)),
+            ("place", 2, Some(200), Some(1)),
+            ("modify", 3, Some(400), None),
+        ]
+    );
+    // c16: two unnamed MA -> one MA at the second one's place: the first is
+    // kept and moved there.
+    let f = keyframes(vec![
+        vec![
+            at_x(inst("MA", SymbolKind::MovieClip), 0.0),
+            at_x(inst("MA", SymbolKind::MovieClip), 10.0),
+        ],
+        vec![at_x(inst("MA", SymbolKind::MovieClip), 10.0)],
+    ]);
+    assert_eq!(
+        f[1],
+        vec![("remove", 2, None, None), ("modify", 1, Some(200), None)]
+    );
+    // c01: ['a', 'b'] -> ['b'] -> [new 'a', 'b']: 'b' is kept throughout;
+    // the new 'a' goes back under it, at the old 'a''s depth.
+    let f = keyframes(vec![
+        vec![named("MA", "a", 0.0), named("MB", "b", 10.0)],
+        vec![named("MB", "b", 10.0)],
+        vec![named("MA", "a", 0.0), named("MB", "b", 10.0)],
+    ]);
+    assert_eq!(f[1], vec![("remove", 1, None, None)]);
+    assert_eq!(f[2], vec![("place", 1, Some(0), Some(2))]);
+}
+
+#[test]
+fn buttons_placed_after_frame_one_carry_their_frame_as_ratio() {
+    // continuity: the button placed at frame 6 has ratio 5 in Flash 8's
+    // SWF; Animate CC writes the same on all 72 such buttons of a lesson.
+    let mut d = swap_doc(vec![layer(
+        "b",
+        vec![
+            kf(0, 2, Vec::new()),
+            kf(
+                2,
+                1,
+                vec![Element::Instance(inst("Btn", SymbolKind::Button))],
+            ),
+        ],
+    )]);
+    add_symbol(
+        &mut d,
+        "Btn",
+        SymbolKind::Button,
+        vec![layer("x", vec![kf(0, 1, vec![square(10.0, 1)])])],
+    );
+    let out = run(&d, BuildMode::Release);
+    assert!(errors(&out).is_empty(), "{:?}", errors(&out));
+    assert_eq!(root_ops(&out)[2], vec![("place", 1, Some(0), Some(2))]);
+}
+
+#[test]
+fn another_instance_script_is_a_new_instance_at_the_same_depth() {
+    // continuity c28/c29.
+    let scripted = |src: &str| {
+        let mut i = inst("MA", SymbolKind::MovieClip);
+        i.name = Some("k".into());
+        i.script = Some(src.into());
+        Element::Instance(i)
+    };
+    let f = keyframes(vec![
+        vec![scripted("onClipEvent (load) { trace(1); }")],
+        vec![scripted("onClipEvent (load) { trace(2); }")],
+        vec![scripted("onClipEvent (load) { trace(2); }")],
+    ]);
+    assert_eq!(
+        f[1],
+        vec![("remove", 1, None, None), ("place", 1, Some(0), Some(1))]
+    );
+    assert!(f[2].is_empty(), "{:?}", f[2]);
+}
+
+#[test]
+fn a_mask_never_clips_the_layer_above_its_group() {
+    // The masked layer empties after frame 0, and only then does the layer
+    // above start, while the mask goes on: the layer above must still lie
+    // above the mask's clip depth.
+    let mut d = doc(vec![
+        layer(
+            "above",
+            vec![kf(0, 1, Vec::new()), kf(1, 2, vec![square(30.0, 3)])],
+        ),
+        Layer {
+            kind: LayerKind::Mask,
+            ..layer("mask", vec![kf(0, 3, vec![square(50.0, 2)])])
+        },
+        Layer {
+            parent: Some(1),
+            ..layer(
+                "masked",
+                vec![kf(0, 1, vec![square(40.0, 1)]), kf(1, 2, Vec::new())],
+            )
+        },
+    ]);
+    d.scenes[0].layers[2].frames[1].elements.clear();
+    let out = run(&d, BuildMode::Release);
+    assert!(errors(&out).is_empty(), "{:?}", errors(&out));
+    let bytes = out.swf.expect("swf");
+    let buf = swf::decompress_swf(&bytes[..]).expect("decompress");
+    let parsed = swf::parse_swf(&buf).expect("parse");
+    let mut clip = None;
+    let mut depths = Vec::new();
+    for t in &parsed.tags {
+        if let Tag::PlaceObject(p) = t
+            && let PlaceObjectAction::Place(_) = p.action
+        {
+            match p.clip_depth {
+                Some(c) => clip = Some((p.depth, c)),
+                None => depths.push(p.depth),
+            }
+        }
+    }
+    let (mask_depth, clip) = clip.expect("the mask is placed");
+    // masked shape, then the layer above.
+    assert_eq!(depths.len(), 2, "{depths:?}");
+    assert!(
+        mask_depth < depths[0] && depths[0] <= clip,
+        "{depths:?} {clip}"
+    );
+    assert!(
+        depths[1] > clip,
+        "the layer above is clipped: {depths:?} {clip}"
+    );
+}
+
 #[test]
 fn recursive_symbols_are_reported_not_followed() {
     let mut d = doc(vec![layer(

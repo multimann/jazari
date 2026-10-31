@@ -30,6 +30,33 @@ impl Timeline {
             .max()
             .unwrap_or(0)
     }
+
+    /// The index of the motion guide layer that guides layer `layer`: its
+    /// parent when that is a [`LayerKind::Guide`] layer, or the first guide
+    /// up a chain of folders. `None` for a layer that is not
+    /// [`LayerKind::Normal`] (a mask, a guide, a folder), for an unguided or
+    /// masked layer, and for a broken or cyclic chain.
+    ///
+    /// The classic tweens of a guided layer follow the stroked path of the
+    /// guide's keyframe at each tween's first frame
+    /// (`tests/fixtures/MANIFEST.md`, "How Flash 8 publishes motion guides").
+    pub fn guide_of(&self, layer: usize) -> Option<usize> {
+        if self.layers.get(layer)?.kind != LayerKind::Normal {
+            return None;
+        }
+        let mut parent = self.layers[layer].parent;
+        // Each step moves to another layer, so a damaged (cyclic) chain ends.
+        for _ in 0..self.layers.len() {
+            let p = parent?;
+            let up = self.layers.get(p)?;
+            match up.kind {
+                LayerKind::Guide => return Some(p),
+                LayerKind::Folder => parent = up.parent,
+                _ => return None,
+            }
+        }
+        None
+    }
 }
 
 /// A layer of a timeline.
@@ -403,6 +430,49 @@ mod tests {
         t.layers.push(layer(vec![span(0, 2), span(2, 18)]));
         t.layers.push(layer(Vec::new()));
         assert_eq!(t.frame_count(), 20);
+    }
+
+    #[test]
+    fn guide_of_follows_folders_and_stops_on_broken_chains() {
+        let mut t = Timeline::new("t");
+        let kind = |kind: LayerKind, parent: Option<usize>| Layer {
+            kind,
+            parent,
+            ..Layer::default()
+        };
+        t.layers = vec![
+            kind(LayerKind::Guide, None),      // 0
+            kind(LayerKind::Normal, Some(0)),  // 1: guided
+            kind(LayerKind::Folder, Some(0)),  // 2: a folder in the guide
+            kind(LayerKind::Normal, Some(2)),  // 3: guided through it
+            kind(LayerKind::Mask, None),       // 4
+            kind(LayerKind::Normal, Some(4)),  // 5: masked
+            kind(LayerKind::Normal, Some(99)), // 6: out of range
+            kind(LayerKind::Folder, Some(8)),  // 7: a cycle of folders
+            kind(LayerKind::Folder, Some(7)),  // 8
+            kind(LayerKind::Normal, Some(7)),  // 9: in the cycle
+            kind(LayerKind::Mask, Some(0)),    // 10: a mask is never guided
+            kind(LayerKind::Normal, None),     // 11: unguided
+        ];
+        let found: Vec<Option<usize>> = (0..13).map(|i| t.guide_of(i)).collect();
+        assert_eq!(
+            found,
+            [
+                None,
+                Some(0),
+                None,
+                Some(0),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None
+            ]
+        );
     }
 
     #[test]

@@ -3,10 +3,10 @@ use crate::BuildMode;
 use jazari_as2::ClipHandler;
 use swf::{Fixed8, Twips};
 
-fn ident(slot: u32, what: IdentKind) -> Ident {
+fn ident(object: u32, what: IdentKind) -> Ident {
     vec![IdentPart {
         layer: 0,
-        slot,
+        object,
         what,
     }]
 }

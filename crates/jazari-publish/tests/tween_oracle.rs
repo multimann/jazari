@@ -404,3 +404,76 @@ fn graphics_probe_matches_flash_8() {
         assert_eq!(a, b, "graphics: frame {}", f + 1);
     }
 }
+
+/// One visible object of the root, whatever its depth and character id: a
+/// shape by its bounds on the stage (so a drawing object baked into its
+/// edges equals one placed with its matrix), a sprite by its matrix; both
+/// with their colour transform.
+#[derive(Debug, PartialEq)]
+enum Seen {
+    Shape([i64; 4], [i64; 8]),
+    Sprite(Matrix, [i64; 8]),
+}
+
+/// The root's visible objects after every frame, bottom first.
+fn seen(bytes: &[u8]) -> Vec<Vec<Seen>> {
+    let (frames, chars) = common::root_states(bytes);
+    frames
+        .iter()
+        .map(|dl| {
+            dl.values()
+                .filter_map(|p| match chars.get(&p.char)? {
+                    common::CharInfo::Shape(r) => {
+                        let m = &p.matrix;
+                        let (a, b, c, d) = (
+                            f64::from(m.a.get()) / 65536.0,
+                            f64::from(m.b.get()) / 65536.0,
+                            f64::from(m.c.get()) / 65536.0,
+                            f64::from(m.d.get()) / 65536.0,
+                        );
+                        let mut bounds = [i64::MAX, i64::MAX, i64::MIN, i64::MIN];
+                        for x in [r.x_min.get(), r.x_max.get()] {
+                            for y in [r.y_min.get(), r.y_max.get()] {
+                                let (x, y) = (f64::from(x), f64::from(y));
+                                let sx = (a * x + c * y).round() as i64 + i64::from(m.tx.get());
+                                let sy = (b * x + d * y).round() as i64 + i64::from(m.ty.get());
+                                bounds = [
+                                    bounds[0].min(sx),
+                                    bounds[1].min(sy),
+                                    bounds[2].max(sx),
+                                    bounds[3].max(sy),
+                                ];
+                            }
+                        }
+                        Some(Seen::Shape(bounds, cx(&p.cxform)))
+                    }
+                    common::CharInfo::Sprite => Some(Seen::Sprite(p.matrix, cx(&p.cxform))),
+                    common::CharInfo::Other => None,
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// Classic tweens between keyframes that do not hold one instance of the
+/// same symbol (MANIFEST, tween-probes/swap): graphic -> another graphic
+/// (the inner clip moves), a fading graphic swap, clip -> another clip with
+/// an ease, multi-element keyframes (only the bottom element moves, the
+/// others are hidden), ends that are a shape or blank (nothing moves), and
+/// the `Tween N` graphics `createMotionTween` makes. Every frame shows the
+/// same objects as Flash 8, in the same stacking order, at the same place,
+/// to the twip.
+#[test]
+fn swap_probe_matches_flash_8() {
+    let dir = probes_dir().join("swap");
+    let (doc, _) = jazari_xfl::open(&dir.join("xfl")).expect("open swap");
+    let out = common::publish_doc(&doc, BuildMode::Release);
+    let errors = common::errors(&out);
+    assert!(errors.is_empty(), "{errors:?}");
+    let ours = seen(&out.swf.expect("swf"));
+    let flash = seen(&std::fs::read(dir.join("flash8.swf")).expect("flash8.swf"));
+    assert_eq!(ours.len(), flash.len(), "frame count");
+    for (f, (o, e)) in ours.iter().zip(&flash).enumerate() {
+        assert_eq!(o, e, "swap: frame {}", f + 1);
+    }
+}

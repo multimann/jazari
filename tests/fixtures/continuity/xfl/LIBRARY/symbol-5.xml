@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<DOMSymbolItem itemID="6ae577b9-00000014" lastModified="1793423290" lastUniqueIdentifier="0" name="Btn" symbolType="button" xmlns="http://ns.adobe.com/xfl/2008/">
+    <timeline>
+        <DOMTimeline currentFrame="3" name="Btn">
+            <layers>
+                <DOMLayer autoNamed="true" color="#4FFF4F" current="true" heightMultiplier="1" isSelected="true" locked="false" name="Layer 1" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="1" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#33CC33"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!140 -140|140 140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!140 140|-140 140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!-140 140|-140 -140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!-140 -140|140 -140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="1" index="1" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#FFCC00"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!140 -140|140 140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!140 140|-140 140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!-140 140|-140 -140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!-140 -140|140 -140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="1" index="2" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#CC3333"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!140 -140|140 140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!140 140|-140 140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!-140 140|-140 -140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!-140 -140|140 -140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                        <DOMFrame acceleration="0" duration="1" index="3" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#000000"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!140 -140|140 140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!140 140|-140 140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!-140 140|-140 -140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!-140 -140|140 -140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+            </layers>
+        </DOMTimeline>
+    </timeline>
+</DOMSymbolItem>

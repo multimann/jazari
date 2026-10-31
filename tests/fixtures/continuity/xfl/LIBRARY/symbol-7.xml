@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<DOMSymbolItem itemID="6ae577b9-00000010" lastModified="1793423289" lastUniqueIdentifier="0" name="Green" symbolType="movie clip" xmlns="http://ns.adobe.com/xfl/2008/">
+    <timeline>
+        <DOMTimeline currentFrame="0" name="Green">
+            <layers>
+                <DOMLayer autoNamed="true" color="#4FFF4F" current="true" heightMultiplier="1" isSelected="true" locked="false" name="Layer 1" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="1" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <Actionscript>
+                                <script>if (_root.n == undefined) {
+	_root.n = 0;
+}
+_root.n++;
+this.tag = _root.n;
+trace("born " + this._name + " tag=" + this.tag + " sym=Green");
+</script>
+                            </Actionscript>
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#22AA44"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!99 -99[140 -58 140 0" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!140 0[140 58 99 99" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!99 99[58 140 0 140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!0 140[-58 140 -99 99" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!-99 99[-140 58 -140 0" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!-140 0[-140 -58 -99 -99" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!-99 -99[-58 -140 0 -140" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!0 -140[58 -140 99 -99" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+            </layers>
+        </DOMTimeline>
+    </timeline>
+</DOMSymbolItem>

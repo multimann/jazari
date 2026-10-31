@@ -12,12 +12,12 @@
 //! | module | role |
 //! |---|---|
 //! | `movie` | root timeline: header tags, scenes, exports, classes |
-//! | `timeline` | layers, depth bands, keyframe expansion, frame planning |
+//! | `timeline` | layers, keyframe expansion, instance continuity and depth planning, frame planning |
 //! | `display` | display list diffing into Place/Modify/Replace/Remove |
 //! | `symbol` | movie clips (DefineSprite) and buttons (DefineButton2) |
 //! | `shape` | DefineShape3/4 |
 //! | `graphic` | graphic symbol frame arithmetic |
-//! | `tween` | motion tween interpolation |
+//! | `tween` | motion tween interpolation, motion guides |
 //! | `morph` | shape tweens (DefineMorphShape/2) |
 //! | `group` | group flattening |
 //! | `filter` | filters and blend modes |

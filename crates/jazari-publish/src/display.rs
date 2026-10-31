@@ -7,8 +7,12 @@
 //!
 //! - same [`Ident`] and same character: PlaceObject2 *Modify* with only the
 //!   properties that changed (nothing at all when none did);
-//! - same identity, both plain shapes, another character: *Replace*, as Flash
-//!   swaps the frames of a flattened graphic;
+//! - a plain shape where a plain shape was, or a morph where a morph was,
+//!   in the same scene: *Replace* (or nothing when the character is the
+//!   same), whatever their identities. Shapes are not instances: Flash 8
+//!   swaps whatever shape lands on a depth in with a move (`continuity`
+//!   c24/c25, `tween-probes/swap` s02, the frames of a flattened graphic,
+//!   the next morph of a chain of shape tweens);
 //! - otherwise: RemoveObject2, then a new *Place*.
 //!
 //! Instance names, clip depths and clip actions are part of the identity:
@@ -32,13 +36,14 @@ use crate::tags::{self, RawTag};
 /// (`AVM_DEPTH_BIAS`): objects there survive gotos and loops.
 pub const MAX_TIMELINE_DEPTH: u32 = 16383;
 
-/// One step of an identity path: which slot of which layer, holding what.
+/// One step of an identity path: which object of which layer, holding what.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct IdentPart {
     /// Layer index in its timeline (or a scene number for the root step).
     pub layer: u32,
-    /// Slot (item index) in the keyframe.
-    pub slot: u32,
+    /// The object within its timeline: a chain of slots that continue one
+    /// another across consecutive keyframes (`crate::timeline::Slot`).
+    pub object: u32,
     /// What the slot holds.
     pub what: IdentKind,
 }
@@ -215,10 +220,28 @@ impl DisplayList {
 
 /// Whether `new` continues `old` at the same depth (Modify or Replace).
 fn continues(old: &DisplayItem, new: &DisplayItem) -> bool {
-    old.ident == new.ident
-        && old.name == new.name
-        && old.clip_depth == new.clip_depth
-        && (old.char == new.char || (old.replaceable && new.replaceable))
+    if old.name != new.name || old.clip_depth != new.clip_depth {
+        return false;
+    }
+    if old.ident == new.ident {
+        return old.char == new.char || (old.replaceable && new.replaceable);
+    }
+    old.replaceable && new.replaceable && same_shape_class(&old.ident, &new.ident)
+}
+
+/// Whether two replaceable items are of the same class (plain shapes, or
+/// morphs) and in the same scene: nothing survives a scene change.
+fn same_shape_class(a: &Ident, b: &Ident) -> bool {
+    let class = |i: &Ident| match i.last().map(|p| &p.what) {
+        Some(IdentKind::Shape) => Some(0),
+        Some(IdentKind::Morph) => Some(1),
+        _ => None,
+    };
+    let scene = |i: &Ident| match i.first().map(|p| &p.what) {
+        Some(IdentKind::Scene(s)) => Some(*s),
+        _ => None,
+    };
+    class(a).is_some() && class(a) == class(b) && scene(a) == scene(b)
 }
 
 fn place(new: &DisplayItem) -> PlaceOp {
@@ -271,14 +294,17 @@ fn modify(old: &DisplayItem, new: &DisplayItem) -> Option<PlaceOp> {
     (!unchanged).then_some(op)
 }
 
-/// Gives every new placement of a movie clip after the timeline's first
-/// frame `ratio` = its 0-based frame number, as Flash 8 writes it (the
-/// `scenes` fixture: the dot clip placed again at root frame 4 has ratio 4;
-/// shapes never get one, and frame 0 placements have none). Players compare
-/// ratios on a backwards goto to tell a clip placed later, which must be
-/// replaced by a fresh instance, from the one the target frame placed.
-/// `first` is the timeline frame of `frames[0]` (scenes are concatenated on
-/// the root). Frames past `u16::MAX` cannot exist in an SWF timeline.
+/// Gives every new placement of a movie clip or a button after the
+/// timeline's first frame `ratio` = its 0-based frame number, as Flash 8
+/// writes it (the `scenes` fixture: the dot clip placed again at root frame
+/// 4 has ratio 4; `continuity`: the buttons placed at frame 6 have ratio 5;
+/// Animate CC does the same for clips and buttons). Shapes, texts and morph
+/// first placements never get one, and frame 0 placements have none.
+/// Players compare ratios on a backwards goto to tell an instance placed
+/// later, which must be replaced by a fresh one, from the one the target
+/// frame placed. `first` is the timeline frame of `frames[0]` (scenes are
+/// concatenated on the root). Frames past `u16::MAX` cannot exist in an SWF
+/// timeline.
 pub fn mark_ratios(ctx: &Ctx<'_>, frames: &mut [FrameOps], first: u32) {
     for (i, ops) in frames.iter_mut().enumerate() {
         let frame = u32::try_from(i).map_or(u32::MAX, |i| first.saturating_add(i));
@@ -290,7 +316,10 @@ pub fn mark_ratios(ctx: &Ctx<'_>, frames: &mut [FrameOps], first: u32) {
         }
         for op in &mut ops.places {
             if let PlaceObjectAction::Place(id) = op.action
-                && ctx.kind_of(id) == Some(crate::context::CharKind::Sprite)
+                && matches!(
+                    ctx.kind_of(id),
+                    Some(crate::context::CharKind::Sprite | crate::context::CharKind::Button)
+                )
             {
                 op.ratio = Some(ratio);
             }

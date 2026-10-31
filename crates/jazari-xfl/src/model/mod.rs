@@ -16,6 +16,7 @@ mod ease;
 mod element;
 mod filter;
 mod geom;
+mod guide;
 mod names;
 mod shape;
 mod text;
@@ -35,6 +36,7 @@ pub use filter::{
     ConvolutionFilter, DropShadowFilter, Filter, FilterKind, GlowFilter, GradientFilter,
 };
 pub use geom::{Decomposed, Matrix, Pt, Rect, Rgba};
+pub use guide::{GuidePath, GuideSegment, MAX_GUIDE_SEGMENTS};
 pub use names::display_name;
 pub use shape::{
     BitmapFill, Caps, Edge, FillStyle, Gradient, GradientStop, Interp, Joints, PathCmd, ScaleMode,
