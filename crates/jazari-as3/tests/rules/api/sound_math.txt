@@ -1,0 +1,16 @@
+# SoundMixer.stopAll and Math with more than two arguments.
+--- as3 root 1
+SoundMixer.stopAll();
+var low = Math.min(a, b, c);
+var high = Math.max(a, b, c, d);
+var two = Math.max(a, b);
+var none = Math.max();
+var r = Math.round(Math.random() * 10);
+--- as2
+stopAllSounds();
+var low = Math.min(a, Math.min(b, c));
+var high = Math.max(a, Math.max(b, Math.max(c, d)));
+var two = Math.max(a, b);
+var none = (-Infinity);
+var r = Math.round(Math.random() * 10);
+--- diagnostics

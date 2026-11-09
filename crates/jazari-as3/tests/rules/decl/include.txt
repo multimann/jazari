@@ -1,0 +1,9 @@
+# AS3 include is tier 3.
+--- as3 root 1
+include "helpers.as";
+stop();
+--- as2
+include "helpers.as";
+stop();
+--- diagnostics
+1:1 error as3-unsupported

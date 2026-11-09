@@ -29,6 +29,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "cli.bad_number",
         "{flag}: \"{value}\" is not a valid number here",
     ),
+    ("cli.bad_choice", "{value} is not a choice of {flag}"),
     ("cli.unknown", "unknown option {arg}"),
     ("cli.two_documents", "only one document can be opened"),
     // Menus
@@ -319,6 +320,28 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("props.smoothing", "Smoothing"),
     ("props.face", "Face"),
     ("props.font_size", "Size"),
+    ("props.as3", "ActionScript 3.0"),
+    (
+        "props.as3_value",
+        "frame scripts translated to ActionScript 2.0 ({published} of {total})",
+    ),
+    ("props.document_class", "Document class"),
+    (
+        "props.document_class_value",
+        "{class} (ActionScript 3 class code, not translated)",
+    ),
+    (
+        "props.script_translated",
+        "{lines} lines, translated to ActionScript 2.0",
+    ),
+    (
+        "props.script_not_published",
+        "{lines} lines, not published ({errors} errors)",
+    ),
+    (
+        "props.script_never_runs",
+        "{lines} lines, never runs (not published)",
+    ),
     // Actions
     ("actions.no_document", "No document open"),
     (
@@ -339,6 +362,65 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ),
     ("actions.instance", "Instance {name}:"),
     ("actions.unnamed", "unnamed instance of {item}"),
+    (
+        "actions.instance_ignored",
+        "(ignored in ActionScript 3 documents)",
+    ),
+    ("actions.as3_badge", "ActionScript 3.0"),
+    (
+        "actions.as3_badge_hover",
+        "The frame scripts of this document are ActionScript 3. Al-Jazari translates them to ActionScript 2.0 when it publishes; a script that cannot be translated is left out of the movie.",
+    ),
+    ("actions.view_as3", "AS3"),
+    ("actions.view_as2", "AS2 (generated)"),
+    ("actions.view_side", "Side by side"),
+    (
+        "actions.view_hover",
+        "Show the ActionScript 3 as written, the ActionScript 2.0 it is translated to, or both",
+    ),
+    ("actions.copy_as2", "Copy AS2"),
+    (
+        "actions.copy_as2_hover",
+        "Copy the generated ActionScript 2.0 of this script",
+    ),
+    ("actions.column_as3", "ActionScript 3"),
+    ("actions.column_as2", "ActionScript 2.0 (generated)"),
+    (
+        "actions.banner_one",
+        "1 line could not be translated; this script is not published.",
+    ),
+    (
+        "actions.banner_many",
+        "{count} lines could not be translated; this script is not published.",
+    ),
+    (
+        "actions.banner_script",
+        "This script could not be translated; it is not published.",
+    ),
+    ("actions.banner_link", "Show in Output"),
+    (
+        "actions.not_translated",
+        "This script is not translated: scripts in button and graphic symbols and on layers that are not published never run.",
+    ),
+    ("actions.placeholder", "// not translated"),
+    ("actions.placeholder_codes", "// not translated: {codes}"),
+    ("actions.mark_rewritten", "Rewritten with the same meaning"),
+    (
+        "actions.mark_approximated",
+        "Translated with an approximation (see the warning)",
+    ),
+    (
+        "actions.mark_untranslated",
+        "Not translated (see the error)",
+    ),
+    (
+        "actions.runtime_listen_hover",
+        "Al-Jazari's runtime class keeps ActionScript 3's list of listeners: in AS3 listeners accumulate, while ActionScript 2.0 handler properties (onRelease …) replace each other.",
+    ),
+    (
+        "actions.runtime_hover",
+        "A helper of Al-Jazari's runtime class jazari.as3.Runtime, published with the movie, for ActionScript 3 behaviour that ActionScript 2.0 does not have.",
+    ),
     // Output
     ("output.empty", "Nothing to show."),
     ("output.clear", "Clear"),
@@ -356,6 +438,7 @@ pub const ENTRIES: &[(&str, &str)] = &[
     ("output.src_app", "app"),
     ("output.src_import", "import"),
     ("output.src_publish", "publish"),
+    ("output.src_as3", "AS3"),
     ("output.src_stage", "stage"),
     ("output.src_movie", "movie"),
     ("output.opening", "Opening {path}…"),
@@ -395,6 +478,10 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "could not start a background thread: {error}",
     ),
     ("jobs.unknown_panic", "unknown error"),
+    (
+        "as3.lowering_failed",
+        "internal translation error: the ActionScript 3 frame scripts could not be translated ({error}); none of the {count} frame scripts is published; please report this document",
+    ),
     // Rendering
     ("render.no_wgpu", "eframe did not create a wgpu renderer"),
     (

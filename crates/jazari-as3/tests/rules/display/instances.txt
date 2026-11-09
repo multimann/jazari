@@ -1,0 +1,20 @@
+# An instance that is not on this frame (AS3 throws #1009 and stops the
+# frame script, so the rest is skipped), and a name that is no instance.
+--- document
+symbol Btn button 4
+instance root 3-10 later movieclip Btn
+--- as3 root 1
+trace("start");
+later.visible = false;
+stop();
+nextBtn.alpha = 1;
+function f():void {}
+--- as2
+trace("start");
+if (false) { later._visible = false; }
+if (false) { stop(); }
+if (false) { nextBtn._alpha = 1 * 100; }
+function f() {}
+--- diagnostics
+2:1 warning as3-instance-absent
+4:1 error as3-unknown-instance

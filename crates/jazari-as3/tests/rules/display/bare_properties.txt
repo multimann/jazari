@@ -1,0 +1,17 @@
+# Bare properties are the timeline's own; a local of the same name is not.
+--- document
+symbol Ball movieclip 1
+instance root 1-10 ball movieclip Ball
+--- as3 Ball 1
+x = 20;
+alpha = 1;
+visible = !visible;
+rotation++;
+var local = function () { var x = 5; return x; };
+--- as2
+_x = 20;
+_alpha = 1 * 100;
+_visible = !_visible;
+_rotation++;
+var local = function () { var x = 5; return x; };
+--- diagnostics

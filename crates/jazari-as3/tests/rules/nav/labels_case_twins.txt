@@ -1,0 +1,12 @@
+# Two labels that differ only in case: AVM1 cannot tell them apart, so
+# the frame number is written.
+--- document
+symbol Steps movieclip 9
+label Steps 2 step
+label Steps 6 Step
+instance root 1-10 steps movieclip Steps
+--- as3 Steps 1
+gotoAndStop("Step");
+--- as2
+gotoAndStop(6);
+--- diagnostics

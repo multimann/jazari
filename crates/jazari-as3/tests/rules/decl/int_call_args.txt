@@ -1,0 +1,7 @@
+# int() with two arguments is not AS3 that compiles; reported.
+--- as3 root 1
+var a = int(amount, 2);
+--- as2
+var a = int(amount, 2);
+--- diagnostics
+1:9 error as3-unsupported

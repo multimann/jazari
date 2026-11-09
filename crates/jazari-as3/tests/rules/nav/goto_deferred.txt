@@ -1,0 +1,25 @@
+# A goto in frame-level code is deferred to the end of the script in AS3:
+# a later stop() or play(), or a read of currentFrame, runs before it
+# there and after it in the translation (a warning). Inside a function,
+# and on another timeline, nothing is deferred.
+--- document
+symbol Door movieclip 4
+instance root 1-10 door movieclip Door
+--- as3 root 1
+gotoAndPlay(3);
+stop();
+trace("after the goto: frame " + currentFrame);
+door.stop();
+trace(this.currentFrame);
+function f():void { stop(); trace(currentFrame); }
+--- as2
+gotoAndPlay(3);
+stop();
+trace("after the goto: frame " + _currentframe);
+door.stop();
+trace(this._currentframe);
+function f() { stop(); trace(_currentframe); }
+--- diagnostics
+2:1 warning as3-goto-deferred
+3:34 warning as3-goto-deferred
+5:7 warning as3-goto-deferred

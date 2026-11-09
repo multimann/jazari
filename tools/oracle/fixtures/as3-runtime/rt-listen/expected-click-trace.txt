@@ -1,0 +1,92 @@
+L1 pass 1: Runtime function, listen function
+C1 Runtime function, listen function
+L2 init order: root1;clip1;
+T1 one release of btn: mouseUp first; a registered twice; mc.a has the same key and another owner
+  up mouseUp
+  a click this==_root:true target:btn currentTarget:btn
+  b click
+  mc.a click this==mc:true _currentframe:1
+T2 the same owner and key with a new function keeps the place
+  up mouseUp
+  a2 click this==_root:true
+  b click
+  mc.a click this==mc:true _currentframe:1
+T2 click listeners before and after adding an alias of b with key null: 3
+  3
+T3 function expressions (key null) are compared by identity
+  fe mouseDown this==_root:true
+  closure mouseDown
+  closure mouseDown
+T4 removal and addition during a dispatch (snapshot)
+  first release:
+  r1 removes r2, adds r3
+  r2 (removed during this dispatch: still runs)
+  second release:
+  r1 removes r2, adds r3
+  r3 (added during the first dispatch: runs from the second)
+T5 a mouseUp listener adds a click listener: click is the next dispatch of the same release
+  u mouseUp adds k for click
+  k click
+T6 slots
+  listening to click and mouseUp: onRelease function
+  click removed: onRelease function
+  mouseUp removed: onRelease undefined
+  removing it again does nothing: onRelease undefined
+  onRollOver:
+  show rollOver on btn2
+  show mouseOver on btn2
+  onDragOver:
+  show rollOver on btn2
+  show mouseOver on btn2
+  onRollOut:
+  show mouseOut on btn2
+  show rollOut on btn2
+  onDragOut:
+  show mouseOut on btn2
+  show rollOut on btn2
+  mouseOver removed: onRollOver function, onDragOver function
+  rollOver removed: onRollOver undefined, onDragOver undefined
+  runtime properties seen by for..in on btn2: [ ]
+T7 hand cursor of movie clips: buttonMode && useHandCursor
+  a listener, buttonMode never set: false
+  buttonMode true: true
+  script sets useHandCursor false, then buttonMode true: false
+  script sets useHandCursor true, then buttonMode false: false
+  buttonMode true: true
+  buttonMode true before the first listener: true
+  a button keeps its own useHandCursor: true
+  every property for..in sees on box3: [ ]
+T8 Runtime.dispatch runs the listeners of one type only
+  a2 click this==_root:true
+  b click
+  mc.a click this==mc:true _currentframe:1
+  up mouseUp
+T9 a missing target or function is ignored
+  btn2 onRelease undefined
+T10 enabled: the AS3 value is kept, AS2's stays on while there are listeners
+  no listener: false false
+  a listener: false true
+  listener removed: false false
+  enabled again: true true
+  never set on btn2: true
+L2 back to frame 1, whose script runs again
+L1 pass 2: Runtime function, listen function
+L1 a is a new function object: true; btn is the same instance: true
+L2 pass 2: one release of btn
+  up mouseUp
+  a click this==_root:true target:btn currentTarget:btn
+  b click
+  mc.a click this==mc:true _currentframe:1
+L2 stop; injected clicks follow in Ruffle
+  fe mouseDown this==_root:true
+  closure mouseDown
+  closure mouseDown
+  show mouseOut on btn2
+  show rollOut on btn2
+  up mouseUp
+  a click this==_root:true target:btn currentTarget:btn
+  b click
+  mc.a click this==mc:true _currentframe:1
+  b click
+  r1 removes r2, adds r3
+  r3 (added during the first dispatch: runs from the second)

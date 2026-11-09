@@ -1,0 +1,12 @@
+# Boolean() of a string literal is decided by the translator: AS3 is true
+# for any non-empty string ("0" included), and Rascal would fold !!("a") to
+# false with SWF 6 rules.
+--- as3 root 1
+var full = Boolean("a");
+var empty = Boolean('');
+var zero = Boolean(("0"));
+--- as2
+var full = true;
+var empty = false;
+var zero = true;
+--- diagnostics

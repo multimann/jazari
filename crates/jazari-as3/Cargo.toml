@@ -1,0 +1,25 @@
+[package]
+name = "jazari-as3"
+description = "Translator of snippet-style ActionScript 3 frame scripts to ActionScript 2"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# The lexer and parser are hand-written; the lowering reads the document
+# model and speaks the AS2 front-end's diagnostics, positions and options.
+# Both are workspace crates, so there is no registry dependency.
+[dependencies]
+jazari-xfl = { workspace = true }
+jazari-as2 = { workspace = true }
+
+[dev-dependencies]
+# Test documents are built in memory (the library is an IndexMap).
+indexmap = { workspace = true }
+# The opt-in sample test publishes the lowered document as the CLI will.
+jazari-publish = { workspace = true }
+jazari-text = { workspace = true }
+# The opt-in lesson test plays the published SWF headless with clicks,
+# beside the original SWF.
+jazari-preview = { workspace = true }

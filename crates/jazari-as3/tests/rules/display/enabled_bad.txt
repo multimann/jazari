@@ -1,0 +1,10 @@
+# enabled assigned inside an expression is not translated.
+--- document
+symbol Btn button 4
+instance root 1-10 offBtn button Btn
+--- as3 root 1
+var was:Boolean = offBtn.enabled = false;
+--- as2
+var was = offBtn.enabled = false;
+--- diagnostics
+1:19 error as3-unsupported

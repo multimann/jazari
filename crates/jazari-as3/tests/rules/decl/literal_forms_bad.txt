@@ -1,0 +1,17 @@
+# Literal forms the translation cannot write in AS2: keys that are
+# numbers or not names, and a function expression that calls itself by
+# its own name.
+--- as3 root 1
+var a:Object = {2: "b"};
+var b:Object = {"my key": 1, "default": 2, "onPress": 3};
+var fact = function f(n) { return n < 2 ? 1 : n * f(n - 1); };
+--- as2
+var a = {2: "b"};
+var b = {"my key": 1, "default": 2, "onPress": 3};
+var fact = function f(n) { return n < 2 ? 1 : n * f(n - 1); };
+--- diagnostics
+1:17 error as3-unsupported
+2:17 error as3-unsupported
+2:30 error as3-unsupported
+2:44 error as3-unsupported
+3:21 error as3-unsupported

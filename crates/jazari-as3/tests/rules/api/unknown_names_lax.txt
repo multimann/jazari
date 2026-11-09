@@ -1,0 +1,9 @@
+# Without strict mode, an unknown function is a warning.
+--- document
+strict off
+--- as3 root 1
+doSomething();
+--- as2
+doSomething();
+--- diagnostics
+1:1 warning as3-unknown-name

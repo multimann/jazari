@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DOMDocument xmlns="http://ns.adobe.com/xfl/2008/" width="400" height="300" frameRate="12" backgroundColor="#FFFFFF" xflVersion="2.0">
+  <symbols>
+    <Include href="Scope Button.xml"/>
+    <Include href="Holder.xml"/>
+  </symbols>
+  <timelines>
+    <DOMTimeline name="Scene 1">
+      <layers>
+        <DOMLayer name="actions">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[import flash.events.MouseEvent;
+import flash.display.MovieClip;
+
+stop();
+var title:String = "root";
+trace("root script: " + (this == root) + ", " + this.title);
+whoBtn.addEventListener(MouseEvent.CLICK, who);
+
+function who(e:MouseEvent):void {
+	trace("root handler: " + (this == root) + ", " + this.title + ", " + MovieClip(root).title);
+}
+function describe():String {
+	return "described by " + this.title;
+}]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+            <DOMFrame index="1" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[trace("root frame " + currentFrame + ": " + (this == root));]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+        <DOMLayer name="objects">
+          <frames>
+            <DOMFrame index="0" duration="2" keyMode="9728">
+              <elements>
+                <DOMSymbolInstance libraryItemName="Scope Button" symbolType="button" name="whoBtn">
+                  <matrix><Matrix tx="10" ty="10"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+                <DOMSymbolInstance libraryItemName="Holder" name="holder">
+                  <matrix><Matrix tx="150" ty="100"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+              </elements>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+      </layers>
+    </DOMTimeline>
+  </timelines>
+</DOMDocument>

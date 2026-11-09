@@ -4,10 +4,13 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use jazari_preview::{OffscreenRenderer, adapter_summary, is_software_adapter};
+use jazari_preview::{
+    LogLine, OffscreenRenderer, PlayerSettings, RunInput, RunStep, StepKind, adapter_summary,
+    is_software_adapter,
+};
 use jazari_publish::{BuildMode, Diagnostic};
 
-use crate::args::{Args, FrameSpec};
+use crate::args::{self, Args, FrameSpec};
 use crate::compare::{self, CompareSettings, percent};
 use crate::docdump::{self, DumpOptions};
 use crate::error::{CliError, Result};
@@ -20,18 +23,35 @@ pub const USAGE: &str = "\
 Al-Jazari command line
 
 usage:
-  jazari-cli dump <doc> [--scripts]
+  jazari-cli dump <doc> [--scripts] [--as2]
       Summary of a document (stage, scenes, layers, library) and its import
-      report. --scripts prints frame and instance scripts in full.
+      report. --scripts prints frame and instance scripts in full. --as2
+      also prints each frame script of an ActionScript 3 document side by
+      side with its ActionScript 2 translation: line number, line status
+      (verbatim, rewritten, approximated, untranslated), AS3 | AS2, and the
+      codes of the diagnostics starting on the line; each script's
+      diagnostics are listed above it with their codes and positions.
   jazari-cli dump --swf <file.swf> [--full]
       The tags of a SWF, with actions disassembled. --full adds shape
       records, glyph entries and font code tables.
   jazari-cli publish <doc> <out.swf> [--stage] [--no-compress] [--strict]
       Publishes a SWF 8. Diagnostics go to stderr with their locations.
+      An ActionScript 3 document is translated to ActionScript 2 first; a
+      script that cannot be translated is left out of the SWF, with errors
+      at its AS3 lines, and the publish continues.
       Exit code 1 when no SWF could be written (with --strict also when a
-      script or element failed).
+      script or element failed, a script left out by the translation
+      included).
   jazari-cli render <file.swf> <outdir> [--frames 1,5,10|1-12|all] [--scale 1]
+                    [--click <frame>:<x>,<y>]... [--frames-log]
       Renders frames to PNG on the software adapter and prints the log.
+      --click (repeatable) moves the mouse to stage pixel (x, y) and clicks
+      the left button there once frame <frame> has run; the next frame runs
+      after the click. Each click prints 'click after tick N at (x, y):
+      root frame A -> B'. The run lasts until the last frame in --frames.
+      --frames-log also prints 'tick N: root frame F', the root timeline's
+      frame after every frame run, and shows each log line after the tick
+      or click that produced it.
   jazari-cli compare <doc> <reference.swf> <outdir> [--frames ...] [--scale 1]
                      [--threshold 16] [--tolerance 0.1] [--trace-frames N]
                      [--trace <flash8-trace.txt>]
@@ -66,7 +86,12 @@ pub fn run(args: &[OsString]) -> Result<()> {
 }
 
 fn dump(raw: &[OsString]) -> Result<()> {
-    let args = Args::parse(raw, &["swf", "scripts", "full"], &[])?;
+    let args = Args::parse(raw, &["swf", "scripts", "full", "as2"], &[])?;
+    if args.has("swf") && (args.has("scripts") || args.has("as2")) {
+        return Err(CliError::Usage(
+            "--scripts and --as2 are for documents, not with --swf".to_owned(),
+        ));
+    }
     let text = if args.has("swf") {
         let [path] = args.paths(&["file.swf"])?.try_into().map_err(|_| usage())?;
         let bytes = read(&path)?;
@@ -85,6 +110,7 @@ fn dump(raw: &[OsString]) -> Result<()> {
             &report,
             DumpOptions {
                 scripts: args.has("scripts"),
+                as2: args.has("as2"),
             },
         )
     };
@@ -139,16 +165,29 @@ fn publish(raw: &[OsString]) -> Result<()> {
 }
 
 fn render(raw: &[OsString]) -> Result<()> {
-    let args = Args::parse(raw, &[], &["frames", "scale"])?;
+    let args = Args::parse_repeatable(raw, &["frames-log"], &["frames", "scale"], &["click"])?;
     let [swf_path, out_dir] = args
         .paths(&["file.swf", "outdir"])?
         .try_into()
         .map_err(|_| usage())?;
     let frames = FrameSpec::parse(args.value("frames").unwrap_or("1"))?;
     let scale = scale(&args)?;
+    let clicks = args
+        .values("click")
+        .iter()
+        .map(|c| args::parse_click(c))
+        .collect::<Result<Vec<_>>>()?;
     let bytes = read(&swf_path)?;
     let info = swfdump::info(&bytes, &swf_path.display().to_string())?;
     let frames = frames.resolve(u32::from(info.num_frames));
+    let last = frames.iter().copied().max().unwrap_or(1);
+    if let Some(late) = clicks.iter().find(|c| c.frame > last) {
+        return Err(CliError::Usage(format!(
+            "--click {}:{},{}: frame {} is after the last frame rendered ({last}); \
+             extend --frames to it",
+            late.frame, late.x, late.y, late.frame
+        )));
+    }
     create_dir(&out_dir)?;
     let renderer = software_renderer()?;
     let stem = swf_path
@@ -157,7 +196,13 @@ fn render(raw: &[OsString]) -> Result<()> {
         .unwrap_or_else(|| "movie".to_owned());
     let started = Instant::now();
     let output = renderer
-        .render(&bytes, &frames, scale)
+        .render_input(
+            &bytes,
+            &frames,
+            scale,
+            &PlayerSettings::default(),
+            &RunInput { clicks },
+        )
         .map_err(|e| CliError::preview(swf_path.display().to_string(), &e))?;
     out!(
         "rendered {} frame{} in {:.2} s{}",
@@ -183,10 +228,51 @@ fn render(raw: &[OsString]) -> Result<()> {
             image.height()
         );
     }
-    for line in &output.log {
-        out!("log {:?}: {}", line.kind, line.text);
+    for line in steps_report(&output.steps, &output.log, args.has("frames-log")) {
+        out!("{line}");
     }
     Ok(())
+}
+
+/// The lines `render` prints for a run's steps and log. Without
+/// `frames_log`: one line per click, then the whole log. With it: a line
+/// per frame and per click, each followed by the log lines it produced.
+pub fn steps_report(steps: &[RunStep], log: &[LogLine], frames_log: bool) -> Vec<String> {
+    let frame = |f: Option<u32>| f.map_or_else(|| "none".to_owned(), |f| f.to_string());
+    let log_line = |line: &LogLine| format!("log {:?}: {}", line.kind, line.text);
+    let mut lines = Vec::new();
+    let mut previous_root = None;
+    let mut log_start = 0;
+    for step in steps {
+        match step.kind {
+            StepKind::Frame if frames_log => {
+                lines.push(format!(
+                    "tick {}: root frame {}",
+                    step.tick,
+                    frame(step.root_frame)
+                ));
+            }
+            StepKind::Frame => {}
+            StepKind::Click(click) => lines.push(format!(
+                "click after tick {} at ({}, {}): root frame {} -> {}",
+                step.tick,
+                click.x,
+                click.y,
+                frame(previous_root),
+                frame(step.root_frame)
+            )),
+        }
+        if frames_log {
+            let end = step.log_end.min(log.len());
+            lines.extend(log[log_start.min(end)..end].iter().map(log_line));
+            log_start = end;
+        }
+        previous_root = step.root_frame;
+    }
+    // Everything, or what came after the last step (the player shutting
+    // down).
+    lines.extend(log[log_start.min(log.len())..].iter().map(log_line));
+    lines
 }
 
 fn compare(raw: &[OsString]) -> Result<()> {
@@ -404,4 +490,62 @@ fn usage() -> CliError {
 
 fn plural(n: usize) -> &'static str {
     if n == 1 { "" } else { "s" }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jazari_preview::{Click, LogKind};
+
+    fn step(tick: u32, kind: StepKind, root_frame: Option<u32>, log_end: usize) -> RunStep {
+        RunStep {
+            tick,
+            kind,
+            root_frame,
+            log_end,
+        }
+    }
+
+    #[test]
+    fn steps_report_places_log_lines_after_their_step() {
+        let click = Click {
+            frame: 1,
+            x: 10.5,
+            y: 20.0,
+        };
+        let steps = [
+            step(1, StepKind::Frame, Some(1), 1),
+            step(1, StepKind::Click(click), Some(4), 2),
+            step(2, StepKind::Frame, Some(4), 2),
+        ];
+        let log = [
+            LogLine::new(LogKind::Trace, "one"),
+            LogLine::new(LogKind::Trace, "clicked"),
+            LogLine::new(LogKind::Ruffle, "late"),
+        ];
+        assert_eq!(
+            steps_report(&steps, &log, true),
+            [
+                "tick 1: root frame 1",
+                "log Trace: one",
+                "click after tick 1 at (10.5, 20): root frame 1 -> 4",
+                "log Trace: clicked",
+                "tick 2: root frame 4",
+                "log Ruffle: late",
+            ]
+        );
+        assert_eq!(
+            steps_report(&steps, &log, false),
+            [
+                "click after tick 1 at (10.5, 20): root frame 1 -> 4",
+                "log Trace: one",
+                "log Trace: clicked",
+                "log Ruffle: late",
+            ]
+        );
+        assert_eq!(
+            steps_report(&[step(1, StepKind::Frame, None, 0)], &[], true),
+            ["tick 1: root frame none"]
+        );
+    }
 }

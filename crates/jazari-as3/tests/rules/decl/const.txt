@@ -1,0 +1,9 @@
+# const becomes var (Flash 8 rejects const; Rascal would compile it
+# wrongly).
+--- as3 root 1
+const LIMIT:int = 5;
+const NAME = "box";
+--- as2
+var LIMIT = 5;
+var NAME = "box";
+--- diagnostics

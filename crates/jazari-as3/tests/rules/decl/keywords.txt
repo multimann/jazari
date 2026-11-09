@@ -1,0 +1,12 @@
+# Names that are AS2 reserved words get the reserved prefix.
+--- as3 root 1
+var and = 1;
+var on = {or: 2, not: 3};
+on.or = and + on.not;
+function ge(add) { return add; }
+--- as2
+var __jz_and = 1;
+var __jz_on = {__jz_or: 2, __jz_not: 3};
+__jz_on.__jz_or = __jz_and + __jz_on.__jz_not;
+function __jz_ge(__jz_add) { return __jz_add; }
+--- diagnostics

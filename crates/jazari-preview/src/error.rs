@@ -49,6 +49,23 @@ pub enum PreviewError {
         /// The 1-based frame.
         frame: u32,
     },
+
+    /// An injected click comes after the last frame of the run, or its
+    /// position is not a finite number.
+    #[error(
+        "a click after frame {frame} at ({x}, {y}) cannot happen in a run of {last} frame(s) \
+         (the position must be finite and the frame at most the last one)"
+    )]
+    BadClick {
+        /// The 1-based frame the click comes after.
+        frame: u32,
+        /// Stage x in pixels.
+        x: f64,
+        /// Stage y in pixels.
+        y: f64,
+        /// The last frame of the run.
+        last: u32,
+    },
 }
 
 /// The text of a panic payload (`&str` or `String`), or a placeholder.

@@ -1,0 +1,22 @@
+# Writes to the read-only frame counts are reported, as AS3 does not
+# compile them.
+--- document
+symbol Door movieclip 4
+instance root 1-10 door movieclip Door
+--- as3 root 1
+totalFrames = 3;
+door.totalFrames = 2;
+++door.framesLoaded;
+framesLoaded--;
+trace(door.totalFrames + framesLoaded);
+--- as2
+totalFrames = 3;
+door.totalFrames = 2;
+++door.framesLoaded;
+framesLoaded--;
+trace(door._totalframes + _framesloaded);
+--- diagnostics
+1:1 error as3-unsupported
+2:6 error as3-unsupported
+3:8 error as3-unsupported
+4:1 error as3-unsupported

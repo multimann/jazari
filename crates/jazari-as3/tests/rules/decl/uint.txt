@@ -1,0 +1,11 @@
+# uint is tier 2 (it needs a runtime helper).
+--- as3 root 1
+var mask:uint = 7;
+function f(n:uint):uint { return n; }
+--- as2
+var mask = 7;
+function f(n) { return n; }
+--- diagnostics
+1:10 error as3-unsupported
+2:14 error as3-unsupported
+2:20 error as3-unsupported

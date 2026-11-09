@@ -1,0 +1,17 @@
+# x == NaN is always false in AS3 and x != NaN always true; AVM1 finds
+# NaN equal to NaN, so the translation writes AS3's answer.
+--- as3 root 1
+if (value == NaN) trace("never");
+if (value != NaN) trace("always");
+var check = NaN === total;
+var call = read() == NaN;
+if (isNaN(value)) trace("really not a number");
+function read():Number { return value; }
+--- as2
+if (false) trace("never");
+if (true) trace("always");
+var check = false;
+var call = (read() == undefined && false);
+if (isNaN(value)) trace("really not a number");
+function read() { return value; }
+--- diagnostics

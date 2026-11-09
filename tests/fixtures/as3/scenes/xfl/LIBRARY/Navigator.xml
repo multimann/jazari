@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" name="Navigator">
+  <timeline>
+    <DOMTimeline name="Navigator">
+      <layers>
+        <DOMLayer name="actions">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[import flash.events.MouseEvent;
+import flash.display.MovieClip;
+
+stop();
+homeBtn.addEventListener(MouseEvent.CLICK, goHome);
+function goHome(e:MouseEvent):void {
+	trace("home");
+	MovieClip(root).gotoAndPlay(2, "Intro");
+}]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+        <DOMLayer name="buttons">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <elements>
+                <DOMSymbolInstance libraryItemName="Home Button" symbolType="button" name="homeBtn">
+                  <matrix><Matrix tx="0" ty="0"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+              </elements>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+      </layers>
+    </DOMTimeline>
+  </timeline>
+</DOMSymbolItem>

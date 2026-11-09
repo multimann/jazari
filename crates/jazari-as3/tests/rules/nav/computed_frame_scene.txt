@@ -1,0 +1,41 @@
+# A computed frame that may be a string, on a root scene script of a
+# scene after the first: the bare form would get the scene's start as
+# GotoFrame2 bias, which the players add to a label's frame too, so the
+# method form on _root takes the frame through the runtime. A number
+# keeps the bare form, and so does any frame in the first scene.
+--- document
+scene Scene 1 10
+scene Quiz 5
+label root 13 goal
+instance root 11-15 btn button Btn
+--- as3 root 11
+var where:String = "goal";
+var n:int = 2;
+var any = where;
+btn.addEventListener(MouseEvent.CLICK, go);
+function go(e:MouseEvent):void {
+	gotoAndStop(where);
+	MovieClip(root).gotoAndPlay("q" + n);
+	this.gotoAndStop(any);
+	gotoAndStop(n + 1);
+	gotoAndStop(currentFrame - 1);
+	gotoAndStop(where, "Quiz");
+	MovieClip(this.root).gotoAndPlay(any, "Scene 1");
+	gotoAndStop(n, "Quiz");
+}
+--- as2
+var where = "goal";
+var n = 2;
+var any = where;
+jazari.as3.Runtime.listen(this, btn, "click", go, "go");
+function go(e) {
+	_root.gotoAndStop(jazari.as3.Runtime.rootFrame(where, 10));
+	_root.gotoAndPlay(jazari.as3.Runtime.rootFrame("q" + n, 10));
+	_root.gotoAndStop(jazari.as3.Runtime.rootFrame(any, 10));
+	gotoAndStop(n + 1);
+	gotoAndStop((_currentframe - 10) - 1);
+	_root.gotoAndStop(jazari.as3.Runtime.rootFrame(where, 10));
+	gotoAndPlay("Scene 1", any);
+	gotoAndStop("Quiz", n);
+}
+--- diagnostics

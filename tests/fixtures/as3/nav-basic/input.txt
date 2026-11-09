@@ -1,0 +1,17 @@
+# Clicks for tests/fixtures/as3/nav-basic: <frame>:<x>,<y>, a click at
+# stage pixel (x, y) after that frame has run. Button centres:
+# nextBtn 50,30  backBtn 145,30  jumpBtn 240,30  playBtn 335,30
+# doorBtn 50,80  shutBtn 145,80
+1:50,30
+2:50,30
+3:145,30
+4:240,30
+5:145,30
+6:335,30
+9:145,30
+10:145,30
+11:145,30
+12:50,30
+13:50,80
+17:145,80
+18:50,80

@@ -27,12 +27,13 @@ mod tests;
 use backend::{Output, RawDiagnostic};
 use cache::Cache;
 use handlers::{InstanceKind, Keyword, Problem};
-use source::{LineIndex, blank_outside, strip_bom};
-use std::collections::BTreeSet;
+use source::{blank_outside, strip_bom};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
 pub use diagnostic::{Diagnostic, Origin, Severity};
+pub use source::LineIndex;
 pub use stage::{STAGE_GOTO_SOURCE, stage_goto_hook};
 
 /// Deepest nesting of brackets a script may have. Deeper input would only
@@ -55,6 +56,15 @@ pub struct CompilerOptions {
     pub legacy_encoding: Option<String>,
     /// Cache compiled output by a hash of the source and its includes.
     pub cache: bool,
+    /// AS2 classes served from memory: fully qualified name
+    /// (`jazari.as3.Runtime`) to source text. They are looked up before the
+    /// class paths, so a file of the same name on a class path is never read
+    /// (see [`shadowed_classes`](Self::shadowed_classes)). Scripts refer to
+    /// them like any other class, [`Compiler::referenced_classes`] lists
+    /// them and [`Compiler::compile_classes`] compiles them. Empty by
+    /// default; Al-Jazari's own runtime classes, which are not files on
+    /// disk, come in this way.
+    pub virtual_classes: BTreeMap<String, String>,
 }
 
 impl Default for CompilerOptions {
@@ -65,7 +75,28 @@ impl Default for CompilerOptions {
             include_base: None,
             legacy_encoding: None,
             cache: true,
+            virtual_classes: BTreeMap::new(),
         }
+    }
+}
+
+impl CompilerOptions {
+    /// The [`virtual_classes`](Self::virtual_classes) that a file on the
+    /// class paths would otherwise provide, with that file (the first one in
+    /// class path order). Such files are shadowed and never read, so a
+    /// caller that reserves the names can report them.
+    pub fn shadowed_classes(&self) -> Vec<(String, PathBuf)> {
+        self.virtual_classes
+            .keys()
+            .filter_map(|name| {
+                let relative = format!("{}.as", name.replace('.', "/"));
+                self.class_paths
+                    .iter()
+                    .map(|root| root.join(&relative))
+                    .find(|candidate| candidate.is_file())
+                    .map(|file| (name.clone(), file))
+            })
+            .collect()
     }
 }
 

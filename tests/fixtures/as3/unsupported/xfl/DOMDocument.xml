@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DOMDocument xmlns="http://ns.adobe.com/xfl/2008/" width="400" height="300" frameRate="12" backgroundColor="#FFFFFF" xflVersion="2.0">
+  <symbols>
+    <Include href="OK Button.xml"/>
+  </symbols>
+  <timelines>
+    <DOMTimeline name="Scene 1">
+      <layers>
+        <DOMLayer name="actions">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[import flash.events.MouseEvent;
+
+stop();
+trace("frame 1 is published");
+okBtn.addEventListener(MouseEvent.MOUSE_UP, released);
+function released(e:MouseEvent):void {
+	trace("released, approximated by onRelease");
+}]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+            <DOMFrame index="1" duration="1" keyMode="9728" name="intro" labelType="name">
+              <Actionscript>
+                <script><![CDATA[trace("frame 2");]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+        <DOMLayer name="more">
+          <frames>
+            <DOMFrame index="0" duration="2" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[var timer:Timer = new Timer(1000);
+addChild(new MovieClip());
+stage.displayState = "fullScreen";
+gotoAndStop(1, "Nowhere");
+gotoAndStop("missing");
+gotoAndStop("Intro");
+ghostBtn.visible = false;
+okBtn.removeEventListener(MouseEvent.CLICK, function (e:MouseEvent):void {});
+okBtn.z = 10;
+dispatchEvent(new MouseEvent(MouseEvent.CLICK));
+var numbers:Vector.<int> = new Vector.<int>();
+trace("never published");]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+        <DOMLayer name="broken">
+          <frames>
+            <DOMFrame index="0" duration="2" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[var a = ;
+trace("after the error";
+trace("never published either");]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+        <DOMLayer name="buttons">
+          <frames>
+            <DOMFrame index="0" duration="2" keyMode="9728">
+              <elements>
+                <DOMSymbolInstance libraryItemName="OK Button" symbolType="button" name="okBtn">
+                  <matrix><Matrix tx="10" ty="10"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                  <Actionscript>
+                    <script><![CDATA[on (release) {
+	trace("an AS2 handler left in an AS3 document");
+}]]></script>
+                  </Actionscript>
+                </DOMSymbolInstance>
+              </elements>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+      </layers>
+    </DOMTimeline>
+  </timelines>
+</DOMDocument>

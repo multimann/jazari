@@ -1,0 +1,17 @@
+# stop, play, next and previous frame, numeric gotos (bare, this, and
+# computed): unchanged on a one-scene root.
+--- as3 root 1
+stop();
+this.play();
+function forward(e:MouseEvent):void { nextFrame(); }
+function back(e:MouseEvent):void { prevFrame(); }
+function jump(e:MouseEvent):void { gotoAndPlay(4); }
+function turn(e:MouseEvent):void { this.gotoAndStop(page + 1); }
+--- as2
+stop();
+play();
+function forward(e) { nextFrame(); }
+function back(e) { prevFrame(); }
+function jump(e) { gotoAndPlay(4); }
+function turn(e) { gotoAndStop(page + 1); }
+--- diagnostics

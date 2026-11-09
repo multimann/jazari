@@ -1,0 +1,8 @@
+I Runtime is jazari.as3.Runtime: true, typeof function
+I one release of btn:
+  f click this==_root:true
+I Runtime.dispatch(clip, 'mouseDown'):
+  f mouseDown this==_root:true
+I clip useHandCursor true
+  f click this==_root:true
+  f mouseDown this==_root:true

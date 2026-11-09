@@ -4,9 +4,15 @@
 //! Frames are shown 1-based, as in the Flash IDE; layers are listed top
 //! first, elements back to front. Eases are the IDE's values (−100 = ease
 //! in), and names show Flash CC's `&#060` codes decoded.
+//!
+//! With [`DumpOptions::as2`], an ActionScript 3 document's frame scripts
+//! are shown side by side with their ActionScript 2 translation (see
+//! [`as3dump`](crate::as3dump)).
 
 use std::fmt::Write as _;
 
+use jazari_as3::timeline::TimelineRef;
+use jazari_as3::{Lowered, Translation};
 use jazari_xfl::ImportReport;
 use jazari_xfl::model::{
     BitmapData, ContainerKind, Document, Element, Frame, LabelKind, Layer, LayerKind, LineType,
@@ -19,20 +25,59 @@ use jazari_xfl::model::{
 pub struct DumpOptions {
     /// Print frame scripts and instance scripts in full.
     pub scripts: bool,
+    /// Print scripts in full (as `scripts` does), each frame script of an
+    /// ActionScript 3 document side by side with its ActionScript 2
+    /// translation, line status and diagnostic codes; the header gains the
+    /// translation summary.
+    pub as2: bool,
 }
 
 /// Formats the summary of `doc` followed by the import report.
 pub fn summary(doc: &Document, report: &ImportReport, opts: DumpOptions) -> String {
+    let lowered = if opts.as2 {
+        crate::publishing::lower(doc)
+    } else {
+        None
+    };
     let mut out = String::new();
     document_header(&mut out, doc);
+    if opts.as2 {
+        crate::as3dump::header(&mut out, doc, lowered.as_ref());
+    }
     for (i, scene) in doc.scenes.iter().enumerate() {
         let _ = writeln!(out);
         let title = format!("scene {} '{}'", i + 1, scene.name);
-        timeline(&mut out, &title, scene, opts);
+        let place = Place {
+            lowered: lowered.as_ref(),
+            timeline: TimelineRef::Root,
+            scene: Some(i),
+        };
+        timeline(&mut out, &title, scene, opts, &place);
     }
-    library(&mut out, doc, opts);
+    library(&mut out, doc, opts, lowered.as_ref());
     import_report(&mut out, report);
     out
+}
+
+/// Where a timeline is, to find the translations of its scripts.
+struct Place<'a> {
+    lowered: Option<&'a Lowered>,
+    timeline: TimelineRef,
+    /// The scene index on the root.
+    scene: Option<usize>,
+}
+
+impl Place<'_> {
+    /// The translation of the script on keyframe `keyframe` of layer
+    /// `layer`.
+    fn translation(&self, layer: usize, keyframe: usize) -> Option<&Translation> {
+        self.lowered?.translations.iter().find(|t| {
+            t.timeline == self.timeline
+                && t.scene == self.scene
+                && t.layer == layer
+                && t.keyframe == keyframe
+        })
+    }
 }
 
 fn document_header(out: &mut String, doc: &Document) {
@@ -103,7 +148,7 @@ fn document_header(out: &mut String, doc: &Document) {
     );
 }
 
-fn timeline(out: &mut String, title: &str, tl: &Timeline, opts: DumpOptions) {
+fn timeline(out: &mut String, title: &str, tl: &Timeline, opts: DumpOptions, place: &Place) {
     let frames = tl.frame_count();
     let _ = writeln!(
         out,
@@ -113,11 +158,18 @@ fn timeline(out: &mut String, title: &str, tl: &Timeline, opts: DumpOptions) {
         plural(tl.layers.len())
     );
     for (index, layer) in tl.layers.iter().enumerate() {
-        layer_lines(out, tl, index, layer, opts);
+        layer_lines(out, tl, index, layer, opts, place);
     }
 }
 
-fn layer_lines(out: &mut String, tl: &Timeline, index: usize, layer: &Layer, opts: DumpOptions) {
+fn layer_lines(
+    out: &mut String,
+    tl: &Timeline,
+    index: usize,
+    layer: &Layer,
+    opts: DumpOptions,
+    place: &Place,
+) {
     let mut kind = match &layer.kind {
         LayerKind::Normal => "normal".to_owned(),
         LayerKind::Guide => "guide".to_owned(),
@@ -163,12 +215,19 @@ fn layer_lines(out: &mut String, tl: &Timeline, index: usize, layer: &Layer, opt
         plural(layer.frame_count() as usize),
         plural(keyframes)
     );
-    for frame in &layer.frames {
-        frame_line(out, frame, opts);
+    for (keyframe, frame) in layer.frames.iter().enumerate() {
+        frame_line(out, frame, opts, place, (index, keyframe));
     }
 }
 
-fn frame_line(out: &mut String, frame: &Frame, opts: DumpOptions) {
+/// A frame's line; `at` is (layer index, keyframe index) in `place`.
+fn frame_line(
+    out: &mut String,
+    frame: &Frame,
+    opts: DumpOptions,
+    place: &Place,
+    at: (usize, usize),
+) {
     let first = u64::from(frame.index) + 1;
     let last = u64::from(frame.end());
     let span = if frame.duration <= 1 {
@@ -207,9 +266,13 @@ fn frame_line(out: &mut String, frame: &Frame, opts: DumpOptions) {
         ));
     }
     let _ = writeln!(out, "    {span}: {}", parts.join("; "));
-    if opts.scripts {
+    if opts.scripts || opts.as2 {
         if let Some(script) = &frame.script {
-            script_block(out, "frame script", script);
+            if opts.as2 && place.lowered.is_some() {
+                crate::as3dump::script(out, place.translation(at.0, at.1), script);
+            } else {
+                script_block(out, "frame script", script);
+            }
         }
         for el in &frame.elements {
             if let Element::Instance(inst) = el
@@ -350,7 +413,7 @@ fn element(el: &Element) -> String {
     }
 }
 
-fn library(out: &mut String, doc: &Document, opts: DumpOptions) {
+fn library(out: &mut String, doc: &Document, opts: DumpOptions, lowered: Option<&Lowered>) {
     let lib = &doc.library;
     let _ = writeln!(out);
     let _ = writeln!(
@@ -412,7 +475,7 @@ fn library(out: &mut String, doc: &Document, opts: DumpOptions) {
             linkage(font.linkage.as_ref())
         );
     }
-    for symbol in lib.symbols.values() {
+    for (key, symbol) in &lib.symbols {
         let _ = writeln!(out);
         let title = format!(
             "symbol '{}' ({}{}{})",
@@ -425,7 +488,12 @@ fn library(out: &mut String, doc: &Document, opts: DumpOptions) {
             },
             linkage(symbol.linkage.as_ref())
         );
-        timeline(out, &title, &symbol.timeline, opts);
+        let place = Place {
+            lowered,
+            timeline: TimelineRef::Symbol(key.clone()),
+            scene: None,
+        };
+        timeline(out, &title, &symbol.timeline, opts, &place);
     }
 }
 
@@ -531,7 +599,14 @@ mod tests {
         }];
         scene.layers.push(layer);
         doc.scenes.push(scene);
-        let text = summary(&doc, &ImportReport::new(), DumpOptions { scripts: true });
+        let text = summary(
+            &doc,
+            &ImportReport::new(),
+            DumpOptions {
+                scripts: true,
+                ..DumpOptions::default()
+            },
+        );
         assert!(
             text.contains("scene 1 'Scene 1': 12 frames, 1 layer"),
             "{text}"

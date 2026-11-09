@@ -1,0 +1,10 @@
+# A scene given by an expression is tier 2.
+--- document
+scene Scene 1 10
+scene Quiz 5
+--- as3 root 1
+gotoAndPlay(1, sceneName);
+--- as2
+gotoAndPlay(1, sceneName);
+--- diagnostics
+1:16 error as3-unsupported

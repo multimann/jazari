@@ -1,0 +1,5 @@
+# Clicks for tests/fixtures/as3/scope: <frame>:<x>,<y>, a click at
+# stage pixel (x, y) after that frame has run. Button centres:
+# whoBtn 50,30  holder.innerBtn 190,120
+1:50,30
+2:190,120

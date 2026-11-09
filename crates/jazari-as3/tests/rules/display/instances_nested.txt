@@ -1,0 +1,19 @@
+# Inside a block or a function the use may not run, so it is only
+# reported.
+--- document
+symbol Btn button 4
+instance root 3-10 later movieclip Btn
+strict off
+--- as3 root 1
+if (ready) later.visible = false;
+function f():void { later.visible = true; }
+stop();
+nextBtn.visible = true;
+--- as2
+if (ready) later._visible = false;
+function f() { later._visible = true; }
+stop();
+nextBtn._visible = true;
+--- diagnostics
+1:12 warning as3-instance-absent
+4:1 warning as3-unknown-instance

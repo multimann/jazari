@@ -1,0 +1,24 @@
+# Array and string methods that Flash Player 8 lacks.
+--- as3 root 1
+var list:Array = [3, 1, 2];
+var at = list.indexOf(2);
+list.forEach(f);
+var text:String = "abc";
+var where = text.indexOf("b");
+var fixed = at.toFixed(2);
+var swapped = text.replace("a", "b");
+function f(x) {}
+--- as2
+var list = [3, 1, 2];
+var at = list.indexOf(2);
+list.forEach(f);
+var text = "abc";
+var where = text.indexOf("b");
+var fixed = at.toFixed(2);
+var swapped = text.replace("a", "b");
+function f(x) {}
+--- diagnostics
+2:15 error as3-unsupported
+3:6 error as3-unsupported
+6:16 error as3-unsupported
+7:20 error as3-unsupported

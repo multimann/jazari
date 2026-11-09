@@ -1,0 +1,16 @@
+# navigateToURL inline, with a window, and through a typed local.
+--- as3 root 1
+navigateToURL(new URLRequest("https://example.org/a.pdf"));
+navigateToURL(new URLRequest(page), "_self");
+var request:URLRequest = new URLRequest("notes.pdf");
+navigateToURL(request);
+navigateToURL(pick());
+function pick():URLRequest { return request; }
+--- as2
+getURL("https://example.org/a.pdf", "_blank");
+getURL(page, "_self");
+var request = {url: "notes.pdf"};
+getURL(request.url, "_blank");
+getURL(pick().url, "_blank");
+function pick() { return request; }
+--- diagnostics

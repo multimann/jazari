@@ -88,12 +88,17 @@ impl JazariApp {
         let saved = cc
             .storage
             .and_then(|s| eframe::get_value::<DockState<Tab>>(s, DOCK_KEY));
-        let dock = if startup.args.screenshot.is_some() {
+        let mut dock = if startup.args.screenshot.is_some() {
             // Automatic screenshots always use the default layout.
             dock::default_layout()
         } else {
             dock::restore(saved)
         };
+        for tab in &startup.args.close_tabs {
+            if dock.find_tab(tab).is_some() {
+                dock::toggle(&mut dock, *tab);
+            }
+        }
 
         let args = startup.args;
         let dev = DevOptions {
@@ -102,6 +107,7 @@ impl JazariApp {
             autostart_test: args.test_swf.is_some() || args.test_movie,
             open_menu: args.open_menu.clone(),
             publish_to: args.publish_to.clone(),
+            actions_view: args.actions_view,
         };
         let mut ws = Workspace::new(
             cc.egui_ctx.clone(),
@@ -128,6 +134,7 @@ impl JazariApp {
         }
         ws.pending_frame = args.frame;
         ws.pending_layer = args.select_layer.clone();
+        ws.pending_line = args.select_line;
         ws.show_about = args.show_about;
         if let Some(path) = args.open.clone() {
             ws.open(path);

@@ -1,0 +1,5 @@
+# Clicks for tests/fixtures/as3/as2-silent: <frame>:<x>,<y>, a click at
+# stage pixel (x, y) after that frame has run. Button centre:
+# goBtn 50,30 (scene Second)
+4:50,30
+6:50,30

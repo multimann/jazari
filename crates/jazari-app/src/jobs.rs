@@ -6,6 +6,11 @@
 //! The publisher and the reader are called inside `catch_unwind`: while
 //! `jazari-publish` is unfinished it may stop with `todo!()`, and a bug on
 //! hostile input must not take the editor down.
+//!
+//! An ActionScript 3 document is lowered once, when it is opened: its frame
+//! scripts are translated to AS2 (`jazari-as3`), and every build publishes
+//! the lowered copy with the runtime class `jazari.as3.Runtime` on the
+//! compiler. Compile errors of a build are mapped back to the AS3 scripts.
 
 use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -15,7 +20,8 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use jazari_as2::{Compiler, CompilerOptions};
+use jazari_as2::{Compiler, CompilerOptions, Diagnostic, Origin, Severity};
+use jazari_as3::{Lowered, Summary};
 use jazari_publish::{BuildMode, PublishOptions, PublishOutput};
 use jazari_text::FontLibrary;
 use jazari_xfl::ImportReport;
@@ -61,6 +67,8 @@ pub struct OpenedDoc {
     pub fonts: Arc<FontLibrary>,
     /// The compiler.
     pub compiler: Arc<Compiler>,
+    /// The lowered copy of an ActionScript 3 document.
+    pub as3: Option<Arc<Lowered>>,
     /// The stage build.
     pub stage: PublishOutcome,
 }
@@ -155,11 +163,13 @@ impl Jobs {
     }
 
     /// Publishes `doc` for `purpose` (the release build, except for
-    /// [`Purpose::Stage`]); for a file, writes it too.
+    /// [`Purpose::Stage`]); for a file, writes it too. For an ActionScript 3
+    /// document, `as3` is its lowered copy, which is published instead.
     pub fn publish(
         &mut self,
         generation: u64,
         doc: Arc<Document>,
+        as3: Option<Arc<Lowered>>,
         fonts: Arc<FontLibrary>,
         compiler: Arc<Compiler>,
         purpose: Purpose,
@@ -176,7 +186,7 @@ impl Jobs {
                         compress: doc.publish.compress,
                     },
                 };
-                let outcome = run_publish(&doc, &opts, &fonts, &compiler);
+                let outcome = run_build(&doc, as3.as_deref(), &opts, &fonts, &compiler);
                 let written = match (&purpose, outcome.swf()) {
                     (Purpose::File(path), Some(swf)) => Some(
                         write_file(path, swf)
@@ -258,30 +268,129 @@ pub fn run_publish(
     }
 }
 
+/// Publishes `doc`, or for an ActionScript 3 document its lowered copy,
+/// whose compile errors are then mapped back to the AS3 scripts.
+pub fn run_build(
+    doc: &Document,
+    as3: Option<&Lowered>,
+    opts: &PublishOptions,
+    fonts: &FontLibrary,
+    compiler: &Compiler,
+) -> PublishOutcome {
+    let Some(lowered) = as3 else {
+        return run_publish(doc, opts, fonts, compiler);
+    };
+    match run_publish(&lowered.doc, opts, fonts, compiler) {
+        PublishOutcome::Finished(mut out) => {
+            out.diagnostics = lowered.remap(std::mem::take(&mut out.diagnostics));
+            PublishOutcome::Finished(out)
+        }
+        panicked => panicked,
+    }
+}
+
 /// Reads the document and prepares everything a publish needs.
 fn open_document(path: &std::path::Path) -> Result<Box<OpenedDoc>, String> {
     let (doc, report) = jazari_xfl::open(path).map_err(|e| e.to_string())?;
-    let base = doc.source.base_dir.clone();
     let mut fonts = FontLibrary::new();
-    fonts.add_document_fonts(&base);
-    let compiler = Compiler::new(CompilerOptions {
-        class_paths: doc
-            .publish
-            .package_paths
-            .iter()
-            .map(|p| base.join(p))
-            .collect(),
-        include_base: Some(base),
-        ..CompilerOptions::default()
+    fonts.add_document_fonts(&doc.source.base_dir);
+    Ok(Box::new(prepare(doc, report, fonts)))
+}
+
+/// Everything a publish of a read document needs: the compiler, the
+/// lowered copy of an ActionScript 3 document, and the stage build.
+fn prepare(doc: Document, report: ImportReport, fonts: FontLibrary) -> OpenedDoc {
+    let mut options = compiler_options(&doc);
+    let as3 = (doc.publish.actionscript_version >= 3).then(|| {
+        let mut lowered = lower(&doc);
+        // The runtime class shadows any class file of the same name; say
+        // so with the document-level notes, after the summary.
+        let shadowed = jazari_as3::add_runtime(&mut options);
+        let rest = lowered
+            .diagnostics
+            .split_off(lowered.diagnostics.len().min(1));
+        lowered.diagnostics.extend(shadowed);
+        lowered.diagnostics.extend(rest);
+        Arc::new(lowered)
     });
-    let stage = run_publish(&doc, &stage_options(), &fonts, &compiler);
-    Ok(Box::new(OpenedDoc {
+    let compiler = Compiler::new(options);
+    let stage = run_build(&doc, as3.as_deref(), &stage_options(), &fonts, &compiler);
+    OpenedDoc {
         doc: Arc::new(doc),
         report,
         fonts: Arc::new(fonts),
         compiler: Arc::new(compiler),
+        as3,
         stage,
-    }))
+    }
+}
+
+/// The AS2 compiler's options for `doc`: the document folder and its
+/// `PackagePaths` as class path (as Flash 8's default class path has `.`,
+/// and as `jazari-cli` does), `#include` relative to the document folder.
+fn compiler_options(doc: &Document) -> CompilerOptions {
+    let base = doc.source.base_dir.clone();
+    CompilerOptions {
+        class_paths: std::iter::once(base.clone())
+            .chain(doc.publish.package_paths.iter().map(|p| base.join(p)))
+            .collect(),
+        include_base: Some(base),
+        ..CompilerOptions::default()
+    }
+}
+
+/// Lowers an ActionScript 3 document. The translator catches a failure in
+/// any one script itself; should it fail as a whole, no frame script is
+/// published (compiling the AS3 as AS2 is never a fallback: such code
+/// misbehaves silently) and one error says so.
+fn lower(doc: &Document) -> Lowered {
+    guarded(|| jazari_as3::lower_document(doc)).unwrap_or_else(|message| {
+        let mut copy = doc.clone();
+        copy.publish.actionscript_version = 2;
+        let frames = strip_scripts(&mut copy);
+        Lowered {
+            doc: copy,
+            translations: Vec::new(),
+            diagnostics: vec![Diagnostic {
+                severity: Severity::Error,
+                message: tr!("as3.lowering_failed", count = frames, error = message),
+                origin: Origin::default(),
+                line: 0,
+                column: 0,
+            }],
+            summary: Summary {
+                scripts: frames,
+                not_published: frames,
+                ..Summary::default()
+            },
+        }
+    })
+}
+
+/// Removes every frame and instance script of `doc`; returns how many frame
+/// scripts there were.
+fn strip_scripts(doc: &mut Document) -> usize {
+    fn instances(elements: &mut [jazari_xfl::model::Element]) {
+        for element in elements {
+            match element {
+                jazari_xfl::model::Element::Instance(i) => i.script = None,
+                jazari_xfl::model::Element::Group(g) => instances(&mut g.members),
+                _ => {}
+            }
+        }
+    }
+    let mut frames = 0;
+    let timelines = doc
+        .scenes
+        .iter_mut()
+        .chain(doc.library.symbols.values_mut().map(|s| &mut s.timeline));
+    for layer in timelines.flat_map(|t| t.layers.iter_mut()) {
+        for frame in &mut layer.frames {
+            frames += usize::from(frame.script.take().is_some());
+            instances(&mut frame.elements);
+        }
+    }
+    frames
 }
 
 /// Writes through a temporary file next to the target.
@@ -382,9 +491,11 @@ mod tests {
         // and a produced SWF is on disk.
         let dir = crate::paths::tests::scratch("jobs-publish");
         let out = dir.join("smoke.swf");
+        assert!(opened.as3.is_none(), "an AS2 document is not lowered");
         jobs.publish(
             7,
             Arc::clone(&opened.doc),
+            None,
             Arc::clone(&opened.fonts),
             Arc::clone(&opened.compiler),
             Purpose::File(out.clone()),
@@ -407,6 +518,69 @@ mod tests {
             _ => panic!("no publish result"),
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_as3_document_is_lowered_and_its_builds_publish_the_lowered_copy() {
+        let doc = crate::doc::tests::as3_doc();
+        let base = doc.source.base_dir.clone();
+        let opened = prepare(doc, ImportReport::new(), FontLibrary::embedded_only());
+        let lowered = opened.as3.as_deref().expect("lowered");
+        assert_eq!((lowered.summary.scripts, lowered.summary.published), (2, 1));
+        assert!(
+            lowered.diagnostics[0]
+                .message
+                .starts_with("ActionScript 3: 1 of 2"),
+            "the translator's summary comes first: {:?}",
+            lowered.diagnostics[0]
+        );
+        let options = opened.compiler.options();
+        assert!(
+            options
+                .virtual_classes
+                .contains_key(jazari_as3::RUNTIME_CLASS)
+        );
+        assert_eq!(
+            options.class_paths.first(),
+            Some(&base),
+            "the document folder"
+        );
+        assert_eq!(
+            opened.doc.publish.actionscript_version, 3,
+            "the original stays"
+        );
+
+        // Neither build reports the publisher's own AS3 summary (the copy
+        // says ActionScript 2), and the release build has a movie.
+        let stage = match &opened.stage {
+            PublishOutcome::Finished(out) => out,
+            PublishOutcome::Panicked(m) => panic!("stage build: {m}"),
+        };
+        let release = run_build(
+            &opened.doc,
+            opened.as3.as_deref(),
+            &PublishOptions {
+                mode: BuildMode::Release,
+                compress: false,
+            },
+            &opened.fonts,
+            &opened.compiler,
+        );
+        let PublishOutcome::Finished(out) = &release else {
+            panic!("release build panicked");
+        };
+        assert!(out.swf.is_some());
+        for d in stage.diagnostics.iter().chain(&out.diagnostics) {
+            assert!(!d.message.contains("compiles ActionScript 2 only"), "{d}");
+            assert_ne!(d.severity, Severity::Error, "{d}");
+        }
+    }
+
+    #[test]
+    fn stripping_scripts_counts_frame_scripts() {
+        let mut doc = crate::doc::tests::as3_doc();
+        assert_eq!(strip_scripts(&mut doc), 2);
+        assert_eq!(strip_scripts(&mut doc), 0);
     }
 
     #[test]

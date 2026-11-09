@@ -1,5 +1,6 @@
 //! A small hand-written argument parser: positional arguments plus
-//! `--flag`, `--option value` and `--option=value`, and frame lists.
+//! `--flag`, `--option value` and `--option=value` (some options may be
+//! repeated), frame lists and clicks.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -16,6 +17,7 @@ pub const MAX_FRAME: u32 = 100_000;
 pub struct Args {
     positional: Vec<OsString>,
     options: BTreeMap<String, Option<String>>,
+    repeated: BTreeMap<String, Vec<String>>,
 }
 
 impl Args {
@@ -24,6 +26,18 @@ impl Args {
     /// Anything else starting with `--` is an error, and so is a repeated
     /// option. `--` ends option parsing.
     pub fn parse(raw: &[OsString], switches: &[&str], valued: &[&str]) -> Result<Self> {
+        Self::parse_repeatable(raw, switches, valued, &[])
+    }
+
+    /// Like [`parse`](Args::parse), plus `repeatable` options, which take a
+    /// value and may be given any number of times (see
+    /// [`values`](Args::values)).
+    pub fn parse_repeatable(
+        raw: &[OsString],
+        switches: &[&str],
+        valued: &[&str],
+        repeatable: &[&str],
+    ) -> Result<Self> {
         let mut out = Args::default();
         let mut iter = raw.iter();
         let mut only_positional = false;
@@ -45,6 +59,18 @@ impl Args {
                 None => (flag, None),
             };
             let name = name.trim_start_matches("--");
+            if repeatable.contains(&name) {
+                let value = match inline {
+                    Some(v) => v,
+                    None => iter
+                        .next()
+                        .and_then(|v| v.to_str())
+                        .map(str::to_owned)
+                        .ok_or_else(|| CliError::Usage(format!("--{name} needs a value")))?,
+                };
+                out.repeated.entry(name.to_owned()).or_default().push(value);
+                continue;
+            }
             let value = if switches.contains(&name) {
                 if inline.is_some() {
                     return Err(CliError::Usage(format!("--{name} takes no value")));
@@ -78,6 +104,11 @@ impl Args {
     /// The value of the option `name`, if given.
     pub fn value(&self, name: &str) -> Option<&str> {
         self.options.get(name).and_then(|v| v.as_deref())
+    }
+
+    /// Every value of the repeatable option `name`, in the order given.
+    pub fn values(&self, name: &str) -> &[String] {
+        self.repeated.get(name).map_or(&[], Vec::as_slice)
     }
 
     /// The positional arguments as paths; exactly `names.len()` of them
@@ -172,6 +203,42 @@ impl FrameSpec {
     }
 }
 
+/// Parses a click, `<frame>:<x>,<y>`: the 1-based frame it comes after and
+/// a stage position in pixels (`12:640,300`, `3:10.5,20`).
+pub fn parse_click(text: &str) -> Result<jazari_preview::Click> {
+    let bad = |why: &str| CliError::Usage(format!("bad click {text:?}: {why}"));
+    let (frame, position) = text
+        .split_once(':')
+        .ok_or_else(|| bad("expected <frame>:<x>,<y>"))?;
+    let (x, y) = position
+        .split_once(',')
+        .ok_or_else(|| bad("expected <frame>:<x>,<y>"))?;
+    let frame: u32 = frame
+        .trim()
+        .parse()
+        .map_err(|_| bad(&format!("{:?} is not a frame number", frame.trim())))?;
+    if frame == 0 {
+        return Err(bad("frames are numbered from 1"));
+    }
+    if frame > MAX_FRAME {
+        return Err(bad(&format!(
+            "frame {frame} is above the limit of {MAX_FRAME}"
+        )));
+    }
+    let coordinate = |s: &str| -> Result<f64> {
+        s.trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite())
+            .ok_or_else(|| bad(&format!("{:?} is not a stage coordinate", s.trim())))
+    };
+    Ok(jazari_preview::Click {
+        frame,
+        x: coordinate(x)?,
+        y: coordinate(y)?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -204,6 +271,45 @@ mod tests {
         let a = Args::parse(&os(&["--", "--stage"]), &["stage"], &[]).unwrap();
         assert!(!a.has("stage"));
         assert_eq!(a.paths(&["x"]).unwrap()[0], PathBuf::from("--stage"));
+    }
+
+    #[test]
+    fn repeatable_options_collect_every_value() {
+        let a = Args::parse_repeatable(
+            &os(&["in.swf", "--click", "2:1,2", "--click=5:3.5,-4", "--log"]),
+            &["log"],
+            &[],
+            &["click"],
+        )
+        .unwrap();
+        assert_eq!(a.values("click"), ["2:1,2", "5:3.5,-4"]);
+        assert!(a.values("other").is_empty());
+        assert!(a.has("log"));
+        assert!(!a.has("click"));
+        assert!(Args::parse_repeatable(&os(&["--click"]), &[], &[], &["click"]).is_err());
+        // Not repeatable unless asked for.
+        assert!(Args::parse(&os(&["--click", "1:1,1"]), &[], &[]).is_err());
+    }
+
+    #[test]
+    fn clicks() {
+        let c = parse_click("12:640,300").unwrap();
+        assert_eq!((c.frame, c.x, c.y), (12, 640.0, 300.0));
+        let c = parse_click(" 3 : 10.5 , -2 ").unwrap();
+        assert_eq!((c.frame, c.x, c.y), (3, 10.5, -2.0));
+        for bad in [
+            "",
+            "12",
+            "12:640",
+            "0:1,1",
+            "x:1,1",
+            "1:a,1",
+            "1:1,inf",
+            "1:NaN,2",
+            "200000:1,1",
+        ] {
+            assert!(parse_click(bad).is_err(), "{bad:?}");
+        }
     }
 
     #[test]

@@ -1,0 +1,11 @@
+# A scaled property updated by the last statement of a script with no
+# ";" after it: the operator is the last token before the end of the
+# script, not the (empty) end-of-script token.
+--- document
+symbol Hint movieclip 1
+instance root 1-10 hint movieclip Hint
+--- as3 root 1
+hint.alpha++
+--- as2
+hint._alpha += 100;
+--- diagnostics

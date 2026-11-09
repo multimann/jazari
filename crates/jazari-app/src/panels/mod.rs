@@ -2,6 +2,7 @@
 //! from the [`Workspace`](crate::workspace::Workspace).
 
 pub mod actions;
+pub mod actions_as3;
 pub mod library;
 pub mod output;
 pub mod properties;

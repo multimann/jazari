@@ -1,0 +1,11 @@
+defaults 0 NaN null false null undefined null
+int division 3 -3
+int stores 9
+wrapped -1294967296 -2 12 1
+limit 10
+sum 5 4
+booleans false true false true
+pass 1 1
+pass 2 1
+pass 3 1
+done after 3 passes

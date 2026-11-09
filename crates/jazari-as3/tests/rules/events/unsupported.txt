@@ -1,0 +1,28 @@
+# Events of later tiers, the stage, event types by expression, capture.
+--- document
+symbol Card movieclip 1
+instance root 1-10 card movieclip Card
+--- as3 root 1
+card.addEventListener(MouseEvent.DOUBLE_CLICK, f);
+addEventListener(Event.ENTER_FRAME, f);
+stage.addEventListener(KeyboardEvent.KEY_DOWN, f);
+card.addEventListener(kind, f);
+card.addEventListener("clik", f);
+card.addEventListener(MouseEvent.CLICK, f, true);
+function f(e):void {}
+--- as2
+card.addEventListener(MouseEvent.DOUBLE_CLICK, f);
+addEventListener(Event.ENTER_FRAME, f);
+stage.addEventListener(KeyboardEvent.KEY_DOWN, f);
+card.addEventListener(kind, f);
+card.addEventListener("clik", f);
+card.addEventListener(MouseEvent.CLICK, f, true);
+function f(e) {}
+--- diagnostics
+1:23 error as3-unsupported
+2:18 error as3-unsupported
+3:1 error as3-unsupported
+3:24 error as3-unsupported
+4:23 error as3-unsupported
+5:23 error as3-unsupported
+6:44 error as3-unsupported

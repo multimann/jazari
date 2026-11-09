@@ -9,8 +9,10 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
+use jazari_as2::LineIndex;
+use jazari_as3::{Code, Lowered};
 use jazari_preview::{Descriptors, LogKind, LogLine, PreviewPlayer, RenderMode};
-use jazari_publish::Diagnostic;
+use jazari_publish::{Diagnostic, Origin};
 
 use crate::dialogs::{DialogPurpose, Dialogs};
 use crate::doc::{DocLocation, OpenDoc, TimelineRef};
@@ -98,6 +100,18 @@ pub struct MovieView {
     pub last_tick: Option<Instant>,
 }
 
+/// What the Actions panel shows of an ActionScript 3 document's script.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CodeView {
+    /// The ActionScript 3 text, as written.
+    #[default]
+    As3,
+    /// The ActionScript 2 it is translated to.
+    As2,
+    /// Both, line for line.
+    SideBySide,
+}
+
 /// Enter-playback of the shown timeline.
 #[derive(Debug, Clone, Copy)]
 pub struct Playback {
@@ -119,6 +133,8 @@ pub struct DevOptions {
     pub open_menu: Option<String>,
     /// Publish to this file once the startup document is open.
     pub publish_to: Option<PathBuf>,
+    /// The Actions panel's first view of ActionScript 3 scripts.
+    pub actions_view: Option<CodeView>,
 }
 
 /// The application state shared by the panels.
@@ -149,6 +165,11 @@ pub struct Workspace {
     pub selected_item: Option<String>,
     /// Line of the Actions panel to highlight (1-based).
     pub highlight_line: Option<u32>,
+    /// What the Actions panel shows of ActionScript 3 scripts; kept for
+    /// the session.
+    pub actions_view: CodeView,
+    /// The text of the Output entry to point at (from the Actions panel).
+    pub output_focus: Option<String>,
     /// Enter-playback, while it runs.
     pub playback: Option<Playback>,
     /// The stage view.
@@ -175,6 +196,8 @@ pub struct Workspace {
     pub pending_frame: Option<u32>,
     /// The layer (1-based index or name) to select with `pending_frame`.
     pub pending_layer: Option<String>,
+    /// The script line to highlight with `pending_frame`.
+    pub pending_line: Option<u32>,
     stage_log: (Sender<LogLine>, Receiver<LogLine>),
     movie_log: (Sender<LogLine>, Receiver<LogLine>),
     ctx: egui::Context,
@@ -203,6 +226,8 @@ impl Workspace {
             selected_frame: None,
             selected_item: None,
             highlight_line: None,
+            actions_view: dev.actions_view.unwrap_or_default(),
+            output_focus: None,
             playback: None,
             stage: StageView {
                 player: None,
@@ -225,6 +250,7 @@ impl Workspace {
             dev,
             pending_frame: None,
             pending_layer: None,
+            pending_line: None,
             stage_log: mpsc::channel(),
             movie_log: mpsc::channel(),
             ctx,
@@ -269,6 +295,7 @@ impl Workspace {
         self.selected_frame = None;
         self.selected_item = None;
         self.highlight_line = None;
+        self.output_focus = None;
         self.playback = None;
         self.stage.player = None;
         self.stage.status = StageStatus::Empty;
@@ -371,6 +398,7 @@ impl Workspace {
             report,
             fonts,
             compiler,
+            as3,
             stage,
         } = opened;
         let mut open = OpenDoc {
@@ -379,6 +407,7 @@ impl Workspace {
             report,
             fonts,
             compiler,
+            as3,
             frame_map: Vec::new(),
             generation: self.generation,
         };
@@ -408,6 +437,18 @@ impl Workspace {
             .collect();
         for w in warnings {
             self.output.push(w);
+        }
+        // The translation is made once, at open: its diagnostics are
+        // reported here, once, and never by the builds.
+        if let Some(lowered) = &open.as3 {
+            let entries: Vec<Entry> = lowered
+                .diagnostics
+                .iter()
+                .map(|d| as3_entry(&open, lowered, d))
+                .collect();
+            for e in entries {
+                self.output.push(e);
+            }
         }
         if let PublishOutcome::Finished(out) = &stage {
             open.set_stage_output(out);
@@ -576,6 +617,34 @@ impl Workspace {
             .at(location)
     }
 
+    /// Points the Output panel at the entry of a translator diagnostic
+    /// (located at `origin`, `line`, `column` and saying `message`) and
+    /// brings the panel to the front. A warning reported once for the whole
+    /// document is found by its message. Returns whether there was one.
+    pub fn focus_as3_output(
+        &mut self,
+        origin: &Origin,
+        line: u32,
+        column: u32,
+        message: &str,
+    ) -> bool {
+        let location = self
+            .doc
+            .as_ref()
+            .and_then(|doc| doc.locate_origin(origin, line, column));
+        let says = |e: &Entry| e.summary.as_deref().is_some_and(|s| s.starts_with(message));
+        let entry = self
+            .output
+            .find(Source::As3, |e| e.location == location && says(e))
+            .or_else(|| self.output.find(Source::As3, says));
+        let Some(text) = entry.map(|e| e.text.clone()) else {
+            return false;
+        };
+        self.output_focus = Some(text);
+        self.focus_request = Some(Tab::Output);
+        true
+    }
+
     /// Moves player output into the Output panel.
     fn drain_player_logs(&mut self) {
         let lines: Vec<(Source, LogLine)> = self
@@ -620,13 +689,14 @@ impl Workspace {
         };
         self.movie.player = None;
         self.movie.status = MovieStatus::Publishing;
-        let (d, f, c, g) = (
+        let (d, a, f, c, g) = (
             Arc::clone(&doc.doc),
+            doc.as3.clone(),
             Arc::clone(&doc.fonts),
             Arc::clone(&doc.compiler),
             doc.generation,
         );
-        self.jobs.publish(g, d, f, c, Purpose::TestMovie);
+        self.jobs.publish(g, d, a, f, c, Purpose::TestMovie);
     }
 
     fn start_movie(&mut self, swf: Vec<u8>, source: String) {
@@ -653,15 +723,16 @@ impl Workspace {
         let Some(doc) = &self.doc else {
             return;
         };
-        let (d, f, c, g) = (
+        let (d, a, f, c, g) = (
             Arc::clone(&doc.doc),
+            doc.as3.clone(),
             Arc::clone(&doc.fonts),
             Arc::clone(&doc.compiler),
             doc.generation,
         );
         self.stage.player = None;
         self.stage.status = StageStatus::Building;
-        self.jobs.publish(g, d, f, c, Purpose::Stage);
+        self.jobs.publish(g, d, a, f, c, Purpose::Stage);
     }
 
     /// Publishes the release build to `path`.
@@ -669,8 +740,9 @@ impl Workspace {
         let Some(doc) = &self.doc else {
             return;
         };
-        let (d, f, c, g) = (
+        let (d, a, f, c, g) = (
             Arc::clone(&doc.doc),
+            doc.as3.clone(),
             Arc::clone(&doc.fonts),
             Arc::clone(&doc.compiler),
             doc.generation,
@@ -680,7 +752,7 @@ impl Workspace {
             Source::Publish,
             tr!("output.publishing", path = path.display()),
         );
-        self.jobs.publish(g, d, f, c, Purpose::File(path));
+        self.jobs.publish(g, d, a, f, c, Purpose::File(path));
     }
 
     /// The file name File › Publish… suggests.
@@ -847,6 +919,10 @@ impl Workspace {
             Some(l) => self.select_cell(l, frame),
             None => self.set_frame(frame),
         }
+        if let Some(line) = self.pending_line.take() {
+            self.highlight_line = Some(line);
+            self.focus_request = Some(Tab::Actions);
+        }
     }
 
     // ----- Playback ------------------------------------------------------
@@ -906,6 +982,38 @@ impl Workspace {
     }
 }
 
+/// The Output entry of a translator diagnostic: located at its AS3 line,
+/// with its code when it belongs to a script.
+fn as3_entry(open: &OpenDoc, lowered: &Lowered, d: &Diagnostic) -> Entry {
+    let level = match d.severity {
+        jazari_publish::Severity::Info => Level::Info,
+        jazari_publish::Severity::Warning => Level::Warning,
+        jazari_publish::Severity::Error => Level::Error,
+    };
+    let text = match as3_code(lowered, d) {
+        Some(code) => format!("{d} [{code}]"),
+        None => d.to_string(),
+    };
+    Entry::new(level, Source::As3, text)
+        .grouped(d.message.clone())
+        .at(open.locate_origin(&d.origin, d.line, d.column))
+}
+
+/// The code of a script's diagnostic: the translation at the same origin
+/// holds it at the same position, with the same message (a warning grouped
+/// for the document has a count appended).
+fn as3_code(lowered: &Lowered, d: &Diagnostic) -> Option<Code> {
+    let t = lowered.translations.iter().find(|t| t.origin == d.origin)?;
+    let index = LineIndex::new(&t.as3);
+    t.diagnostics
+        .iter()
+        .find(|a| {
+            index.position(a.span.start) == (d.line, d.column)
+                && d.message.starts_with(&a.full_message())
+        })
+        .map(|a| a.code)
+}
+
 #[cfg(test)]
 mod tests {
     //! The workspace without a window: egui's context runs headless, and with
@@ -946,8 +1054,87 @@ mod tests {
             report: ImportReport::new(),
             fonts: Arc::new(FontLibrary::embedded_only()),
             compiler: Arc::new(Compiler::new(CompilerOptions::default())),
+            as3: None,
             stage,
         }
+    }
+
+    #[test]
+    fn translator_diagnostics_are_reported_once_and_point_at_as3_lines() {
+        let mut ws = workspace("ws-as3");
+        let doc = crate::doc::tests::as3_doc();
+        let lowered = jazari_as3::lower_document(&doc);
+        let opened = OpenedDoc {
+            doc: Arc::new(doc),
+            as3: Some(Arc::new(lowered)),
+            ..opened(PublishOutcome::Panicked("x".into()))
+        };
+        ws.install(PathBuf::from("/docs/as3"), opened, Duration::ZERO);
+        let as3: Vec<&Entry> = ws
+            .output
+            .iter()
+            .filter(|e| e.source == Source::As3)
+            .collect();
+        assert!(
+            as3[0].level == Level::Error && as3[0].text.contains("1 of 2 frame scripts"),
+            "the summary first: {:?}",
+            as3[0]
+        );
+        let error = as3
+            .iter()
+            .find(|e| e.text.ends_with("[as3-unsupported]"))
+            .map(|e| (*e).clone())
+            .expect("the tier-2 call, with its code");
+        assert_eq!(error.level, Level::Error);
+        let located = error.location.clone().expect("located");
+        assert_eq!(
+            (
+                located.timeline.clone(),
+                located.layer,
+                located.frame,
+                located.line,
+                located.column
+            ),
+            (Some(TimelineRef::Scene(0)), Some(0), Some(5), 2, 9)
+        );
+        ws.select_location(&located);
+        assert_eq!(
+            (ws.view.clone(), ws.selected_frame),
+            (TimelineRef::Scene(0), Some(5))
+        );
+        assert_eq!(ws.highlight_line, Some(2));
+
+        // From the Actions panel: the same diagnostic finds its row.
+        let t = ws
+            .doc
+            .as_ref()
+            .and_then(|d| d.translation(&TimelineRef::Scene(0), 0, 5))
+            .cloned()
+            .expect("translation");
+        let a = t
+            .diagnostics
+            .iter()
+            .find(|a| a.code == Code::Unsupported)
+            .expect("error");
+        assert!(ws.focus_as3_output(&t.origin, 2, 9, &a.full_message()));
+        assert_eq!(ws.output_focus.as_deref(), Some(error.text.as_str()));
+        assert_eq!(ws.focus_request, Some(Tab::Output));
+        assert!(!ws.focus_as3_output(&t.origin, 2, 9, "no such message"));
+
+        // A Test Movie build adds its own diagnostics, never the
+        // translator's again.
+        let before = ws.output.iter().filter(|e| e.source == Source::As3).count();
+        ws.published(
+            Purpose::TestMovie,
+            PublishOutcome::Finished(PublishOutput::default()),
+            None,
+            Duration::ZERO,
+        );
+        assert_eq!(
+            ws.output.iter().filter(|e| e.source == Source::As3).count(),
+            before
+        );
+        let _ = std::fs::remove_dir_all(&ws.data.dir);
     }
 
     #[test]
@@ -1081,6 +1268,7 @@ mod tests {
         let mut ws = workspace("ws-startup");
         ws.pending_frame = Some(4);
         ws.pending_layer = Some("art".into());
+        ws.pending_line = Some(7);
         ws.install(
             PathBuf::from("/docs/sample"),
             opened(PublishOutcome::Panicked("x".into())),
@@ -1088,7 +1276,9 @@ mod tests {
         );
         assert_eq!(ws.selected_layer, Some(1));
         assert_eq!((ws.frame, ws.selected_frame), (3, Some(3)));
+        assert_eq!(ws.highlight_line, Some(7));
         assert!(ws.pending_frame.is_none() && ws.pending_layer.is_none());
+        assert!(ws.pending_line.is_none());
         assert_eq!(ws.publish_name(), "sample.swf");
         ws.close();
         assert!(ws.doc.is_none());

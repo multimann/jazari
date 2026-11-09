@@ -1,0 +1,26 @@
+# enabled: AS3 keeps calling the listeners of a disabled button or clip,
+# AS2 calls no handler of a disabled one, so the runtime keeps the AS3
+# value and AS2's enabled stays on while there are listeners. A button
+# with listeners then still shows its over and down states (a warning).
+--- document
+symbol Btn button 4
+symbol Box movieclip 1
+instance root 1-10 offBtn button Btn
+instance root 1-10 box movieclip Box
+instance root 1-10 quiet button Btn
+--- as3 root 1
+offBtn.addEventListener(MouseEvent.CLICK, f);
+box.addEventListener(MouseEvent.CLICK, f);
+offBtn.enabled = false;
+box.enabled = !box.enabled;
+quiet.enabled = false;
+function f(e:MouseEvent):void { trace(e.currentTarget.enabled); enabled = false; }
+--- as2
+jazari.as3.Runtime.listen(this, offBtn, "click", f, "f");
+jazari.as3.Runtime.listen(this, box, "click", f, "f");
+jazari.as3.Runtime.enabled(offBtn, false);
+jazari.as3.Runtime.enabled(box, !jazari.as3.Runtime.isEnabled(box));
+jazari.as3.Runtime.enabled(quiet, false);
+function f(e) { trace(jazari.as3.Runtime.isEnabled(e.currentTarget)); jazari.as3.Runtime.enabled(this, false); }
+--- diagnostics
+3:8 warning as3-approx-event

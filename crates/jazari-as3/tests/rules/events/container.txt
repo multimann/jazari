@@ -1,0 +1,16 @@
+# Listeners on a container and on one of its children: AS3 bubbling has
+# no AS2 equivalent.
+--- document
+symbol Card movieclip 1
+symbol Spot movieclip 1
+instance Card 1-1 spot movieclip Spot
+instance root 1-10 card movieclip Card
+script Card 1: spot.addEventListener(MouseEvent.CLICK, g);\nfunction g(e):void {}
+--- as3 root 1
+card.addEventListener(MouseEvent.CLICK, f);
+function f(e):void {}
+--- as2
+jazari.as3.Runtime.listen(this, card, "click", f, "f");
+function f(e) {}
+--- diagnostics
+1:1 error as3-container-listener

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DOMDocument xmlns="http://ns.adobe.com/xfl/2008/" width="400" height="300" frameRate="12" backgroundColor="#FFFFFF" xflVersion="2.0">
+  <symbols>
+    <Include href="Props Button.xml"/>
+    <Include href="Box.xml"/>
+  </symbols>
+  <timelines>
+    <DOMTimeline name="Scene 1">
+      <layers>
+        <DOMLayer name="actions">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[import flash.events.MouseEvent;
+
+stop();
+trace("start", box.x, box.y, box.visible, box.alpha, box.rotation, box.scaleX);
+box.x = 150.5;
+box.y -= 20;
+trace("moved", box.x, box.y);
+box.alpha = 0.33;
+trace("alpha", box.alpha);
+box.alpha += 0.25;
+trace("alpha", box.alpha);
+box.scaleX = 1.5;
+trace("scale", box.scaleX, box.width, box.height);
+box.rotation = 270;
+trace("rotation", box.rotation);
+box.visible = false;
+trace("visible", box.visible);
+fadeBtn.addEventListener(MouseEvent.CLICK, fade);
+
+function fade(e:MouseEvent):void {
+	e.currentTarget.alpha = 0.5;
+	trace(e.type, e.target.name, e.currentTarget.alpha);
+	box.visible = true;
+	box.x += 10;
+	trace("box", box.visible, box.x);
+}]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+        <DOMLayer name="box">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <elements>
+                <DOMSymbolInstance libraryItemName="Box" name="box">
+                  <matrix><Matrix tx="100" ty="100"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+              </elements>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+        <DOMLayer name="buttons">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <elements>
+                <DOMSymbolInstance libraryItemName="Props Button" symbolType="button" name="fadeBtn">
+                  <matrix><Matrix tx="10" ty="10"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+              </elements>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+      </layers>
+    </DOMTimeline>
+  </timelines>
+</DOMDocument>

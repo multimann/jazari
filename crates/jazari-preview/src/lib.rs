@@ -7,7 +7,9 @@
 //! - [`OffscreenRenderer`] and [`render_offscreen`] render frames to images on
 //!   a private software device (WARP on Windows, lavapipe or llvmpipe on
 //!   Linux), for the CLI and golden tests. [`run_headless`] runs a movie with
-//!   no renderer at all, to collect its `trace()` output.
+//!   no renderer at all, to collect its `trace()` output. Both can inject
+//!   mouse clicks at stage coordinates and record the root timeline's frame
+//!   after every step ([`RunInput`], [`RunStep`], [`run_headless_with`]).
 //! - [`wgpu_setup`] and [`descriptors_from`] create eframe's device the way
 //!   Ruffle needs it and share it with every player.
 //!
@@ -33,7 +35,10 @@ pub use device::{
 };
 pub use error::PreviewError;
 pub use fonts::ARABIC_DEVICE_FONT;
-pub use offscreen::{OffscreenOutput, OffscreenRenderer, render_offscreen, run_headless};
+pub use offscreen::{
+    Click, HeadlessOutput, OffscreenOutput, OffscreenRenderer, RunInput, RunStep, StepKind,
+    render_offscreen, run_headless, run_headless_with,
+};
 pub use player::{GOTO_CALLBACK, PlayerSettings, PlayerStatus, PreviewPlayer};
 
 /// Ruffle's bundle of wgpu objects (instance, adapter, device, queue and

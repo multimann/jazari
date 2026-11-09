@@ -1,0 +1,19 @@
+# Read-only and odd stores.
+--- document
+symbol Ball movieclip 1
+instance root 1-10 ball movieclip Ball
+--- as3 root 1
+ball.mouseX = 3;
+ball.alpha |= 1;
+ball.z = 4;
+var c = ball.alpha++;
+--- as2
+ball.mouseX = 3;
+ball._alpha |= 1;
+ball.z = 4;
+var c = ball.alpha++;
+--- diagnostics
+1:6 error as3-unsupported
+2:1 error as3-unsupported
+3:6 error as3-unsupported
+4:9 error as3-unsupported

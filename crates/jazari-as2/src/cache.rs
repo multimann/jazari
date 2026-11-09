@@ -1,10 +1,11 @@
 //! Cache of compiled scripts.
 //!
-//! The key is a SHA-256 of the compiler settings and the script text; an
-//! entry also remembers the hash of every file the compile read (`#include`
-//! and class files) and every `#include` file it did not find, and is used
-//! only while those files are unchanged (or still missing). Class files that
-//! did not exist at compile time are not tracked.
+//! The key is a SHA-256 of the compiler settings (virtual classes included)
+//! and the script text; an entry also remembers the hash of every file the
+//! compile read (`#include` and class files) and every `#include` file it
+//! did not find, and is used only while those files are unchanged (or still
+//! missing). Class files that did not exist at compile time are not
+//! tracked.
 
 use crate::backend::{Compiled, sha256};
 use crate::{CompilerOptions, SceneContext};
@@ -42,6 +43,11 @@ impl Cache {
             push_field(base.as_os_str().as_encoded_bytes());
         }
         push_field(options.legacy_encoding.as_deref().unwrap_or("").as_bytes());
+        for (name, text) in &options.virtual_classes {
+            push_field(name.as_bytes());
+            push_field(text.as_bytes());
+        }
+        push_field(b"|");
         if let Some(scenes) = scenes {
             push_field(&(scenes.current as u64).to_le_bytes());
             for (name, first) in &scenes.scenes {

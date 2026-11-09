@@ -1,0 +1,21 @@
+# Global functions of later tiers.
+--- as3 root 1
+var n = Number(field);
+var s = String(n);
+var i = parseInt(s);
+var t = getTimer();
+setTimeout(f, 100);
+function f() {}
+--- as2
+var n = Number(field);
+var s = String(n);
+var i = parseInt(s);
+var t = getTimer();
+setTimeout(f, 100);
+function f() {}
+--- diagnostics
+1:9 error as3-unsupported
+2:9 error as3-unsupported
+3:9 error as3-unsupported
+4:9 error as3-unsupported
+5:1 error as3-unsupported

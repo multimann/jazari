@@ -14,6 +14,8 @@ path = "src/main.rs"
 [dependencies]
 jazari-xfl = { workspace = true }
 jazari-as2 = { workspace = true }
+# Translates the frame scripts of ActionScript 3 documents at open.
+jazari-as3 = { workspace = true }
 jazari-text = { workspace = true }
 jazari-publish = { workspace = true }
 jazari-preview = { workspace = true }

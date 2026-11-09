@@ -1,0 +1,17 @@
+# A symbol listens on the root and on its own child: the root contains
+# the child.
+--- document
+symbol Card movieclip 1
+instance Card 1-1 spot button Btn
+symbol Btn button 1
+instance root 1-10 card movieclip Card
+--- as3 Card 1
+MovieClip(root).addEventListener(MouseEvent.CLICK, f);
+spot.addEventListener(MouseEvent.CLICK, f);
+function f(e):void {}
+--- as2
+jazari.as3.Runtime.listen(this, _root, "click", f, "f");
+jazari.as3.Runtime.listen(this, spot, "click", f, "f");
+function f(e) {}
+--- diagnostics
+1:1 error as3-container-listener

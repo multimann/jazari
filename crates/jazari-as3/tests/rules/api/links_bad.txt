@@ -1,0 +1,12 @@
+# URLRequest.method and data are tier 3.
+--- as3 root 1
+var r:URLRequest = new URLRequest("form.php");
+r.method = "POST";
+navigateToURL(r, "_blank", 3);
+--- as2
+var r = {url: "form.php"};
+r.method = "POST";
+navigateToURL(r, "_blank", 3);
+--- diagnostics
+2:3 error as3-unsupported
+3:1 error as3-unsupported

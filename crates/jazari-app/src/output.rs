@@ -34,6 +34,8 @@ pub enum Source {
     Import,
     /// The AS2 compiler and the publisher.
     Publish,
+    /// The translator of an ActionScript 3 document's frame scripts.
+    As3,
     /// The stage view's player.
     Stage,
     /// The Test Movie player.
@@ -180,6 +182,32 @@ impl OutputLog {
     pub fn count(&self, level: Level) -> usize {
         self.entries.iter().filter(|e| e.level == level).count()
     }
+
+    /// The newest entry from `source` that `matches`, so a panel can point
+    /// at it ([`Workspace::output_focus`]).
+    ///
+    /// [`Workspace::output_focus`]: crate::workspace::Workspace::output_focus
+    pub fn find(&self, source: Source, matches: impl Fn(&Entry) -> bool) -> Option<&Entry> {
+        self.entries
+            .iter()
+            .rev()
+            .find(|e| e.source == source && matches(e))
+    }
+}
+
+/// The row of `rows` that shows the entry whose text is `focus`: the entry
+/// itself, or its group when the group is collapsed.
+pub fn focused_row(log: &OutputLog, rows: &[Row], focus: &str) -> Option<usize> {
+    let is_focus = |i: usize| log.get(i).is_some_and(|e| e.text == focus);
+    rows.iter().position(|row| match row {
+        Row::Entry(i) | Row::Member(i) => is_focus(*i),
+        Row::Group(members) => {
+            members.iter().any(|&i| is_focus(i))
+                && !rows
+                    .iter()
+                    .any(|r| matches!(r, Row::Member(m) if is_focus(*m)))
+        }
+    })
 }
 
 /// One row of the Output panel.
@@ -319,6 +347,28 @@ mod tests {
             rows(&log, &[0, 1], false, |_| true),
             [Row::Entry(0), Row::Entry(1)]
         );
+    }
+
+    #[test]
+    fn the_focused_entry_is_found_alone_in_its_group_or_as_a_member() {
+        let mut log = OutputLog::default();
+        let err = |text: &str| Entry::new(Level::Error, Source::As3, text).grouped("tier 2");
+        log.push(err("a: tier 2")); // 0
+        log.push(Entry::new(Level::Info, Source::As3, "summary")); // 1
+        log.push(err("b: tier 2")); // 2
+        let all: Vec<usize> = (0..log.len()).collect();
+        let collapsed = rows(&log, &all, true, |_| false);
+        assert_eq!(focused_row(&log, &collapsed, "summary"), Some(1));
+        assert_eq!(focused_row(&log, &collapsed, "b: tier 2"), Some(0));
+        let expanded = rows(&log, &all, true, |_| true);
+        assert_eq!(focused_row(&log, &expanded, "b: tier 2"), Some(2));
+        assert_eq!(focused_row(&log, &expanded, "nothing"), None);
+        assert_eq!(
+            log.find(Source::As3, |e| e.text.starts_with('a'))
+                .map(|e| e.text.as_str()),
+            Some("a: tier 2")
+        );
+        assert!(log.find(Source::Publish, |_| true).is_none());
     }
 
     #[test]

@@ -1,0 +1,12 @@
+# currentFrame on a symbol timeline, and the root's from a symbol placed
+# in one scene.
+--- document
+scene Scene 1 10
+scene Quiz 5
+symbol Door movieclip 3
+instance root 11-15 door movieclip Door
+--- as3 Door 1
+trace(currentFrame, MovieClip(root).currentFrame);
+--- as2
+trace(_currentframe + " " + (_root._currentframe - 10));
+--- diagnostics

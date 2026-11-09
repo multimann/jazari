@@ -104,16 +104,18 @@ fn main() -> ExitCode {
 /// Runs eframe once in `startup.mode`.
 fn run(startup: Startup) -> eframe::Result {
     let automatic = startup.args.screenshot.is_some();
+    let (width, height) = startup.args.window_size.unwrap_or((1280.0, 800.0));
     let mut options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(tr!("app.name"))
             .with_app_id(APP_ID)
-            .with_inner_size([1280.0, 800.0])
+            .with_inner_size([width, height])
             .with_min_inner_size([640.0, 400.0])
             .with_drag_and_drop(true),
         persistence_path: Some(startup.data.ui_state_file()),
-        // Automatic screenshots always use the default window size.
-        persist_window: !automatic,
+        // Automatic screenshots always use the default (or the asked) window
+        // size.
+        persist_window: !automatic && startup.args.window_size.is_none(),
         ..Default::default()
     };
     // Only the device setup changes; eframe's other wgpu defaults (the

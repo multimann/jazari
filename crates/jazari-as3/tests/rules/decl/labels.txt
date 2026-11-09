@@ -1,0 +1,16 @@
+# Statement labels do not exist in AS2: tier 3.
+--- as3 root 1
+outer: for (var i = 0; i < 3; i++) {
+	for (var j = 0; j < 3; j++) {
+		if (j == 1) continue outer;
+	}
+}
+--- as2
+outer: for (var i = 0; i < 3; i++) {
+	for (var j = 0; j < 3; j++) {
+		if (j == 1) continue outer;
+	}
+}
+--- diagnostics
+1:1 error as3-unsupported
+3:24 error as3-unsupported

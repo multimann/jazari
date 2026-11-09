@@ -1,0 +1,15 @@
+# A clip that listens on itself, bare and through this.
+--- document
+symbol Card movieclip 2
+instance root 1-10 card movieclip Card
+--- as3 Card 1
+addEventListener(MouseEvent.CLICK, flip);
+this.addEventListener(MouseEvent.ROLL_OVER, flip);
+buttonMode = true;
+function flip(e:MouseEvent):void { nextFrame(); }
+--- as2
+jazari.as3.Runtime.listen(this, this, "click", flip, "flip");
+jazari.as3.Runtime.listen(this, this, "rollOver", flip, "flip");
+jazari.as3.Runtime.buttonMode(this, true);
+function flip(e) { nextFrame(); }
+--- diagnostics

@@ -1,0 +1,22 @@
+# Casts are dropped: MovieClip(x), SimpleButton(x), Object(x), x as T.
+--- document
+instance root 1-10 door movieclip Door
+instance root 1-10 okBtn button Btn
+symbol Door movieclip 5
+symbol Btn button 4
+strict off
+--- as3 root 1
+MovieClip(door).play();
+SimpleButton(okBtn).enabled = false;
+var o = Object(door);
+var m = door as MovieClip;
+(door as MovieClip).stop();
+MovieClip(a || b).stop();
+--- as2
+door.play();
+jazari.as3.Runtime.enabled(okBtn, false);
+var o = door;
+var m = door;
+(door).stop();
+(a || b).stop();
+--- diagnostics

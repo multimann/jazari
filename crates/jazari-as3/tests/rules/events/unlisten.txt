@@ -1,0 +1,15 @@
+# removeEventListener with a named function, and with a function
+# expression (which removes nothing).
+--- document
+symbol Btn button 4
+instance root 1-10 okBtn button Btn
+--- as3 root 1
+okBtn.removeEventListener(MouseEvent.CLICK, onOk);
+okBtn.removeEventListener("click", function (e) {});
+function onOk(e:MouseEvent):void {}
+--- as2
+jazari.as3.Runtime.unlisten(this, okBtn, "click", onOk, "onOk");
+okBtn.removeEventListener("click", function (e) {});
+function onOk(e) {}
+--- diagnostics
+2:36 error as3-anon-remove

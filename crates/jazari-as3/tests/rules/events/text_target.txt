@@ -1,0 +1,12 @@
+# Mouse listeners on a text field: an AS2 text field has no mouse
+# handlers, so they would never run.
+--- document
+instance root 1-10 label_txt text
+--- as3 root 1
+label_txt.addEventListener(MouseEvent.CLICK, f);
+function f(e):void {}
+--- as2
+label_txt.addEventListener(MouseEvent.CLICK, f);
+function f(e) {}
+--- diagnostics
+1:1 error as3-unsupported

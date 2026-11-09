@@ -343,6 +343,13 @@ impl<'a> Provider<'a> {
         }
     }
 
+    /// The source of the virtual class that `path` (`a/b/C.as`) names, if
+    /// [`CompilerOptions::virtual_classes`] has one.
+    fn virtual_class(&self, path: &str) -> Option<&'a str> {
+        let fqn = path.strip_suffix(".as")?.replace(['/', '\\'], ".");
+        self.options.virtual_classes.get(&fqn).map(String::as_str)
+    }
+
     fn find_class_file(&self, path: &str) -> Option<PathBuf> {
         if !path.ends_with(".as") {
             return None;
@@ -512,24 +519,31 @@ impl SourceProvider for ByRef<'_, '_> {
             panic!("test panic inside Rascal's build");
         }
         let is_class = provider.class_files.borrow().contains(path);
-        let file = if is_class {
-            provider.find_class_file(path)
-        } else {
-            provider.find_include(path)
+        // A virtual class wins over a file of the same name on a class path.
+        let (text, dependency) = match is_class.then(|| provider.virtual_class(path)).flatten() {
+            Some(text) => (text.to_owned(), None),
+            None => {
+                let file = if is_class {
+                    provider.find_class_file(path)
+                } else {
+                    provider.find_include(path)
+                };
+                let Some(file) = file else {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::NotFound,
+                        "File not found",
+                    ));
+                };
+                let (text, dependency) = provider.read(&file)?;
+                (text, Some(dependency))
+            }
         };
-        let Some(file) = file else {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                "File not found",
-            ));
-        };
-        let (text, dependency) = provider.read(&file)?;
         let text = prepare_for_rascal(strip_bom(&text)).into_owned();
         provider.loaded.borrow_mut().insert(
             path.to_owned(),
             Loaded {
                 text: text.clone(),
-                dependency: Some(dependency),
+                dependency,
             },
         );
         if !is_class {
@@ -559,7 +573,7 @@ impl SourceProvider for ByRef<'_, '_> {
     fn is_file(&self, path: &str) -> bool {
         // Rascal asks only when probing for classes (`new a.b.C`, `import`,
         // type annotations, dotted paths).
-        let found = self.0.find_class_file(path).is_some();
+        let found = self.0.virtual_class(path).is_some() || self.0.find_class_file(path).is_some();
         if found {
             self.0.class_files.borrow_mut().insert(path.to_owned());
         }

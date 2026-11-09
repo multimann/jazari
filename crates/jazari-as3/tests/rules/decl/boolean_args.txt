@@ -1,0 +1,7 @@
+# Boolean() with two arguments: reported.
+--- as3 root 1
+var bad = Boolean(a, b);
+--- as2
+var bad = Boolean(a, b);
+--- diagnostics
+1:11 error as3-unsupported

@@ -1,0 +1,22 @@
+# mouseUp needs the press on the object in AS2; mouseOver/mouseOut on a
+# clip do not repeat between its children.
+--- document
+symbol Card movieclip 1
+symbol Btn button 4
+instance root 1-10 card movieclip Card
+instance root 1-10 okBtn button Btn
+--- as3 root 1
+card.addEventListener(MouseEvent.MOUSE_UP, up);
+card.addEventListener(MouseEvent.MOUSE_OVER, over);
+okBtn.addEventListener(MouseEvent.MOUSE_OUT, over);
+function up(e:MouseEvent):void {}
+function over(e:MouseEvent):void {}
+--- as2
+jazari.as3.Runtime.listen(this, card, "mouseUp", up, "up");
+jazari.as3.Runtime.listen(this, card, "mouseOver", over, "over");
+jazari.as3.Runtime.listen(this, okBtn, "mouseOut", over, "over");
+function up(e) {}
+function over(e) {}
+--- diagnostics
+1:23 warning as3-approx-event
+2:23 warning as3-approx-event

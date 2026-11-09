@@ -1,0 +1,17 @@
+# The root moved without a scene from a symbol placed in several scenes:
+# AS3 counts from the current scene, which is known only at run time.
+--- document
+scene Scene 1 10
+scene Quiz 5
+symbol Panel movieclip 3
+instance root 1-10 panel movieclip Panel
+instance root 11-15 panel2 movieclip Panel
+--- as3 Panel 1
+MovieClip(root).gotoAndStop(2);
+MovieClip(root).gotoAndStop(2, "Nope");
+--- as2
+_root.gotoAndStop(2);
+_root.gotoAndStop(2, "Nope");
+--- diagnostics
+1:1 error as3-unsupported
+2:32 error as3-unknown-scene

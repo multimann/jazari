@@ -1,0 +1,11 @@
+# new X(a).m() gets parentheses around the new (Rascal reads
+# new (X(a).m)()).
+--- as3 root 1
+var stamp = new Date().getTime();
+var when = new Date(2020, 1, 1);
+var list = new Array;
+--- as2
+var stamp = (new Date()).getTime();
+var when = new Date(2020, 1, 1);
+var list = new Array();
+--- diagnostics

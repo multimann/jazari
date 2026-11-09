@@ -1,0 +1,17 @@
+# int(x) becomes ((x) | 0); a literal is folded (AS3 wraps, Rascal would
+# saturate).
+--- as3 root 1
+var amount:Number = 7.5;
+var a = int(amount);
+var b = int(3.7);
+var c = int(3000000000);
+var d = int(-2.5);
+var e = int(amount + 1) * 2;
+--- as2
+var amount = 7.5;
+var a = ((amount) | 0);
+var b = 3;
+var c = (-1294967296);
+var d = (-2);
+var e = ((amount + 1) | 0) * 2;
+--- diagnostics

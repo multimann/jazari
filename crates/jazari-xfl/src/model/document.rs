@@ -47,6 +47,35 @@ impl Default for Document {
     }
 }
 
+impl Document {
+    /// The scenes as the published movie lays them out: each scene's
+    /// display name and its first root frame (0-based), in order. Scenes are
+    /// concatenated on the root timeline, each taking
+    /// [`Timeline::frame_count`] frames (an empty scene takes none and
+    /// starts where the next one does). A scene with a blank name is shown
+    /// as `Scene N` (1-based), as Flash does.
+    ///
+    /// This is the table scene gotos resolve against
+    /// (`jazari_as2::SceneContext::scenes` has the same shape).
+    pub fn scene_table(&self) -> Vec<(String, u32)> {
+        let mut first = 0u32;
+        self.scenes
+            .iter()
+            .enumerate()
+            .map(|(i, scene)| {
+                let name = if scene.name.trim().is_empty() {
+                    format!("Scene {}", i + 1)
+                } else {
+                    scene.name.clone()
+                };
+                let entry = (name, first);
+                first = first.saturating_add(scene.frame_count());
+                entry
+            })
+            .collect()
+    }
+}
+
 /// The document library.
 ///
 /// Keys are full library paths using `/` (`"folder/Name"`), taken from the
@@ -102,6 +131,10 @@ pub struct Linkage {
     pub export_in_first_frame: bool,
     /// `linkageClassName`: an AS2 class registered with `Object.registerClass`.
     pub class_name: Option<String>,
+    /// `linkageBaseClass`: the base class of an ActionScript 3 linkage
+    /// class (`flash.display.MovieClip`, `flash.display.SimpleButton` …).
+    /// Only ActionScript 3 documents write it; AS2 has no such setting.
+    pub base_class: Option<String>,
 }
 
 impl Default for Linkage {
@@ -111,6 +144,7 @@ impl Default for Linkage {
             export_for_as: false,
             export_in_first_frame: true,
             class_name: None,
+            base_class: None,
         }
     }
 }
@@ -215,6 +249,25 @@ pub struct PublishSettings {
     pub use_network: bool,
     /// `PackagePaths`: the AS2 classpath, relative to the document folder.
     pub package_paths: Vec<String>,
+    /// `DocumentClass`: the ActionScript 3 document class, `None` when empty.
+    pub document_class: Option<String>,
+    /// `AS3PackagePaths`: the ActionScript 3 source path, relative to the
+    /// document folder (Animate's default is `.`).
+    pub as3_package_paths: Vec<String>,
+    /// `AS3AutoDeclare`, as written (Animate writes 4096 by default). Its
+    /// meaning, presumably "declare stage instances automatically", is not
+    /// confirmed; `None` when absent or empty.
+    pub as3_auto_declare: Option<i64>,
+    /// `AS3Strict`, as written (Animate writes 2 by default; the meaning of
+    /// the values is not confirmed); `None` when absent or empty.
+    pub as3_strict: Option<i64>,
+    /// `AS3ConfigConst`: the ActionScript 3 conditional compilation
+    /// constants, as (`namespace::NAME`, value expression) pairs in order.
+    /// Animate writes `CONFIG::FLASH_AUTHORING="true";` by default.
+    pub as3_config_const: Vec<(String, String)>,
+    /// `LibraryPath`: the `<swc-path>` of each ActionScript 3 library path
+    /// entry, as written (`$(AppConfig)/ActionScript 3.0/libs` …).
+    pub library_path: Vec<String>,
 }
 
 impl Default for PublishSettings {
@@ -230,6 +283,12 @@ impl Default for PublishSettings {
             debugging_permitted: false,
             use_network: false,
             package_paths: Vec::new(),
+            document_class: None,
+            as3_package_paths: Vec::new(),
+            as3_auto_declare: None,
+            as3_strict: None,
+            as3_config_const: Vec::new(),
+            library_path: Vec::new(),
         }
     }
 }

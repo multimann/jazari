@@ -2,7 +2,11 @@
 //! hidden/locked state, frame cells, keyframe dots, tween spans with
 //! arrows, labels and the playhead. Clicking a cell selects it and moves
 //! the playhead (and the stage); dragging scrubs. The layer column and the
-//! frame ruler stay pinned while the grid scrolls.
+//! frame ruler stay pinned while the grid scrolls. In an ActionScript 3
+//! document, a keyframe whose script could not be translated has a red mark
+//! on its script glyph.
+
+use std::collections::HashSet;
 
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, RichText, ScrollArea, Sense,
@@ -167,6 +171,7 @@ struct Palette {
     label: Color32,
     comment: Color32,
     anchor: Color32,
+    error: Color32,
 }
 
 impl Palette {
@@ -195,6 +200,7 @@ impl Palette {
             label: Color32::from_rgb(220, 50, 40),
             comment: Color32::from_rgb(60, 170, 70),
             anchor: Color32::from_rgb(210, 160, 30),
+            error: Color32::from_rgb(235, 60, 50),
         }
     }
 }
@@ -223,6 +229,7 @@ fn grid(ui: &mut Ui, ws: &mut Workspace, actions: &mut Vec<Action>) {
     let (content_w, content_h) = geom.content_size(columns, rows);
     let palette = Palette::new(ui.visuals());
     let depths = layer_depths(&timeline.layers);
+    let script_errors = doc.translation_errors(view);
     let id_salt = match view {
         TimelineRef::Scene(i) => format!("timeline-scene-{i}"),
         TimelineRef::Symbol(n) => format!("timeline-symbol-{n}"),
@@ -236,6 +243,7 @@ fn grid(ui: &mut Ui, ws: &mut Workspace, actions: &mut Vec<Action>) {
         selected_layer: *selected_layer,
         selected_frame: *selected_frame,
         depths: &depths,
+        script_errors: &script_errors,
         palette: &palette,
     };
 
@@ -327,6 +335,8 @@ struct GridState<'a> {
     selected_layer: Option<usize>,
     selected_frame: Option<u32>,
     depths: &'a [usize],
+    /// `(layer, keyframe start)` of scripts that could not be translated.
+    script_errors: &'a HashSet<(usize, u32)>,
     palette: &'a Palette,
 }
 
@@ -379,7 +389,8 @@ fn paint_cells(painter: &Painter, s: &GridState<'_>, origin: Pos2, visible: Rect
                 continue;
             }
             let next = layer.frames.get(k + 1);
-            paint_span(&painter, s, span, next, top, x);
+            let error = s.script_errors.contains(&(row, span.index));
+            paint_span(&painter, s, span, next, error, top, x);
         }
     }
     // Grid lines.
@@ -425,6 +436,7 @@ fn paint_span(
     s: &GridState<'_>,
     span: &Frame,
     next: Option<&Frame>,
+    script_error: bool,
     top: f32,
     x: impl Fn(u32) -> f32,
 ) {
@@ -499,13 +511,17 @@ fn paint_span(
     // Script mark and label.
     let mut text_x = x(span.index) + g.cell_width + 2.0;
     if span.script.is_some() {
-        painter.text(
+        let glyph = painter.text(
             pos2(x(span.index) + 1.0, top + 1.0),
             Align2::LEFT_TOP,
             "a",
             FontId::proportional(g.row_height * 0.45),
             p.text,
         );
+        if script_error {
+            let r = (g.row_height * 0.11).max(1.5);
+            painter.circle_filled(pos2(glyph.right() + r * 0.6, glyph.top() + r), r, p.error);
+        }
     }
     if let Some(label) = &span.label {
         let color = match label.kind {

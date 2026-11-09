@@ -1,0 +1,10 @@
+# The comma operator is allowed in for heads only.
+--- as3 root 1
+for (var i = 0, j = 5; i < j; i++, j--) {
+	trace(i, j);
+}
+--- as2
+for (var i = 0, j = 5; i < j; i++, j--) {
+	trace(i + " " + j);
+}
+--- diagnostics

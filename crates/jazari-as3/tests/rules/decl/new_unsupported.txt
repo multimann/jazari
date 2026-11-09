@@ -1,0 +1,16 @@
+# new of classes outside tier 1 is reported with its tier.
+--- as3 root 1
+var t = new Timer(500);
+var s = new Sound();
+var d = new Dictionary();
+var m = new MovieClip();
+--- as2
+var t = new Timer(500);
+var s = new Sound();
+var d = new Dictionary();
+var m = new MovieClip();
+--- diagnostics
+1:9 error as3-unsupported
+2:9 error as3-unsupported
+3:9 error as3-unsupported
+4:9 error as3-unsupported
