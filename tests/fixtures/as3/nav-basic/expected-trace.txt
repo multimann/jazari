@@ -1,0 +1,28 @@
+frame 1
+next from 1
+frame 2
+next from 2
+frame 3
+back from 3
+frame 2
+jump from 2
+frame 5
+back from 5
+frame 4 stops
+play from 4
+frame 2
+frame 3
+frame 4 stops
+back from 4
+frame 3
+back from 3
+frame 2
+back from 2
+frame 1
+next from 1
+frame 2
+door at 1
+door open
+shut at 4
+door at 1
+door open

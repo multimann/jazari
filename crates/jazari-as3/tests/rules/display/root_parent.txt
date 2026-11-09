@@ -1,0 +1,15 @@
+# root and parent as values.
+--- document
+symbol Box movieclip 1
+instance root 1-10 box movieclip Box
+--- as3 Box 1
+var r = root;
+var t = this.root;
+var q = MovieClip(this.parent);
+trace(root == this);
+--- as2
+var r = _root;
+var t = _root;
+var q = _parent;
+trace(_root == this);
+--- diagnostics

@@ -1,0 +1,35 @@
+# Display properties of instances, renamed; alpha and scale are
+# percentages in AS2.
+--- document
+symbol Ball movieclip 1
+instance root 1-10 ball movieclip Ball
+instance root 1-10 hint movieclip Ball
+--- as3 root 1
+ball.x = 10;
+ball.y -= 5;
+ball.rotation += 90;
+ball.visible = false;
+hint.alpha = 0.5;
+hint.alpha -= 0.1;
+hint.scaleX = hint.scaleY * 2;
+hint.scaleX *= 2;
+var w = ball.width + ball.height;
+var a = hint.alpha;
+trace(ball.name, ball.mouseX);
+ball.x++;
+hint.alpha++;
+--- as2
+ball._x = 10;
+ball._y -= 5;
+ball._rotation += 90;
+ball._visible = false;
+hint._alpha = 0.5 * 100;
+hint._alpha -= 0.1 * 100;
+hint._xscale = ((hint._yscale / 100) * 2) * 100;
+hint._xscale *= 2;
+var w = ball._width + ball._height;
+var a = (hint._alpha / 100);
+trace(ball._name + " " + ball._xmouse);
+ball._x++;
+hint._alpha += 100;
+--- diagnostics

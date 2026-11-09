@@ -1,0 +1,17 @@
+# The root listens on itself, and a clip placed on it (at any depth,
+# named or not) listens on itself: AS3 passes the clip's events up to
+# the root, AS2 gives them to the clip only.
+--- document
+symbol Card movieclip 1
+symbol Holder movieclip 1
+instance Holder 1-1 card movieclip Card
+instance root 1-10 holder movieclip Holder
+script Card 1: addEventListener(MouseEvent.CLICK, g);\nfunction g(e):void {}
+--- as3 root 1
+addEventListener(MouseEvent.CLICK, f);
+function f(e):void {}
+--- as2
+jazari.as3.Runtime.listen(this, this, "click", f, "f");
+function f(e) {}
+--- diagnostics
+1:1 error as3-container-listener

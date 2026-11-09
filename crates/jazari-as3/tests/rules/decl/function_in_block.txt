@@ -1,0 +1,25 @@
+# A function declared inside a block becomes a variable holding a
+# function expression (Flash 8 drops the declaration silently).
+--- as3 root 1
+if (ready) {
+	function later(n:int):void {
+		trace(n);
+	}
+	later(1);
+}
+function top():void {
+	function inner():void {}
+	inner();
+}
+--- as2
+if (ready) {
+	var later = function(n) { n = n | 0;
+		trace(n);
+	};
+	later(1);
+}
+function top() {
+	function inner() {}
+	inner();
+}
+--- diagnostics

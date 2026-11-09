@@ -1,0 +1,14 @@
+# A comma sequence in a for initialiser: Rascal cannot compile it (tier 2);
+# declarations with several variables are fine.
+--- as3 root 1
+var i, j;
+for (i = 0, j = 5; i < j; i++, j--) {
+	trace(i);
+}
+--- as2
+var i, j;
+for (i = 0, j = 5; i < j; i++, j--) {
+	trace(i);
+}
+--- diagnostics
+2:6 error as3-unsupported

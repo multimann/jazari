@@ -1,0 +1,19 @@
+# Constructs outside snippet style are reported as never translated.
+--- document
+instance root 1-10 box movieclip Box
+symbol Box movieclip 1
+--- as3 root 1
+var re = /ab+c/g;
+var v:Vector.<int> = new Vector.<int>();
+addChild(box);
+super.stop();
+--- as2
+var re = /ab+c/g;
+var v = new Vector.<int>();
+addChild(box);
+super.stop();
+--- diagnostics
+1:10 error as3-unsupported
+2:26 error as3-unsupported
+3:1 error as3-unsupported
+4:1 error as3-unsupported

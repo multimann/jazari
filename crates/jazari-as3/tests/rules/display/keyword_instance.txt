@@ -1,0 +1,10 @@
+# An instance named with an AS2 reserved word.
+--- document
+symbol Btn button 4
+instance root 1-10 on button Btn
+--- as3 root 1
+on.visible = false;
+--- as2
+on._visible = false;
+--- diagnostics
+1:1 error as3-unsupported

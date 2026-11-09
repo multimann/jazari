@@ -1,0 +1,11 @@
+# A child label that the child's symbol does not have.
+--- document
+symbol Door movieclip 5
+label Door 2 open
+instance root 1-10 door movieclip Door
+--- as3 root 1
+door.gotoAndPlay("opened");
+--- as2
+door.gotoAndPlay("opened");
+--- diagnostics
+1:18 error as3-unknown-label

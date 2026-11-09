@@ -1,0 +1,24 @@
+# From a symbol timeline the root moves to an absolute frame; a computed
+# frame that may be a string goes through the runtime, which adds the
+# scene's start only to a number (or a string of digits), not to a label.
+--- document
+scene Scene 1 10
+scene Quiz 5
+symbol Panel movieclip 3
+instance root 11-15 panel movieclip Panel
+label root 13 ask
+--- as3 Panel 1
+var where:String = "ask";
+var k:Number = 2;
+MovieClip(root).gotoAndStop(where);
+MovieClip(root).gotoAndStop(k);
+MovieClip(parent).gotoAndPlay(where, "Quiz");
+MovieClip(root).gotoAndStop(k * 2, "Quiz");
+--- as2
+var where = "ask";
+var k = 2;
+_root.gotoAndStop(jazari.as3.Runtime.rootFrame(where, 10));
+_root.gotoAndStop(10 + (k));
+_parent.gotoAndPlay(jazari.as3.Runtime.rootFrame(where, 10));
+_root.gotoAndStop(10 + (k * 2));
+--- diagnostics

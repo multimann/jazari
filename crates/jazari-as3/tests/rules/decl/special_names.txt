@@ -1,0 +1,22 @@
+# AS2 compiles a bare call of random, length, print … to a dedicated action,
+# whatever the script declares: locals with such names get the reserved
+# prefix, and a frame function is called through this.
+--- as3 root 1
+function random(n:int):int { return n; }
+var roll = random(6);
+function show():void {
+	var length = 3;
+	function print(s) { trace(s); }
+	print(length);
+	trace("word".substring(1));
+}
+--- as2
+function random(n) { n = n | 0; return (n | 0); }
+var roll = this.random(6);
+function show() {
+	var __jz_length = 3;
+	function __jz_print(s) { trace(s); }
+	__jz_print(__jz_length);
+	trace("word".substring(1));
+}
+--- diagnostics

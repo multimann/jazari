@@ -1,0 +1,26 @@
+# addEventListener in both event-name forms, typed and untyped handler
+# parameters, on instances and on the timeline itself.
+--- document
+symbol Btn button 4
+instance root 1-10 okBtn button Btn
+--- as3 root 1
+okBtn.addEventListener(MouseEvent.CLICK, onOk);
+okBtn.addEventListener("click", onOk2);
+okBtn.addEventListener(MouseEvent.MOUSE_DOWN, onDown, false, 0, true);
+okBtn.addEventListener(MouseEvent.ROLL_OVER, onOver);
+okBtn.addEventListener(MouseEvent.ROLL_OUT, onOver);
+function onOk(event:MouseEvent):void { trace(event.type); }
+function onOk2(evt:*):void { play(); }
+function onDown(e):void {}
+function onOver(e:MouseEvent):void {}
+--- as2
+jazari.as3.Runtime.listen(this, okBtn, "click", onOk, "onOk");
+jazari.as3.Runtime.listen(this, okBtn, "click", onOk2, "onOk2");
+jazari.as3.Runtime.listen(this, okBtn, "mouseDown", onDown, "onDown");
+jazari.as3.Runtime.listen(this, okBtn, "rollOver", onOver, "onOver");
+jazari.as3.Runtime.listen(this, okBtn, "rollOut", onOver, "onOver");
+function onOk(event) { trace(event.type); }
+function onOk2(evt) { play(); }
+function onDown(e) {}
+function onOver(e) {}
+--- diagnostics

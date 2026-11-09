@@ -117,3 +117,36 @@ with `DONE` and `fl.quit(false)`, keep it outside the repository (or under
 `target\oracle\`), and run it with `run-jsfl.ps1 -Script probe.jsfl -Log probe.log`.
 The launcher takes the Flash lock for you. Parse what it publishes with
 `swfdump.py`.
+
+## ActionScript 3 runtime fixtures
+
+`fixtures\as3-runtime\` holds the behaviour fixtures of `jazari.as3.Runtime`,
+the AS2 class that translated ActionScript 3 scripts call
+(`crates/jazari-as3/runtime/`; `docs/research/as3-to-as2.md`, sections 3.3 and
+6.4). They are not fixtures of `tests/fixtures/`, and `build-all.ps1` does not
+build them. `build.py` builds each one (`rt-listen`, `rt-import`, `rt-scope`)
+two ways from the same AS2 scripts and the same class file:
+
+- a hand-written XFL, published by `jazari-cli` and run headless in Ruffle,
+  with and without injected clicks;
+- a FLA built by `builder.jsfl` in Flash 8 and run with Test Movie (Flash 8's
+  own compiler and player), its Output panel captured.
+
+It also plays our SWF in Flash Player 8, loaded into `_level0` by a one-line
+host movie.
+
+```
+python -I tools\oracle\fixtures\as3-runtime\build.py all all <out> --cli <jazari-cli.exe> --oracle <tools\oracle>
+python -I tools\oracle\fixtures\as3-runtime\build.py compare all <out>
+```
+
+`--oracle` names the `tools\oracle` folder whose `run-jsfl.ps1`,
+`capture-trace.ps1` and `flash-lock.ps1` take the shared Flash lock; from a
+git worktree, pass the main checkout's, so both trees use one
+`target\flash8.lock`. `compare` diffs every trace pair. `save` rewrites
+`expected-trace.txt` (Flash 8's Test Movie output, LF, no BOM) and
+`expected-click-trace.txt` (Ruffle with injected clicks): do it only on
+purpose, as with any oracle output. `RESULTS.md` records the run of
+2026-10-31: all 11 trace pairs identical, and the answers on the class
+prologue's stray `Pop`, `DoInitAction` order, `this` in plain calls and the
+scene bias of computed gotos.

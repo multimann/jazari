@@ -1,0 +1,30 @@
+# Tier-2 constructs are reported with their tier.
+--- as3 root 1
+var n:Number = 1;
+if (typeof n == "number") trace(n);
+for each (var v in list) trace(v);
+function opt(a, b = 2) {}
+function rest(...more) {}
+var y = n >>> 1;
+var ok = n is Array;
+var j = (a, b);
+var k = "length" in list;
+--- as2
+var n = 1;
+if (typeof n == "number") trace(n);
+for each (var v in list) trace(v);
+function opt(a, b = 2) {}
+function rest(...more) {}
+var y = n >>> 1;
+var ok = n is Array;
+var j = (a, b);
+var k = "length" in list;
+--- diagnostics
+2:5 error as3-unsupported
+3:1 error as3-unsupported
+4:17 error as3-unsupported
+5:15 error as3-unsupported
+6:9 error as3-unsupported
+7:10 error as3-unsupported
+8:10 error as3-unsupported
+9:9 error as3-unsupported

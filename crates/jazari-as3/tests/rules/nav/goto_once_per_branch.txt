@@ -1,0 +1,14 @@
+# One goto per branch is fine.
+--- as3 root 1
+if (skip) {
+	gotoAndStop(5);
+} else {
+	gotoAndStop(6);
+}
+--- as2
+if (skip) {
+	gotoAndStop(5);
+} else {
+	gotoAndStop(6);
+}
+--- diagnostics

@@ -1,0 +1,14 @@
+# A listener that is another timeline's function: that timeline owns it
+# and its name is the key.
+--- document
+symbol Btn button 4
+symbol Panel movieclip 1
+instance root 1-10 okBtn button Btn
+instance root 1-10 panel movieclip Panel
+--- as3 root 1
+okBtn.addEventListener(MouseEvent.CLICK, panel.onOk);
+okBtn.addEventListener(MouseEvent.CLICK, MovieClip(root).onOk);
+--- as2
+jazari.as3.Runtime.listen(panel, okBtn, "click", panel.onOk, "onOk");
+jazari.as3.Runtime.listen(_root, okBtn, "click", _root.onOk, "onOk");
+--- diagnostics

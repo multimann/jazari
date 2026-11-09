@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flash_profiles>
+  <flash_profile version="1.0" name="Default" current="true">
+    <PublishFlashProperties enabled="true">
+      <Version>8</Version>
+      <ActionScriptVersion>3</ActionScriptVersion>
+      <AS3Strict>2</AS3Strict>
+      <AS3ConfigConst>CONFIG::FLASH_AUTHORING="true";</AS3ConfigConst>
+    </PublishFlashProperties>
+  </flash_profile>
+</flash_profiles>

@@ -1,0 +1,13 @@
+# Imports are removed and leave their line empty; an unknown class is
+# reported where it is used, not at its import.
+--- as3 root 1
+import flash.events.MouseEvent;
+import flash.display.MovieClip;
+import flash.net.*;
+stop();
+--- as2
+
+
+
+stop();
+--- diagnostics

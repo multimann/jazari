@@ -1,0 +1,19 @@
+# Child clip control: unchanged; labels are checked against the child's
+# symbol.
+--- document
+symbol Door movieclip 5
+symbol Fan movieclip 2
+label Door 2 open
+instance root 1-10 door movieclip Door
+instance root 1-10 fan movieclip Fan
+--- as3 root 1
+door.play();
+door.gotoAndStop(3);
+door.gotoAndPlay("open");
+fan.stop();
+--- as2
+door.play();
+door.gotoAndStop(3);
+door.gotoAndPlay("open");
+fan.stop();
+--- diagnostics

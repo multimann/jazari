@@ -1,0 +1,6 @@
+# Clicks for tests/fixtures/as3/links: <frame>:<x>,<y>, a click at
+# stage pixel (x, y) after that frame has run. Button centres:
+# siteBtn 50,30  helpBtn 145,30  mailBtn 240,30
+1:50,30
+2:145,30
+3:240,30

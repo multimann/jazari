@@ -1,0 +1,235 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DOMDocument xmlns="http://ns.adobe.com/xfl/2008/" width="400" height="300" frameRate="12" backgroundColor="#FFFFFF" xflVersion="2.0">
+  <symbols>
+    <Include href="Intro Button.xml"/>
+    <Include href="Middle Button.xml"/>
+    <Include href="Finale Button.xml"/>
+    <Include href="Home Button.xml"/>
+    <Include href="Navigator.xml"/>
+    <Include href="Relay.xml"/>
+  </symbols>
+  <timelines>
+    <DOMTimeline name="Intro">
+      <layers>
+        <DOMLayer name="actions">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[import flash.events.MouseEvent;
+import flash.display.MovieClip;
+
+stop();
+trace("intro " + currentFrame);
+infoBtn.addEventListener(MouseEvent.CLICK, toInfo);
+nextSceneBtn.addEventListener(MouseEvent.CLICK, forward);
+toFinaleBtn.addEventListener(MouseEvent.CLICK, toFinale);
+
+function toInfo(e:MouseEvent):void {
+	trace("to info");
+	gotoAndStop("info");
+}
+function forward(e:MouseEvent):void {
+	trace("next scene");
+	nextScene();
+}
+function toFinale(e:MouseEvent):void {
+	trace("to finale");
+	MovieClip(this.root).gotoAndStop(1, "Finale");
+}]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+            <DOMFrame index="1" duration="1" keyMode="9728" name="info" labelType="name">
+              <Actionscript>
+                <script><![CDATA[trace("info, frame " + currentFrame);]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+            <DOMFrame index="2" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[trace("intro end");]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+        <DOMLayer name="buttons">
+          <frames>
+            <DOMFrame index="0" duration="3" keyMode="9728">
+              <elements>
+                <DOMSymbolInstance libraryItemName="Intro Button" symbolType="button" name="infoBtn">
+                  <matrix><Matrix tx="10" ty="10"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+                <DOMSymbolInstance libraryItemName="Intro Button" symbolType="button" name="nextSceneBtn">
+                  <matrix><Matrix tx="105" ty="10"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+                <DOMSymbolInstance libraryItemName="Intro Button" symbolType="button" name="toFinaleBtn">
+                  <matrix><Matrix tx="200" ty="10"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+              </elements>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+      </layers>
+    </DOMTimeline>
+    <DOMTimeline name="Middle">
+      <layers>
+        <DOMLayer name="actions">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[trace("middle " + currentFrame);]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+            <DOMFrame index="1" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[trace("middle " + currentFrame);]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+            <DOMFrame index="2" duration="1" keyMode="9728" name="point" labelType="name">
+              <Actionscript>
+                <script><![CDATA[stop();
+trace("middle point " + currentFrame);
+prevSceneBtn.addEventListener(MouseEvent.CLICK, backward);
+relayBtn.addEventListener("click", startRelay);
+function backward(e:MouseEvent):void {
+	trace("previous scene");
+	prevScene();
+}
+function startRelay(e:*):void {
+	trace("relay go");
+	relay.play();
+}]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+            <DOMFrame index="3" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[trace("middle 4");]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+        <DOMLayer name="buttons">
+          <frames>
+            <DOMFrame index="0" duration="4" keyMode="9728">
+              <elements>
+                <DOMSymbolInstance libraryItemName="Middle Button" symbolType="button" name="prevSceneBtn">
+                  <matrix><Matrix tx="10" ty="10"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+                <DOMSymbolInstance libraryItemName="Middle Button" symbolType="button" name="relayBtn">
+                  <matrix><Matrix tx="105" ty="10"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+              </elements>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+        <DOMLayer name="clips">
+          <frames>
+            <DOMFrame index="0" duration="4" keyMode="9728">
+              <elements>
+                <DOMSymbolInstance libraryItemName="Navigator" name="navigator">
+                  <matrix><Matrix tx="200" ty="60"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+                <DOMSymbolInstance libraryItemName="Relay" name="relay">
+                  <matrix><Matrix tx="300" ty="150"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+              </elements>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+      </layers>
+    </DOMTimeline>
+    <DOMTimeline name="Finale">
+      <layers>
+        <DOMLayer name="actions">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[stop();
+trace("finale " + currentFrame);
+backOneBtn.addEventListener(MouseEvent.CLICK, fromFinale);
+lastBtn.addEventListener(MouseEvent.CLICK, pastTheEnd);
+samePointBtn.addEventListener(MouseEvent.CLICK, toSamePoint);
+middlePointBtn.addEventListener(MouseEvent.CLICK, toMiddlePoint);
+
+function fromFinale(e:MouseEvent):void {
+	trace("previous scene from finale");
+	prevScene();
+}
+function pastTheEnd(e:MouseEvent):void {
+	trace("next scene from the last scene");
+	nextScene();
+}
+function toSamePoint(e:MouseEvent):void {
+	trace("point in this scene");
+	gotoAndStop("point");
+}
+function toMiddlePoint(e:MouseEvent):void {
+	trace("point in middle");
+	var where:String = "point";
+	gotoAndStop(where, "Middle");
+}]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+            <DOMFrame index="1" duration="1" keyMode="9728" name="point" labelType="name">
+              <Actionscript>
+                <script><![CDATA[stop();
+trace("finale point " + currentFrame);]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+            <DOMFrame index="2" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[trace("finale 3");]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+            <DOMFrame index="3" duration="1" keyMode="9728" name="end" labelType="name">
+              <Actionscript>
+                <script><![CDATA[stop();
+trace("the end");]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+        <DOMLayer name="buttons">
+          <frames>
+            <DOMFrame index="0" duration="4" keyMode="9728">
+              <elements>
+                <DOMSymbolInstance libraryItemName="Finale Button" symbolType="button" name="backOneBtn">
+                  <matrix><Matrix tx="10" ty="10"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+                <DOMSymbolInstance libraryItemName="Finale Button" symbolType="button" name="lastBtn">
+                  <matrix><Matrix tx="105" ty="10"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+                <DOMSymbolInstance libraryItemName="Finale Button" symbolType="button" name="samePointBtn">
+                  <matrix><Matrix tx="200" ty="10"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+                <DOMSymbolInstance libraryItemName="Finale Button" symbolType="button" name="middlePointBtn">
+                  <matrix><Matrix tx="295" ty="10"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+              </elements>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+      </layers>
+    </DOMTimeline>
+  </timelines>
+</DOMDocument>

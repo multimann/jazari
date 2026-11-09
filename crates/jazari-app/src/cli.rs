@@ -22,11 +22,23 @@
 //! - `--show-about`: open Help › About at startup;
 //! - `--open-menu <name>`: open a menu (`file`, `control`, `settings`,
 //!   `window` or `help`) at startup;
-//! - `--dump-output`: print the Output panel to stdout when the app exits.
+//! - `--dump-output`: print the Output panel to stdout when the app exits;
+//! - `--actions-view <as3|as2|side>`: the Actions panel's first view of an
+//!   ActionScript 3 document's scripts;
+//! - `--window-size <W>x<H>`: the window's size in points, also for
+//!   automatic screenshots (default 1280x800);
+//! - `--select-line <n>`: with `--frame`, the script line to highlight in
+//!   the Actions panel, as clicking a located Output row does;
+//! - `--close-tabs <names>`: panels to close at startup, comma-separated
+//!   (`library`, `properties`, `actions`, `output`, `test-movie`), to give
+//!   the others room in screenshots.
 
 use std::ffi::OsString;
 use std::fmt;
 use std::path::PathBuf;
+
+use crate::dock::Tab;
+use crate::workspace::CodeView;
 
 /// Parsed command line.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -62,6 +74,14 @@ pub struct Args {
     /// Developer: publish the document to this file once it is open
     /// (the File › Publish… code path, without the dialog).
     pub publish_to: Option<PathBuf>,
+    /// Developer: the Actions panel's first view of AS3 scripts.
+    pub actions_view: Option<CodeView>,
+    /// Developer: the window size in points.
+    pub window_size: Option<(f32, f32)>,
+    /// Developer: the script line `--frame` highlights.
+    pub select_line: Option<u32>,
+    /// Developer: panels to close at startup.
+    pub close_tabs: Vec<Tab>,
 }
 
 /// A command line that cannot be used.
@@ -71,6 +91,13 @@ pub enum ArgError {
     MissingValue(String),
     /// A numeric option got something else.
     BadNumber {
+        /// The option.
+        flag: String,
+        /// What was given.
+        value: String,
+    },
+    /// An option got a value outside its choices.
+    BadChoice {
         /// The option.
         flag: String,
         /// What was given.
@@ -88,6 +115,9 @@ impl fmt::Display for ArgError {
             ArgError::MissingValue(flag) => tr!("cli.missing_value", flag = flag),
             ArgError::BadNumber { flag, value } => {
                 tr!("cli.bad_number", flag = flag, value = value)
+            }
+            ArgError::BadChoice { flag, value } => {
+                tr!("cli.bad_choice", flag = flag, value = value)
             }
             ArgError::Unknown(arg) => tr!("cli.unknown", arg = arg),
             ArgError::TwoDocuments => tr!("cli.two_documents").to_owned(),
@@ -169,6 +199,59 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Args, ArgError
             }
             "--dump-output" => out.dump_output = true,
             "--publish-to" => out.publish_to = Some(PathBuf::from(value(&mut it)?)),
+            "--close-tabs" => {
+                let v = value(&mut it)?.to_string_lossy().to_lowercase();
+                for name in v.split(',').map(str::trim).filter(|n| !n.is_empty()) {
+                    out.close_tabs.push(match name {
+                        "library" => Tab::Library,
+                        "properties" => Tab::Properties,
+                        "actions" => Tab::Actions,
+                        "output" => Tab::Output,
+                        "test-movie" => Tab::TestMovie,
+                        _ => {
+                            return Err(ArgError::BadChoice {
+                                flag: flag.clone(),
+                                value: name.to_owned(),
+                            });
+                        }
+                    });
+                }
+            }
+            "--select-line" => {
+                let v = value(&mut it)?;
+                out.select_line = Some(number::<u32>(&flag, &v)?).filter(|&n| n > 0);
+            }
+            "--window-size" => {
+                let v = value(&mut it)?.to_string_lossy().to_lowercase();
+                let size = v.split_once('x').and_then(|(w, h)| {
+                    let (w, h) = (w.trim().parse::<f32>().ok()?, h.trim().parse::<f32>().ok()?);
+                    ((320.0..=8192.0).contains(&w) && (240.0..=8192.0).contains(&h))
+                        .then_some((w, h))
+                });
+                match size {
+                    Some(size) => out.window_size = Some(size),
+                    None => {
+                        return Err(ArgError::BadNumber {
+                            flag: flag.clone(),
+                            value: v,
+                        });
+                    }
+                }
+            }
+            "--actions-view" => {
+                let v = value(&mut it)?.to_string_lossy().to_lowercase();
+                out.actions_view = Some(match v.as_str() {
+                    "as3" => CodeView::As3,
+                    "as2" => CodeView::As2,
+                    "side" => CodeView::SideBySide,
+                    _ => {
+                        return Err(ArgError::BadChoice {
+                            flag: flag.clone(),
+                            value: v,
+                        });
+                    }
+                });
+            }
             "--help" => out.help = true,
             "--version" => out.version = true,
             _ => return Err(ArgError::Unknown(text.to_owned())),
@@ -245,9 +328,26 @@ mod tests {
             "--dump-output",
             "--publish-to",
             "out.swf",
+            "--actions-view=Side",
+            "--window-size",
+            "1400x1600",
         ])
         .expect("valid");
+        assert_eq!(a.window_size, Some((1400.0, 1600.0)));
+        assert_eq!(
+            p(&["--select-line", "12"]).map(|a| a.select_line),
+            Ok(Some(12))
+        );
+        assert_eq!(
+            p(&["--close-tabs", "library, test-movie"]).map(|a| a.close_tabs),
+            Ok(vec![Tab::Library, Tab::TestMovie])
+        );
+        assert!(matches!(
+            p(&["--close-tabs", "stage"]),
+            Err(ArgError::BadChoice { .. })
+        ));
         assert_eq!(a.publish_to, Some(PathBuf::from("out.swf")));
+        assert_eq!(a.actions_view, Some(CodeView::SideBySide));
         assert_eq!(a.select_layer.as_deref(), Some("طبقة"));
         assert!(a.show_about && a.dump_output && a.test_movie);
         assert_eq!(a.test_swf, Some(PathBuf::from("m.swf")));
@@ -281,6 +381,16 @@ mod tests {
             p(&["--bogus"]),
             Err(ArgError::Unknown("--bogus".to_owned()))
         );
+        assert!(matches!(
+            p(&["--actions-view", "both"]),
+            Err(ArgError::BadChoice { .. })
+        ));
+        for bad in ["1400", "x800", "10x10", "axb"] {
+            assert!(
+                matches!(p(&["--window-size", bad]), Err(ArgError::BadNumber { .. })),
+                "{bad}"
+            );
+        }
         // Messages go through the string table.
         assert!(ArgError::Unknown("--x".into()).to_string().contains("--x"));
     }

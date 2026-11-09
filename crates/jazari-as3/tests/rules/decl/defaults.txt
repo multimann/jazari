@@ -1,0 +1,31 @@
+# Typed variables without an initialiser get AS3's default on the same
+# line; untyped and `*` stay undefined.
+--- as3 root 1
+var hits:int;
+var total:Number;
+var ready:Boolean;
+var title:String, hint:Object;
+var anything:*;
+var plain;
+var given:int = 4;
+for (var i:int; i < 3; i++) {
+	trace(i);
+}
+for (var key:String in {a: 1}) {
+	trace(key);
+}
+--- as2
+var hits; if (hits === undefined) hits = 0;
+var total; if (total === undefined) total = NaN;
+var ready; if (ready === undefined) ready = false;
+var title, hint; if (title === undefined) title = null; if (hint === undefined) hint = null;
+var anything;
+var plain;
+var given = 4;
+for (var i = (i === undefined) ? 0 : i; i < 3; i++) {
+	trace(i);
+}
+for (var key in {a: 1}) {
+	trace(key);
+}
+--- diagnostics

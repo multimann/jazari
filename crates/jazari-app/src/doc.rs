@@ -2,10 +2,12 @@
 //! a location in a report points, and how scene frames map to root frames
 //! of the published SWF.
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use jazari_as2::Compiler;
+use jazari_as2::{Compiler, Severity};
+use jazari_as3::{Lowered, Translation};
 use jazari_publish::{Origin, PublishOutput};
 use jazari_text::FontLibrary;
 use jazari_xfl::model::{Document, Timeline};
@@ -55,6 +57,10 @@ pub struct OpenDoc {
     pub fonts: Arc<FontLibrary>,
     /// The AS2 compiler set up for this document.
     pub compiler: Arc<Compiler>,
+    /// For an ActionScript 3 document, its frame scripts translated to AS2:
+    /// every build publishes the lowered copy, never `doc` (see
+    /// `docs/research/as3-to-as2.md`, section 3.4). `None` for AS2.
+    pub as3: Option<Arc<Lowered>>,
     /// Root frame map of the last stage build (may be empty).
     pub frame_map: Vec<(usize, u32)>,
     /// Counts opens, so late results of an older document are ignored.
@@ -62,6 +68,35 @@ pub struct OpenDoc {
 }
 
 impl OpenDoc {
+    /// The translation of the frame script whose keyframe starts at
+    /// `frame` (0-based, within the scene) on `layer` of `view`, for an
+    /// ActionScript 3 document. Scripts that are never published (button
+    /// and graphic symbols, guide layers) have none.
+    pub fn translation(
+        &self,
+        view: &TimelineRef,
+        layer: usize,
+        frame: u32,
+    ) -> Option<&Translation> {
+        translation_of(self.as3.as_deref()?, view, layer, frame)
+    }
+
+    /// `(layer, keyframe start)` of every frame script of `view` whose
+    /// translation has an error, for the timeline's marks.
+    pub fn translation_errors(&self, view: &TimelineRef) -> HashSet<(usize, u32)> {
+        let Some(lowered) = self.as3.as_deref() else {
+            return HashSet::new();
+        };
+        let (timeline, scene) = as3_timeline(view);
+        lowered
+            .translations
+            .iter()
+            .filter(|t| t.timeline == timeline && t.scene == scene)
+            .filter(|t| t.diagnostics.iter().any(|d| d.severity == Severity::Error))
+            .filter_map(|t| Some((t.layer, t.origin.frame?)))
+            .collect()
+    }
+
     /// The timeline `which` refers to, if it exists.
     pub fn timeline(&self, which: &TimelineRef) -> Option<&Timeline> {
         timeline_of(&self.doc, which)
@@ -99,6 +134,29 @@ impl OpenDoc {
     pub fn set_stage_output(&mut self, out: &PublishOutput) {
         self.frame_map = out.frame_map.clone();
     }
+}
+
+/// The translator's name for a timeline of the app: the root with a scene
+/// index, or a symbol.
+fn as3_timeline(view: &TimelineRef) -> (jazari_as3::timeline::TimelineRef, Option<usize>) {
+    match view {
+        TimelineRef::Scene(i) => (jazari_as3::timeline::TimelineRef::Root, Some(*i)),
+        TimelineRef::Symbol(name) => (
+            jazari_as3::timeline::TimelineRef::Symbol(name.clone()),
+            None,
+        ),
+    }
+}
+
+/// The translation of a frame script; see [`OpenDoc::translation`].
+pub fn translation_of<'a>(
+    lowered: &'a Lowered,
+    view: &TimelineRef,
+    layer: usize,
+    frame: u32,
+) -> Option<&'a Translation> {
+    let (timeline, scene) = as3_timeline(view);
+    lowered.translation(&timeline, scene, layer, frame)
 }
 
 /// The timeline `which` refers to in `doc`.
@@ -206,10 +264,15 @@ fn find_timeline(doc: &Document, name: &str) -> Option<TimelineRef> {
     if let Some(i) = doc.scenes.iter().position(|s| s.name == name) {
         return Some(TimelineRef::Scene(i));
     }
-    doc.library
-        .symbols
-        .contains_key(name)
-        .then(|| TimelineRef::Symbol(name.to_owned()))
+    if doc.library.symbols.contains_key(name) {
+        return Some(TimelineRef::Symbol(name.to_owned()));
+    }
+    // A scene without a name is shown as `Scene N`, as the translator's
+    // diagnostics name it.
+    doc.scene_table()
+        .iter()
+        .position(|(shown, _)| shown == name)
+        .map(TimelineRef::Scene)
 }
 
 #[cfg(test)]
@@ -242,6 +305,75 @@ pub(crate) mod tests {
         sym.timeline.layers = vec![layer("up", 4)];
         doc.library.symbols.insert(sym.name.clone(), sym);
         doc
+    }
+
+    /// An ActionScript 3 document: on scene 1's `actions` layer, frame 1
+    /// translates and frame 6 uses a tier-2 function (an error).
+    pub(crate) fn as3_doc() -> Document {
+        let mut doc = sample_doc();
+        doc.publish.actionscript_version = 3;
+        doc.scenes[0].layers[0].frames = vec![
+            Frame {
+                index: 0,
+                duration: 5,
+                script: Some("stop();\nvar n:int = 1;\n".into()),
+                ..Frame::default()
+            },
+            Frame {
+                index: 5,
+                duration: 5,
+                script: Some("trace(1);\nvar t = getTimer();\n".into()),
+                ..Frame::default()
+            },
+        ];
+        doc
+    }
+
+    #[test]
+    fn translations_are_found_by_timeline_layer_and_keyframe() {
+        let doc = as3_doc();
+        let lowered = jazari_as3::lower_document(&doc);
+        let scene = TimelineRef::Scene(0);
+        let first = translation_of(&lowered, &scene, 0, 0).expect("frame 1");
+        assert!(first.published);
+        assert_eq!(first.as3, "stop();\nvar n:int = 1;\n");
+        let second = translation_of(&lowered, &scene, 0, 5).expect("frame 6");
+        assert!(!second.published);
+        assert!(
+            translation_of(&lowered, &scene, 0, 3).is_none(),
+            "not a keyframe"
+        );
+        assert!(translation_of(&lowered, &TimelineRef::Scene(1), 0, 0).is_none());
+
+        let open = OpenDoc {
+            path: PathBuf::from("/docs/as3"),
+            doc: Arc::new(doc),
+            report: ImportReport::new(),
+            fonts: Arc::new(FontLibrary::embedded_only()),
+            compiler: Arc::new(Compiler::new(jazari_as2::CompilerOptions::default())),
+            as3: Some(Arc::new(lowered)),
+            frame_map: Vec::new(),
+            generation: 1,
+        };
+        assert!(open.translation(&scene, 0, 0).is_some());
+        assert_eq!(
+            open.translation_errors(&scene),
+            HashSet::from([(0usize, 5u32)])
+        );
+        assert!(open.translation_errors(&TimelineRef::Scene(1)).is_empty());
+    }
+
+    #[test]
+    fn unnamed_scenes_are_found_by_their_shown_name() {
+        let mut doc = sample_doc();
+        doc.scenes[1].name = String::new();
+        let origin = Origin {
+            timeline: Some("Scene 2".into()),
+            frame: Some(0),
+            ..Origin::default()
+        };
+        let d = locate_origin(&doc, &origin, 1, 1).expect("located");
+        assert_eq!(d.timeline, Some(TimelineRef::Scene(1)));
     }
 
     #[test]

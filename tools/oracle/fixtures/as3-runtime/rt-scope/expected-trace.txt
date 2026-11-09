@@ -1,0 +1,27 @@
+S1 Runtime.listen function
+S1 f(): this==_root true
+S1 g() calling f(): this==_root true
+S1 h = f; h(): this==_root true
+S1 o.m = f; o.m(): this==o true
+S1 f.call(mc): this==mc true
+S1 f.call(probe): this==probe true
+SC1 Runtime.listen function
+S2 mc.cf(): this==mc true
+S2 cf2 = mc.cf; cf2() on root: this==_root true, this==mc false
+S2 mc.callsOwn() calling cf(): this==mc true
+S2 mc.jump.call(_root, 2), a bare gotoAndStop in a clip function: mc 2, root 2
+  jumpListener this==_root:true this==mc:false
+S2 the same through Runtime with owner _root: mc 2, root 2
+SC1 Runtime.listen function
+S3 going to scene B
+B1 _currentframe 4
+B1 gotoAndStop(n), n = 3, top level of a scene B script -> 6
+B1 jumpB(2), a function declared in scene B -> 5
+B1 jumpA(2), a function expression compiled in scene A -> 2
+B1 gotoAndStop(lab), lab = 'bfour' (label of scene B frame 4) -> 7
+B1 _root.gotoAndStop(n), n = 3 -> 3
+B1 gotoAndStop(4), literal, in a scene B script -> 7
+B1 rootFrame(2, 3) ("2", 3) (" +2 ", 3) ("bfour", 3) ("2x", 3): 5 5 5 bfour 2x
+B1 gotoAndStop(lab2), lab2 = 'btwo' (label of scene B frame 2, root frame 5), bare -> 7
+B1 _root.gotoAndStop(rootFrame(lab2, 3)) -> 5
+B1 _root.gotoAndStop(rootFrame("3", 3)) -> 6

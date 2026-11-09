@@ -266,6 +266,7 @@ fn read_linkage(ctx: &mut Ctx, node: &Node) -> Option<Linkage> {
         export_for_as,
         export_in_first_frame: ctx.bool(node, "linkageExportInFirstFrame", true),
         class_name,
+        base_class: Ctx::text(node, "linkageBaseClass"),
     })
 }
 
@@ -853,7 +854,20 @@ mod tests {
                 export_for_as: true,
                 export_in_first_frame: false,
                 class_name: Some("Ball".into()),
+                base_class: None,
             })
+        );
+        assert!(ctx.report.is_empty());
+        // An ActionScript 3 linkage class names its base class.
+        let as3 = parse_str(
+            r#"<DOMSymbolItem name="A" linkageExportForAS="true" linkageClassName="Ball" linkageBaseClass="flash.display.MovieClip"/>"#,
+        )
+        .unwrap();
+        let linkage = read_linkage(&mut ctx, &as3).expect("exported");
+        assert_eq!(linkage.class_name.as_deref(), Some("Ball"));
+        assert_eq!(
+            linkage.base_class.as_deref(),
+            Some("flash.display.MovieClip")
         );
         assert!(ctx.report.is_empty());
     }

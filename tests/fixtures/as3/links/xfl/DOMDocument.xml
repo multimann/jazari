@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DOMDocument xmlns="http://ns.adobe.com/xfl/2008/" width="400" height="300" frameRate="12" backgroundColor="#FFFFFF" xflVersion="2.0">
+  <symbols>
+    <Include href="Link Button.xml"/>
+  </symbols>
+  <timelines>
+    <DOMTimeline name="Scene 1">
+      <layers>
+        <DOMLayer name="actions">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[import flash.events.MouseEvent;
+import flash.net.URLRequest;
+import flash.net.navigateToURL;
+
+stop();
+trace("links ready");
+siteBtn.addEventListener(MouseEvent.CLICK, openSite);
+helpBtn.addEventListener(MouseEvent.CLICK, openHelp);
+mailBtn.addEventListener(MouseEvent.CLICK, openMail);
+
+function openSite(e:MouseEvent):void {
+	navigateToURL(new URLRequest("https://example.org/site"));
+	trace("site requested");
+}
+function openHelp(e:MouseEvent):void {
+	var request:URLRequest = new URLRequest("help/index.html");
+	navigateToURL(request, "_self");
+	trace("help requested: " + request.url);
+}
+function openMail(e:MouseEvent):void {
+	var where:String = "_top";
+	navigateToURL(new URLRequest("mailto:team@example.org"), where);
+	trace("mail requested in " + where);
+}]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+        <DOMLayer name="buttons">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <elements>
+                <DOMSymbolInstance libraryItemName="Link Button" symbolType="button" name="siteBtn">
+                  <matrix><Matrix tx="10" ty="10"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+                <DOMSymbolInstance libraryItemName="Link Button" symbolType="button" name="helpBtn">
+                  <matrix><Matrix tx="105" ty="10"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+                <DOMSymbolInstance libraryItemName="Link Button" symbolType="button" name="mailBtn">
+                  <matrix><Matrix tx="200" ty="10"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+              </elements>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+      </layers>
+    </DOMTimeline>
+  </timelines>
+</DOMDocument>

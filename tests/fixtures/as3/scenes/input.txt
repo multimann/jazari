@@ -1,0 +1,17 @@
+# Clicks for tests/fixtures/as3/scenes: <frame>:<x>,<y>, a click at
+# stage pixel (x, y) after that frame has run. Button centres:
+# Intro:  infoBtn 50,30  nextSceneBtn 145,30  toFinaleBtn 240,30
+# Middle: prevSceneBtn 50,30  relayBtn 145,30  navigator.homeBtn 240,80
+# Finale: backOneBtn 50,30  lastBtn 145,30  samePointBtn 240,30
+#         middlePointBtn 335,30
+1:50,30
+2:145,30
+5:145,30
+8:145,30
+9:50,30
+12:50,30
+13:240,30
+14:335,30
+15:240,80
+20:145,30
+23:240,30

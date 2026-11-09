@@ -1,0 +1,13 @@
+# Names the translation does not know: an error in strict mode.
+--- as3 root 1
+doSomething();
+var w = new Widget();
+var z = Helper.make();
+--- as2
+doSomething();
+var w = new Widget();
+var z = Helper.make();
+--- diagnostics
+1:1 error as3-unknown-name
+2:9 error as3-unsupported
+3:9 error as3-unknown-name

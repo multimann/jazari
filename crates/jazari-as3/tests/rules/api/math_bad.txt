@@ -1,0 +1,10 @@
+# Math.min with one argument and other SoundMixer members.
+--- as3 root 1
+var one = Math.min(a);
+SoundMixer.soundTransform = t;
+--- as2
+var one = Math.min(a);
+SoundMixer.soundTransform = t;
+--- diagnostics
+1:11 error as3-unsupported
+2:1 error as3-unsupported

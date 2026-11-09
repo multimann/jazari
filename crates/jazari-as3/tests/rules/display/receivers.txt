@@ -1,0 +1,37 @@
+# Which receivers are renamed: instances, this/root/parent chains, the
+# event's target, display-typed variables; untyped ones are warned about.
+--- document
+symbol Panel movieclip 1
+instance root 1-10 panel movieclip Panel
+--- as3 root 1
+this.x = 1;
+root.alpha = 0.5;
+MovieClip(root).panel.visible = false;
+parent.x = 2;
+var m:MovieClip = panel;
+m.y = 3;
+var p:Object = {x: 1};
+p.x = 2;
+var u = panel;
+u.visible = true;
+function hide(e:MouseEvent):void {
+	e.currentTarget.visible = false;
+	e.target.alpha = 0;
+}
+--- as2
+this._x = 1;
+_root._alpha = 0.5 * 100;
+_root.panel._visible = false;
+_parent._x = 2;
+var m = panel;
+m._y = 3;
+var p = {x: 1};
+p.x = 2;
+var u = panel;
+u.visible = true;
+function hide(e) {
+	e.currentTarget._visible = false;
+	e.target._alpha = 0 * 100;
+}
+--- diagnostics
+10:3 warning as3-receiver-unknown

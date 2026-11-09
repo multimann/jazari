@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DOMDocument xmlns="http://ns.adobe.com/xfl/2008/" width="400" height="300" frameRate="12" backgroundColor="#FFFFFF" xflVersion="2.0">
+  <symbols>
+    <Include href="List Button.xml"/>
+    <Include href="Pad.xml"/>
+  </symbols>
+  <timelines>
+    <DOMTimeline name="Scene 1">
+      <layers>
+        <DOMLayer name="actions">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[import flash.events.MouseEvent;
+
+stop();
+nextBtn.addEventListener(MouseEvent.CLICK, advance);
+backBtn.addEventListener(MouseEvent.CLICK, rewind);
+addBtn.addEventListener(MouseEvent.CLICK, report);
+addBtn.addEventListener(MouseEvent.CLICK, function (e:MouseEvent):void {
+	trace("expression on " + currentFrame);
+});
+
+function advance(e:MouseEvent):void {
+	nextFrame();
+}
+function rewind(e:MouseEvent):void {
+	gotoAndStop(1);
+}
+function report(e:MouseEvent):void {
+	trace("report on " + currentFrame);
+}]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+            <DOMFrame index="1" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[addBtn.addEventListener("click", step);
+function step(e:*):void {
+	trace("step on " + currentFrame);
+}]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+            <DOMFrame index="2" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[addBtn.addEventListener(MouseEvent.CLICK, prune);
+addBtn.addEventListener(MouseEvent.CLICK, late);
+nextBtn.addEventListener(MouseEvent.CLICK, after);
+function prune(e:MouseEvent):void {
+	trace("prune");
+	addBtn.removeEventListener(MouseEvent.CLICK, late);
+	addBtn.removeEventListener(MouseEvent.CLICK, report);
+	addBtn.addEventListener(MouseEvent.CLICK, extra);
+}
+function late(e:MouseEvent):void {
+	trace("late on " + currentFrame);
+}
+function extra(e:MouseEvent):void {
+	trace("extra on " + currentFrame);
+}
+function after(e:MouseEvent):void {
+	trace("after on " + currentFrame);
+}]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+            <DOMFrame index="3" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[trace("frame " + currentFrame);]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+        <DOMLayer name="buttons">
+          <frames>
+            <DOMFrame index="0" duration="4" keyMode="9728">
+              <elements>
+                <DOMSymbolInstance libraryItemName="List Button" symbolType="button" name="nextBtn">
+                  <matrix><Matrix tx="10" ty="10"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+                <DOMSymbolInstance libraryItemName="List Button" symbolType="button" name="backBtn">
+                  <matrix><Matrix tx="105" ty="10"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+                <DOMSymbolInstance libraryItemName="List Button" symbolType="button" name="addBtn">
+                  <matrix><Matrix tx="200" ty="10"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+              </elements>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+        <DOMLayer name="pad">
+          <frames>
+            <DOMFrame index="0" duration="4" keyMode="9728">
+              <elements>
+                <DOMSymbolInstance libraryItemName="Pad" name="pad">
+                  <matrix><Matrix tx="10" ty="100"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+              </elements>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+      </layers>
+    </DOMTimeline>
+  </timelines>
+</DOMDocument>

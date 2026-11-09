@@ -134,6 +134,7 @@ fn a_missing_linkage_class_is_located_at_its_symbol() {
                 export_for_as: true,
                 export_in_first_frame: true,
                 class_name: Some("com.example.MissingBall".to_owned()),
+                base_class: None,
             }),
             scale9: None,
         },

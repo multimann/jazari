@@ -1,0 +1,35 @@
+# Stores to int variables truncate as AS3 does; integer literals and
+# ++/-- stay; bitwise compound stores are integers already.
+--- as3 root 1
+var half:int = 7 / 2;
+var big:int = 2.5;
+var n:int = 3;
+half = half / 2;
+half += 1.5;
+half -= a - b;
+half *= 3;
+half |= 1;
+half++;
+var ratio:Number = 7 / 2;
+ratio = ratio / 2;
+function scale(k:int):int {
+	var local:int = k * 1.5;
+	return local / 2;
+}
+--- as2
+var half = (7 / 2) | 0;
+var big = 2;
+var n = 3;
+half = (half / 2) | 0;
+half = (half + 1.5) | 0;
+half = (half - (a - b)) | 0;
+half = (half * 3) | 0;
+half |= 1;
+half++;
+var ratio = 7 / 2;
+ratio = ratio / 2;
+function scale(k) { k = k | 0;
+	var local = (k * 1.5) | 0;
+	return ((local / 2) | 0);
+}
+--- diagnostics

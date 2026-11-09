@@ -1,0 +1,19 @@
+# A frame function declared on a later frame exists in AS2 only after
+# that frame ran; so does a frame variable.
+--- document
+symbol Btn button 4
+instance root 1-10 okBtn button Btn
+script root 5: function later(e:MouseEvent):void {}\nvar score:int = 0;
+script root 1: function reset():void {}
+--- as3 root 3
+okBtn.addEventListener(MouseEvent.CLICK, later);
+reset();
+trace(score);
+--- as2
+jazari.as3.Runtime.listen(this, okBtn, "click", later, "later");
+reset();
+trace(score);
+--- diagnostics
+1:42 warning as3-cross-frame
+2:1 warning as3-cross-frame
+3:7 warning as3-cross-frame

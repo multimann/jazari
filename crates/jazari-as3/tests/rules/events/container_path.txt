@@ -1,0 +1,18 @@
+# Containers reached through a path, and a clip that listens on itself
+# inside a listening container: AS3 passes the inner events up, an AS2
+# clip with handlers takes them from its children.
+--- document
+symbol Card movieclip 1
+symbol Spot movieclip 1
+instance Card 1-1 spot movieclip Spot
+instance root 1-10 card movieclip Card
+--- as3 root 1
+card.addEventListener(MouseEvent.CLICK, f);
+card.spot.addEventListener(MouseEvent.CLICK, f);
+function f(e):void {}
+--- as2
+jazari.as3.Runtime.listen(this, card, "click", f, "f");
+jazari.as3.Runtime.listen(this, card.spot, "click", f, "f");
+function f(e) {}
+--- diagnostics
+1:1 error as3-container-listener

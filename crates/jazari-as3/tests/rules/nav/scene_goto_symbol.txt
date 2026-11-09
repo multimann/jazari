@@ -1,0 +1,22 @@
+# From a symbol timeline the root moves to an absolute frame, computed
+# from the scene table (AS2's method form has no scenes). (A frame that
+# may be a string: computed_frame_symbol.txt.)
+--- document
+scene Scene 1 10
+scene Quiz 5
+symbol Panel movieclip 3
+instance root 1-10 panel movieclip Panel
+label root 13 ask
+--- as3 Panel 1
+var n:int = 1;
+MovieClip(root).gotoAndPlay(1, "Quiz");
+MovieClip(this.root).gotoAndStop(n, "Quiz");
+MovieClip(root).gotoAndStop("ask", "Quiz");
+MovieClip(root).gotoAndPlay(2);
+--- as2
+var n = 1;
+_root.gotoAndPlay(11);
+_root.gotoAndStop(10 + (n));
+_root.gotoAndStop(13);
+_root.gotoAndPlay(2);
+--- diagnostics

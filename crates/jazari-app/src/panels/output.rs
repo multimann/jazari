@@ -2,14 +2,19 @@
 //! compiler and publish diagnostics. An entry with a location selects it
 //! when clicked (timeline, layer, frame and, for scripts, the line).
 //! Messages that differ only in where they occur are shown as one group row
-//! with a count; clicking it lists the places.
+//! with a count; clicking it lists the places. Another panel can point at
+//! an entry ([`Workspace::output_focus`]): its row is highlighted and
+//! scrolled into view once.
 
 use eframe::egui::{self, Color32, CornerRadius, RichText, ScrollArea, Sense, Ui, Vec2, pos2};
 
 use crate::doc::DocLocation;
-use crate::output::{Entry, Level, Row, Source, rows};
+use crate::output::{Entry, Level, Row, Source, focused_row, rows};
 use crate::shaped::{BASELINE_BELOW_CENTER, needs_shaping};
 use crate::workspace::Workspace;
+
+/// egui memory key of the focused entry last scrolled into view.
+const SCROLLED_TO: &str = "jazari-output-scrolled-to";
 
 /// Draws the panel.
 pub fn show(ui: &mut Ui, ws: &mut Workspace) {
@@ -36,15 +41,31 @@ pub fn show(ui: &mut Ui, ws: &mut Workspace) {
     let rows = rows(&ws.output, &visible, filter.grouped, |e| {
         is_expanded(&ctx, group_id(e))
     });
-    let mut clicked: Option<DocLocation> = None;
+    let mut clicked: Option<(DocLocation, String)> = None;
     let mut toggled: Option<egui::Id> = None;
+    let focus = ws.output_focus.clone();
+    let focus_row = focus
+        .as_deref()
+        .and_then(|f| focused_row(&ws.output, &rows, f));
+    let mut area = ScrollArea::vertical();
+    // Scroll a newly focused entry into view, once.
+    let scroll_id = egui::Id::new(SCROLLED_TO);
+    if let (Some(text), Some(index)) = (&focus, focus_row)
+        && ctx.data(|d| d.get_temp::<String>(scroll_id)).as_ref() != Some(text)
+    {
+        let spacing = ui.spacing().item_spacing.y;
+        let target = index as f32 * (row_height + spacing);
+        area = area.vertical_scroll_offset((target - ui.available_height() / 2.0).max(0.0));
+        ctx.data_mut(|d| d.insert_temp(scroll_id, text.clone()));
+    }
+    let focus_color = ui.visuals().selection.bg_fill.gamma_multiply(0.5);
     let Workspace { output, shaped, .. } = ws;
-    ScrollArea::vertical()
-        .id_salt("output-list")
+    area.id_salt("output-list")
         .auto_shrink([false, false])
         .stick_to_bottom(true)
         .show_rows(ui, row_height, rows.len(), |ui, range| {
-            for row in &rows[range] {
+            let first = range.start;
+            for (n, row) in rows[range].iter().enumerate() {
                 let (i, group, indent) = match row {
                     Row::Entry(i) => (*i, None, 0.0),
                     Row::Group(members) => (members[0], Some(members.len()), 0.0),
@@ -65,6 +86,10 @@ pub fn show(ui: &mut Ui, ws: &mut Workspace) {
                     continue;
                 }
                 let visuals = ui.visuals();
+                if focus_row == Some(first + n) {
+                    ui.painter()
+                        .rect_filled(rect, CornerRadius::same(2), focus_color);
+                }
                 if response.hovered() && clickable {
                     ui.painter().rect_filled(
                         rect,
@@ -152,7 +177,7 @@ pub fn show(ui: &mut Ui, ws: &mut Workspace) {
                     if group.is_some() {
                         toggled = Some(group_id(entry));
                     } else if let Some(loc) = &entry.location {
-                        clicked = Some(loc.clone());
+                        clicked = Some((loc.clone(), entry.text.clone()));
                     }
                 }
             }
@@ -161,8 +186,11 @@ pub fn show(ui: &mut Ui, ws: &mut Workspace) {
         let open = is_expanded(&ctx, id);
         ctx.data_mut(|d| d.insert_temp(id, !open));
     }
-    if let Some(loc) = clicked {
+    if let Some((loc, text)) = clicked {
         ws.select_location(&loc);
+        // The clicked row stays marked, as the selected one.
+        ws.output_focus = Some(text.clone());
+        ctx.data_mut(|d| d.insert_temp(scroll_id, text));
     }
 }
 
@@ -241,6 +269,7 @@ fn badge(entry: &Entry, visuals: &egui::Visuals) -> (String, Color32) {
         Source::App => tr!("output.src_app"),
         Source::Import => tr!("output.src_import"),
         Source::Publish => tr!("output.src_publish"),
+        Source::As3 => tr!("output.src_as3"),
         Source::Stage => tr!("output.src_stage"),
         Source::TestMovie => tr!("output.src_movie"),
     };

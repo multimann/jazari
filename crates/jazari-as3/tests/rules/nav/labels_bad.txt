@@ -1,0 +1,19 @@
+# A label that differs only in case, and a missing label.
+--- document
+scene Scene 1 10
+scene Quiz 5
+label root 3 intro
+--- as3 root 1
+gotoAndStop("Intro");
+gotoAndStop("outro");
+gotoAndPlay("intro", "Quiz");
+--- as2
+gotoAndStop("Intro");
+gotoAndStop("outro");
+gotoAndPlay("intro", "Quiz");
+--- diagnostics
+1:13 error as3-label-case
+2:1 warning as3-goto-twice
+2:13 error as3-unknown-label
+3:1 warning as3-goto-twice
+3:13 error as3-unknown-label

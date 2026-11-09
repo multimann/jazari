@@ -15,14 +15,20 @@ pub(crate) fn strip_bom(src: &str) -> &str {
 /// Maps byte offsets to 1-based lines and 1-based columns counted in
 /// characters. `\n`, `\r\n` and a lone `\r` each end a line, as in Rascal's
 /// lexer.
-#[derive(Debug)]
-pub(crate) struct LineIndex<'a> {
+///
+/// Every position in a [`Diagnostic`](crate::Diagnostic) is counted this
+/// way. Front-ends that generate AS2 from other source text (the AS3
+/// translator) use the same index, so their positions agree with the
+/// compiler's.
+#[derive(Debug, Clone)]
+pub struct LineIndex<'a> {
     text: &'a str,
     line_starts: Vec<usize>,
 }
 
 impl<'a> LineIndex<'a> {
-    pub(crate) fn new(text: &'a str) -> Self {
+    /// Indexes the line starts of `text`.
+    pub fn new(text: &'a str) -> Self {
         let bytes = text.as_bytes();
         let mut line_starts = vec![0];
         for (i, &b) in bytes.iter().enumerate() {
@@ -38,8 +44,9 @@ impl<'a> LineIndex<'a> {
         Self { text, line_starts }
     }
 
-    /// Line and column of a byte offset (clamped to the text).
-    pub(crate) fn position(&self, offset: usize) -> (u32, u32) {
+    /// Line and column of a byte offset (clamped to the text; an offset
+    /// inside a character counts as that character).
+    pub fn position(&self, offset: usize) -> (u32, u32) {
         let mut offset = offset.min(self.text.len());
         while !self.text.is_char_boundary(offset) {
             offset -= 1;
@@ -52,8 +59,22 @@ impl<'a> LineIndex<'a> {
 
     /// Position just after the last character that is not white space, for
     /// errors at the end of the input.
-    pub(crate) fn end_position(&self) -> (u32, u32) {
+    pub fn end_position(&self) -> (u32, u32) {
         self.position(self.text.trim_end().len())
+    }
+
+    /// Number of lines: one more than the number of line breaks, so an
+    /// empty text has one line and a text ending with a line break has an
+    /// empty last line.
+    pub fn line_count(&self) -> usize {
+        self.line_starts.len()
+    }
+
+    /// Byte offset where the 1-based `line` starts, or `None` past the last
+    /// line.
+    pub fn line_start(&self, line: u32) -> Option<usize> {
+        let index = usize::try_from(line).ok()?.checked_sub(1)?;
+        self.line_starts.get(index).copied()
     }
 }
 
@@ -221,6 +242,28 @@ mod tests {
         let index = LineIndex::new(text);
         let y = text.find('y').expect("y");
         assert_eq!(index.position(y), (1, 14));
+    }
+
+    #[test]
+    fn line_counts_and_starts_follow_every_break_style() {
+        let text = "ab\ncd\r\nef\rgh";
+        let index = LineIndex::new(text);
+        assert_eq!(index.line_count(), 4);
+        assert_eq!(
+            (1..=5).map(|l| index.line_start(l)).collect::<Vec<_>>(),
+            [Some(0), Some(3), Some(7), Some(10), None]
+        );
+        assert_eq!(index.line_start(0), None);
+        assert_eq!(LineIndex::new("").line_count(), 1);
+        assert_eq!(LineIndex::new("a\n").line_count(), 2);
+        // `\r\n` is one break, `\n\r` two.
+        assert_eq!(LineIndex::new("a\r\nb").line_count(), 2);
+        assert_eq!(LineIndex::new("a\n\rb").line_count(), 3);
+        // Every line start maps back to column 1 of its line.
+        for line in 1..=4u32 {
+            let start = index.line_start(line).expect("line");
+            assert_eq!(index.position(start), (line, 1));
+        }
     }
 
     #[test]

@@ -1,0 +1,18 @@
+# event.target on a clip with nested clips is the innermost child in AS3.
+--- document
+symbol Card movieclip 1
+symbol Spot movieclip 1
+instance Card 1-1 spot movieclip Spot
+instance root 1-10 card movieclip Card
+--- as3 root 1
+card.addEventListener(MouseEvent.CLICK, pick);
+function pick(e:MouseEvent):void {
+	e.target.visible = false;
+}
+--- as2
+jazari.as3.Runtime.listen(this, card, "click", pick, "pick");
+function pick(e) {
+	e.target._visible = false;
+}
+--- diagnostics
+3:4 warning as3-event-target

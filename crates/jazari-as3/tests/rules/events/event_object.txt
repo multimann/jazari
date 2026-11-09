@@ -1,0 +1,24 @@
+# The basic event object: type, target, currentTarget; other fields are
+# later tiers.
+--- document
+symbol Btn button 4
+instance root 1-10 okBtn button Btn
+--- as3 root 1
+function hit(e:MouseEvent):void {
+	e.currentTarget.visible = false;
+	trace(e.type, e.target.name);
+	trace(e.stageX);
+	e.stopPropagation();
+}
+okBtn.addEventListener(MouseEvent.CLICK, hit);
+--- as2
+function hit(e) {
+	e.currentTarget._visible = false;
+	trace(e.type + " " + e.target._name);
+	trace(e.stageX);
+	e.stopPropagation();
+}
+jazari.as3.Runtime.listen(this, okBtn, "click", hit, "hit");
+--- diagnostics
+4:10 error as3-unsupported
+5:4 error as3-unsupported

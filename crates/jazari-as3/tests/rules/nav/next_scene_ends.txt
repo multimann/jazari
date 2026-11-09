@@ -1,0 +1,17 @@
+# Past either end, nextScene/prevScene go back to the first frame of the
+# current scene and play, as in AS3 (Ruffle's movieclip_next_scene and
+# movieclip_prev_scene tests); AS2's own nextScene() on the last scene
+# would restart the movie.
+--- document
+scene Intro 5
+scene Last 5
+--- as3 root 6
+nextScene();
+prevScene();
+function again(e:MouseEvent):void { MovieClip(root).nextScene(); }
+--- as2
+gotoAndPlay("Last", 1);
+gotoAndPlay("Intro", 1);
+function again(e) { gotoAndPlay("Last", 1); }
+--- diagnostics
+2:1 warning as3-goto-twice

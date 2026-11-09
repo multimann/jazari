@@ -1,0 +1,30 @@
+report on 1
+expression on 1
+report on 2
+expression on 2
+step on 2
+report on 1
+expression on 1
+step on 1
+expression on 1
+hook
+report on 1
+expression on 1
+step on 1
+expression on 1
+report in pad
+report on 3
+expression on 3
+step on 3
+expression on 3
+report in pad
+prune
+late on 3
+expression on 3
+step on 3
+expression on 3
+report in pad
+prune
+extra on 3
+frame 4
+after on 4

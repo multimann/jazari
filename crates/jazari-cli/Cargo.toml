@@ -17,6 +17,8 @@ jazari-as2 = { workspace = true }
 jazari-text = { workspace = true }
 jazari-publish = { workspace = true }
 jazari-preview = { workspace = true }
+# Lowers ActionScript 3 documents before publishing (dump --as2, publish).
+jazari-as3 = { workspace = true }
 # Reads SWFs back (validation, compare) and writes PNG frames.
 swf = { workspace = true }
 image = { workspace = true }

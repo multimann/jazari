@@ -1,0 +1,23 @@
+# After a statement that throws #1009 in AS3, the typed frame variables
+# declared later still exist with their default values (the slot is a
+# member of the timeline class; only the initialisers never run): the
+# default-value guards go in front of the skipped statement.
+--- document
+symbol Btn button 4
+instance root 3-10 ghost movieclip Btn
+--- as3 root 1
+ghost.x = 5;
+var n:int;
+var t:Number = 3, ok:Boolean;
+var any = 4;
+if (n == 0) { var s:String; }
+for (var i:int = 0; i < 2; i++) {}
+--- as2
+if (false) { ghost._x = 5; }
+if (n === undefined) n = 0; if (false) { var n; }
+if (t === undefined) t = NaN; if (ok === undefined) ok = false; if (false) { var t = 3, ok; }
+if (false) { var any = 4; }
+if (s === undefined) s = null; if (false) { if (n == 0) { var s; } }
+if (i === undefined) i = 0; if (false) { for (var i = 0; i < 2; i++) {} }
+--- diagnostics
+1:1 warning as3-instance-absent

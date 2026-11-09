@@ -1,0 +1,18 @@
+# currentFrame counts within the scene on the root; totalFrames and
+# framesLoaded are the whole clip's.
+--- document
+scene Scene 1 10
+scene Quiz 5
+instance root 11-15 door movieclip Door
+symbol Door movieclip 3
+--- as3 root 12
+trace(currentFrame);
+var here = this.currentFrame + 1;
+var all = totalFrames;
+var inside = door.currentFrame;
+--- as2
+trace((_currentframe - 10));
+var here = (this._currentframe - 10) + 1;
+var all = _totalframes;
+var inside = door._currentframe;
+--- diagnostics

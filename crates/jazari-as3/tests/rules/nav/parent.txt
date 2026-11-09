@@ -1,0 +1,15 @@
+# The parent: a clip parent keeps numeric gotos.
+--- document
+scene Scene 1 10
+scene Quiz 5
+symbol Knob movieclip 2
+symbol Door movieclip 4
+instance Door 1-4 knob movieclip Knob
+instance root 11-15 door movieclip Door
+--- as3 Knob 1
+MovieClip(parent).gotoAndStop(2);
+MovieClip(this.parent).play();
+--- as2
+_parent.gotoAndStop(2);
+_parent.play();
+--- diagnostics

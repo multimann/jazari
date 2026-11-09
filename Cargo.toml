@@ -23,6 +23,7 @@ jazari-as2 = { path = "crates/jazari-as2" }
 jazari-text = { path = "crates/jazari-text" }
 jazari-publish = { path = "crates/jazari-publish" }
 jazari-preview = { path = "crates/jazari-preview" }
+jazari-as3 = { path = "crates/jazari-as3" }
 
 # Ruffle, pinned to one git revision. Never use ruffle_frontend_utils
 # (reqwest/OpenSSL) or ruffle_desktop.

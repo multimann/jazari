@@ -1,8 +1,12 @@
 //! The Properties panel (read-only in milestone 1): the document, the shown
 //! timeline, the selected layer, frame and tween, and the selected library
-//! item.
+//! item. For an ActionScript 3 document, how many frame scripts were
+//! translated to ActionScript 2.0, the document class (which is not), and
+//! how the selected frame's script came out.
 
 use eframe::egui::{self, Color32, CornerRadius, RichText, ScrollArea, Sense, Ui, Vec2};
+use jazari_as2::Severity;
+use jazari_as3::Translation;
 use jazari_xfl::model::{
     BitmapData, ContainerKind, Document, LabelKind, Layer, LayerKind, Rgba, RotateMode, Tween,
     display_name, ide_ease,
@@ -43,8 +47,13 @@ pub fn show(ui: &mut Ui, ws: &mut Workspace) {
             });
             if let Some((index, layer)) = layer {
                 if let Some(frame) = *selected_frame {
+                    let script = layer.frame_at(frame).and_then(|span| {
+                        doc.as3
+                            .as_ref()
+                            .map(|_| doc.translation(view, index, span.index))
+                    });
                     section(ui, "props-frame", tr!("props.frame"), |ui| {
-                        frame_rows(ui, shaped, layer, frame);
+                        frame_rows(ui, shaped, layer, frame, script);
                     });
                 }
                 section(ui, "props-layer", tr!("props.layer"), |ui| {
@@ -181,6 +190,26 @@ fn document_rows(ui: &mut Ui, shaped: &mut ShapedText, open: &OpenDoc, items: us
             ui.label(RichText::new(tr!("props.publishes_as_8")).color(ui.visuals().warn_fg_color));
         });
     }
+    if let Some(lowered) = &open.as3 {
+        let s = lowered.summary;
+        row(ui, tr!("props.as3"), |ui| {
+            let text = tr!(
+                "props.as3_value",
+                published = s.published,
+                total = s.scripts
+            );
+            if s.not_published > 0 {
+                ui.label(RichText::new(text).color(ERROR));
+            } else {
+                ui.label(text);
+            }
+        });
+    }
+    if let Some(class) = &d.publish.document_class {
+        row(ui, tr!("props.document_class"), |ui| {
+            ui.label(RichText::new(tr!("props.document_class_value", class = class)).color(ERROR));
+        });
+    }
     text_row(ui, tr!("props.compressed"), yes_no(d.publish.compress));
     text_row(ui, tr!("props.scenes"), &d.scenes.len().to_string());
     text_row(ui, tr!("props.library_items"), &items.to_string());
@@ -249,7 +278,19 @@ fn layer_rows(
     text_row(ui, tr!("props.keyframes"), &layer.frames.len().to_string());
 }
 
-fn frame_rows(ui: &mut Ui, shaped: &mut ShapedText, layer: &Layer, frame: u32) {
+/// The colour of values that say something did not work.
+const ERROR: Color32 = Color32::from_rgb(235, 100, 90);
+
+/// `script` is `None` in an ActionScript 2 document; in an ActionScript 3
+/// document, the translation of the frame's script (`None` inside when it
+/// is never published).
+fn frame_rows(
+    ui: &mut Ui,
+    shaped: &mut ShapedText,
+    layer: &Layer,
+    frame: u32,
+    script: Option<Option<&Translation>>,
+) {
     text_row(
         ui,
         tr!("props.frame_number"),
@@ -283,11 +324,38 @@ fn frame_rows(ui: &mut Ui, shaped: &mut ShapedText, layer: &Layer, frame: u32) {
             });
         });
     }
-    let script = match &span.script {
-        Some(s) => tr!("props.script_lines", lines = s.lines().count()),
-        None => tr!("props.none").to_owned(),
-    };
-    text_row(ui, tr!("props.script"), &script);
+    match (&span.script, script) {
+        (Some(s), Some(translation)) => {
+            let lines = s.lines().count();
+            let (text, failed) = match translation {
+                Some(t) if t.published => (tr!("props.script_translated", lines = lines), false),
+                Some(t) => {
+                    let errors = t
+                        .diagnostics
+                        .iter()
+                        .filter(|d| d.severity == Severity::Error)
+                        .count();
+                    (
+                        tr!("props.script_not_published", lines = lines, errors = errors),
+                        true,
+                    )
+                }
+                None => (tr!("props.script_never_runs", lines = lines), false),
+            };
+            row(ui, tr!("props.script"), |ui| {
+                let text = RichText::new(text);
+                ui.label(if failed { text.color(ERROR) } else { text });
+            });
+        }
+        (Some(s), None) => {
+            text_row(
+                ui,
+                tr!("props.script"),
+                &tr!("props.script_lines", lines = s.lines().count()),
+            );
+        }
+        (None, _) => text_row(ui, tr!("props.script"), tr!("props.none")),
+    }
     match &span.tween {
         Tween::None => text_row(ui, tr!("props.tween"), tr!("props.none")),
         Tween::Motion(m) => {

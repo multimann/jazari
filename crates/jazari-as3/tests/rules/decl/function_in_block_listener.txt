@@ -1,0 +1,17 @@
+# A function declared inside a block at frame level is not a method of
+# the timeline in AS3 but a new closure on every run: as a listener it
+# is compared by identity (key null), so a revisit adds it again.
+--- document
+symbol Btn button 1
+instance root 1-10 addBtn button Btn
+--- as3 root 1
+if (true) {
+	function g(e:MouseEvent):void { trace("g"); }
+	addBtn.addEventListener(MouseEvent.CLICK, g);
+}
+--- as2
+if (true) {
+	var g = function(e) { trace("g"); };
+	jazari.as3.Runtime.listen(this, addBtn, "click", g, null);
+}
+--- diagnostics

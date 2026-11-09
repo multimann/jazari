@@ -1,0 +1,12 @@
+# A symbol placed on the root only: its parent is the root, so a numeric
+# goto gets the offset of the one scene it appears in.
+--- document
+scene Scene 1 10
+scene Quiz 5
+symbol Door movieclip 4
+instance root 11-15 door movieclip Door
+--- as3 Door 1
+MovieClip(parent).gotoAndStop(2);
+--- as2
+_parent.gotoAndStop(12);
+--- diagnostics

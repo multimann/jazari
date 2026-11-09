@@ -336,6 +336,130 @@ fn classes_compile_against_stubs_then_into_modules() {
     assert!(missing[0].message.contains("File not found"), "{missing:?}");
 }
 
+/// A compiler with one virtual class, `jazari.test.Helper`, and `dir` (if
+/// any) as its class path.
+fn virtual_compiler(source: &str, dir: Option<&TempDir>) -> Compiler {
+    Compiler::new(CompilerOptions {
+        class_paths: dir.map(|d| d.path().to_owned()).into_iter().collect(),
+        virtual_classes: [("jazari.test.Helper".to_owned(), source.to_owned())].into(),
+        ..CompilerOptions::default()
+    })
+}
+
+const HELPER: &str =
+    "class jazari.test.Helper {\n\tstatic function hello(who) { trace(\"hello \" + who); }\n}\n";
+
+#[test]
+fn virtual_classes_compile_from_memory() {
+    let compiler = virtual_compiler(HELPER, None);
+    // A static call through the full name, as generated code makes it.
+    let script = code(
+        &compiler
+            .compile_frame("jazari.test.Helper.hello(\"you\");", &origin())
+            .expect("compiles"),
+    );
+    assert!(
+        script.contains("\"Helper\"") && script.contains("\"hello\""),
+        "{script}"
+    );
+    assert!(
+        !script.contains("\"hello \""),
+        "the script uses a stub: {script}"
+    );
+    assert_eq!(compiler.referenced_classes(), ["jazari.test.Helper"]);
+
+    let modules = compiler
+        .compile_classes(&compiler.referenced_classes())
+        .expect("the virtual class compiles");
+    assert_eq!(modules.len(), 1);
+    assert_eq!(modules[0].name, "jazari.test.Helper");
+    assert!(code(&modules[0].actions).contains("\"hello \""));
+
+    // No class path at all, and a class nobody serves still fails.
+    assert!(compiler.options().shadowed_classes().is_empty());
+    let missing = compiler
+        .compile_classes(&["jazari.test.Other".to_owned()])
+        .expect_err("not served");
+    assert!(missing[0].message.contains("File not found"), "{missing:?}");
+}
+
+#[test]
+fn virtual_classes_shadow_class_files() {
+    let dir = TempDir::new("virtual-shadow");
+    dir.write(
+        "jazari/test/Helper.as",
+        "class jazari.test.Helper {\n\tstatic function hello(who) { trace(\"from disk\"); }\n}\n",
+    );
+    dir.write(
+        "com/x/Foo.as",
+        "class com.x.Foo {\n\tfunction go() { jazari.test.Helper.hello(\"foo\"); }\n}\n",
+    );
+    let compiler = virtual_compiler(HELPER, Some(&dir));
+    assert_eq!(
+        compiler.options().shadowed_classes(),
+        [(
+            "jazari.test.Helper".to_owned(),
+            dir.path().join("jazari/test/Helper.as")
+        )]
+    );
+    compiler
+        .compile_frame("var f = new com.x.Foo();\nf.go();", &origin())
+        .expect("compiles");
+    // A disk class that uses the virtual one pulls it in.
+    let modules = compiler
+        .compile_classes(&compiler.referenced_classes())
+        .expect("classes compile");
+    let names: Vec<&str> = modules.iter().map(|m| m.name.as_str()).collect();
+    assert!(
+        names.contains(&"com.x.Foo") && names.contains(&"jazari.test.Helper"),
+        "{names:?}"
+    );
+    let helper = modules
+        .iter()
+        .find(|m| m.name == "jazari.test.Helper")
+        .map(|m| code(&m.actions))
+        .expect("helper module");
+    assert!(
+        helper.contains("\"hello \"") && !helper.contains("from disk"),
+        "{helper}"
+    );
+}
+
+#[test]
+fn virtual_class_errors_point_into_the_class() {
+    let compiler = virtual_compiler(
+        "class jazari.test.Helper {\n\tstatic function hello() { var = 1; }\n}\n",
+        None,
+    );
+    compiler
+        .compile_frame("jazari.test.Helper.hello();", &origin())
+        .expect("the script compiles against a stub");
+    let errors = compiler
+        .compile_classes(&compiler.referenced_classes())
+        .expect_err("the class does not compile");
+    assert_eq!(
+        errors[0].origin.file.as_deref(),
+        Some("jazari/test/Helper.as"),
+        "{errors:?}"
+    );
+    assert_eq!((errors[0].line, errors[0].column), (2, 32), "{errors:?}");
+}
+
+#[test]
+fn virtual_class_text_is_part_of_the_cache_key() {
+    let options = |source: &str| CompilerOptions {
+        virtual_classes: [("jazari.test.Helper".to_owned(), source.to_owned())].into(),
+        ..CompilerOptions::default()
+    };
+    let key = |o: &CompilerOptions| crate::cache::Cache::key(o, "trace(1);", None);
+    assert_eq!(key(&options(HELPER)), key(&options(HELPER)));
+    assert_ne!(
+        key(&options(HELPER)),
+        key(&options("interface jazari.test.Helper {}"))
+    );
+    assert_ne!(key(&options(HELPER)), key(&CompilerOptions::default()));
+}
+
 #[test]
 fn panics_inside_rascal_become_diagnostics() {
     let compiler = compiler();

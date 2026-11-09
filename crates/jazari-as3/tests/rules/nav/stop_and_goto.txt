@@ -1,0 +1,17 @@
+# A frame script that stops, and a click handler that goes to a frame.
+--- document
+instance root 1-10 nextBtn button Btn
+symbol Btn button 4
+--- as3 root 1
+stop();
+nextBtn.addEventListener(MouseEvent.CLICK, go);
+function go(event:MouseEvent):void {
+	gotoAndStop(5);
+}
+--- as2
+stop();
+jazari.as3.Runtime.listen(this, nextBtn, "click", go, "go");
+function go(event) {
+	gotoAndStop(5);
+}
+--- diagnostics

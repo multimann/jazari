@@ -1,0 +1,21 @@
+# Label gotos: a unique label stays; a label with a scene, and a label of
+# several scenes, become the scene form; case-only matches and missing
+# labels are errors.
+--- document
+scene Scene 1 10
+scene Quiz 5
+label root 3 intro
+label root 4 menu
+label root 14 end
+label root 12 menu
+--- as3 root 2
+gotoAndStop("intro");
+gotoAndPlay("end", "Quiz");
+gotoAndStop("menu");
+--- as2
+gotoAndStop("intro");
+gotoAndPlay("Quiz", 4);
+gotoAndStop("Scene 1", 4);
+--- diagnostics
+2:1 warning as3-goto-twice
+3:1 warning as3-goto-twice

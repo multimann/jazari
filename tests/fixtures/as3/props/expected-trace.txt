@@ -1,0 +1,9 @@
+start 100 100 true 1 0 1
+moved 150.5 80
+alpha 0.328125
+alpha 0.578125
+scale 1.5 120 40
+rotation -90
+visible false
+click fadeBtn 0.5
+box true 160.5

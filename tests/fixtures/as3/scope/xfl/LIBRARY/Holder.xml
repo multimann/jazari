@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" name="Holder">
+  <timeline>
+    <DOMTimeline name="Holder">
+      <layers>
+        <DOMLayer name="actions">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[import flash.events.MouseEvent;
+import flash.display.MovieClip;
+
+stop();
+var title:String = "holder";
+trace("clip script: " + this.name + ", " + (parent == root));
+innerBtn.addEventListener(MouseEvent.CLICK, inner);
+
+function inner(e:MouseEvent):void {
+	trace("clip handler: " + this.name + ", " + title + ", " + (parent == root));
+	trace("casts: " + MovieClip(parent).title + ", " + Object(root).title + ", " + (root as MovieClip).title);
+	trace(MovieClip(root).describe());
+	MovieClip(this.parent).gotoAndStop(2);
+}]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+        <DOMLayer name="buttons">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <elements>
+                <DOMSymbolInstance libraryItemName="Scope Button" symbolType="button" name="innerBtn">
+                  <matrix><Matrix tx="0" ty="0"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+              </elements>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+      </layers>
+    </DOMTimeline>
+  </timeline>
+</DOMSymbolItem>

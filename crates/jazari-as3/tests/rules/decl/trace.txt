@@ -1,0 +1,13 @@
+# trace with several arguments joins them with spaces, as AS3 does;
+# arguments with weaker operators than + get parentheses.
+--- as3 root 1
+trace("score", points, points + 1, level ? "hard" : "easy");
+trace();
+trace(points);
+trace(a == b, c);
+--- as2
+trace("score" + " " + points + " " + (points + 1) + " " + (level ? "hard" : "easy"));
+trace("");
+trace(points);
+trace((a == b) + " " + c);
+--- diagnostics

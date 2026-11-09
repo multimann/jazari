@@ -1,0 +1,21 @@
+# Statements ended by a line break get an explicit ';' on the same line
+# (Rascal reads a, a line break, ++b as a++; b).
+--- as3 root 1
+var a = 1
+var b = 2
+a
+++b
+trace(a, b)
+if (a) stop()
+do a-- while (a > 0)
+function f() { return 5 }
+--- as2
+var a = 1;
+var b = 2;
+a;
+++b;
+trace(a + " " + b);
+if (a) stop();
+do a--; while (a > 0);
+function f() { return 5; }
+--- diagnostics

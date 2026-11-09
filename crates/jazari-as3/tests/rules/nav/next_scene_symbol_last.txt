@@ -1,0 +1,14 @@
+# The root's nextScene() from a symbol on the last scene restarts that
+# scene, as in AS3; the symbol's own nextScene() does nothing.
+--- document
+scene Intro 5
+scene Last 5
+symbol Card movieclip 2
+instance root 6-10 card movieclip Card
+--- as3 Card 1
+MovieClip(root).nextScene();
+nextScene();
+--- as2
+_root.gotoAndPlay(6);
+;
+--- diagnostics

@@ -1,0 +1,33 @@
+intro 1
+to info
+info, frame 2
+next scene
+middle 1
+middle 2
+middle point 3
+relay go
+relay ends
+finale 1
+next scene from the last scene
+finale point 2
+previous scene from finale
+middle 1
+middle 2
+middle point 3
+previous scene
+intro 1
+to finale
+finale 1
+point in middle
+middle point 3
+home
+info, frame 2
+intro end
+middle 1
+middle 2
+middle point 3
+relay go
+relay ends
+finale 1
+point in this scene
+finale point 2

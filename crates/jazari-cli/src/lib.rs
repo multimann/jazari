@@ -2,7 +2,7 @@
 //! library shared by the `jazari-cli` binary and its golden tests.
 //!
 //! ```text
-//! jazari-cli dump <doc> [--scripts]
+//! jazari-cli dump <doc> [--scripts] [--as2]
 //! jazari-cli dump --swf <file.swf> [--full]
 //! jazari-cli publish <doc> <out.swf> [--stage] [--no-compress] [--strict]
 //! jazari-cli render <file.swf> <outdir> [--frames 1,5,10|all] [--scale 1]
@@ -14,8 +14,9 @@
 //! | [`commands`] | the commands, their output and exit codes |
 //! | [`args`] | hand-written argument and frame-list parsing |
 //! | [`docdump`] | document model summary |
+//! | [`as3dump`] | ActionScript 3 frame scripts beside their AS2 translation |
 //! | [`swfdump`] | SWF tag dump with AVM1 disassembly |
-//! | [`publishing`] | open and publish as the app does |
+//! | [`publishing`] | open and publish as the app does, lowering AS3 documents |
 //! | [`compare`] | render two SWFs, diff frames and traces, report |
 //! | [`imagediff`] | pixel statistics, diff image, side-by-side composite |
 //! | [`traces`] | `trace()` sequences, Flash 8 logs, line diffs |
@@ -45,6 +46,7 @@ macro_rules! err {
 }
 
 pub mod args;
+pub mod as3dump;
 pub mod commands;
 pub mod compare;
 pub mod docdump;

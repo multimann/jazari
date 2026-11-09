@@ -1,0 +1,27 @@
+# Type annotations are removed: variables, parameters, return types,
+# catch clauses.
+--- as3 root 1
+var count:Number = 3;
+var label:String = "done";
+function sum(a:Number, b:Number):Number {
+	return a + b;
+}
+function noop(e:*):void {}
+try {
+	sum(1, 2);
+} catch (err:Error) {
+	trace(err);
+}
+--- as2
+var count = 3;
+var label = "done";
+function sum(a, b) {
+	return a + b;
+}
+function noop(e) {}
+try {
+	sum(1, 2);
+} catch (err) {
+	trace(err);
+}
+--- diagnostics

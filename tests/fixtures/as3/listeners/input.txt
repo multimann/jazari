@@ -1,0 +1,15 @@
+# Clicks for tests/fixtures/as3/listeners: <frame>:<x>,<y>, a click at
+# stage pixel (x, y) after that frame has run. Button centres:
+# nextBtn 50,30  backBtn 145,30  addBtn 240,30  pad.padBtn 50,120
+1:240,30
+2:50,30
+3:240,30
+4:145,30
+5:240,30
+6:50,120
+7:240,30
+8:50,30
+9:50,30
+10:240,30
+11:240,30
+12:50,30

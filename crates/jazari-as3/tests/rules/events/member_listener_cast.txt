@@ -1,0 +1,21 @@
+# A listener that is a method of another timeline written through a cast
+# or this.: its owner is that timeline and its key the name, as for a
+# bare mc.f (AS3's method closure has this == mc).
+--- document
+symbol Btn button 1
+symbol Kid movieclip 1
+instance Kid 1-1 kb button Btn
+instance root 1-10 kid movieclip Kid
+--- as3 Kid 1
+kb.addEventListener(MouseEvent.CLICK, MovieClip(parent).f);
+kb.addEventListener(MouseEvent.CLICK, (this.parent as MovieClip).g);
+kb.addEventListener(MouseEvent.CLICK, MovieClip(this).h);
+kb.addEventListener(MouseEvent.CLICK, Object(this.kb).k);
+function h(e:MouseEvent):void {}
+--- as2
+jazari.as3.Runtime.listen(_parent, kb, "click", _parent.f, "f");
+jazari.as3.Runtime.listen(_parent, kb, "click", (_parent).g, "g");
+jazari.as3.Runtime.listen(this, kb, "click", this.h, "h");
+jazari.as3.Runtime.listen(kb, kb, "click", this.kb.k, "k");
+function h(e) {}
+--- diagnostics

@@ -1,0 +1,10 @@
+# Two frames of one timeline declaring one function: AS3 does not
+# compile it.
+--- document
+script root 2: function show():void { trace(1); }
+--- as3 root 4
+function show():void {}
+--- as2
+function show() {}
+--- diagnostics
+1:10 error as3-duplicate-function

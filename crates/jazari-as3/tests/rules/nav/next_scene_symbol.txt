@@ -1,0 +1,15 @@
+# nextScene on the root from a symbol that appears in one scene only; a
+# symbol's own nextScene does nothing.
+--- document
+scene Intro 5
+scene Middle 5
+scene Last 5
+symbol Card movieclip 2
+instance root 6-10 card movieclip Card
+--- as3 Card 1
+MovieClip(root).nextScene();
+nextScene();
+--- as2
+_root.gotoAndPlay(11);
+;
+--- diagnostics

@@ -1,0 +1,23 @@
+# document
+error: PublishSettings.xml: ActionScript 3: 2 of 4 frame scripts translated to ActionScript 2; 2 are not published (see below)
+warning: OK Button › layer 'states' › frame 1: the frame script of this button symbol is ignored: button timelines run no scripts
+warning: Scene 1 › layer 'buttons' › frame 1 › instance 'okBtn': the on()/onClipEvent() script of this instance is ignored: ActionScript 3 documents have no instance scripts
+# scripts
+Scene 1 › layer 'actions' › frame 1, line 5, column 24: warning as3-approx-event
+Scene 1 › layer 'more' › frame 1, line 1, column 19: error as3-unsupported
+Scene 1 › layer 'more' › frame 1, line 2, column 1: error as3-unsupported
+Scene 1 › layer 'more' › frame 1, line 2, column 10: error as3-unsupported
+Scene 1 › layer 'more' › frame 1, line 3, column 1: error as3-unsupported
+Scene 1 › layer 'more' › frame 1, line 4, column 16: error as3-unknown-scene
+Scene 1 › layer 'more' › frame 1, line 5, column 1: warning as3-goto-twice
+Scene 1 › layer 'more' › frame 1, line 5, column 13: error as3-unknown-label
+Scene 1 › layer 'more' › frame 1, line 6, column 1: warning as3-goto-twice
+Scene 1 › layer 'more' › frame 1, line 6, column 13: error as3-label-case
+Scene 1 › layer 'more' › frame 1, line 7, column 1: error as3-unknown-instance
+Scene 1 › layer 'more' › frame 1, line 8, column 45: error as3-anon-remove
+Scene 1 › layer 'more' › frame 1, line 9, column 7: error as3-unsupported
+Scene 1 › layer 'more' › frame 1, line 10, column 1: error as3-unsupported
+Scene 1 › layer 'more' › frame 1, line 10, column 15: error as3-unsupported
+Scene 1 › layer 'more' › frame 1, line 11, column 32: error as3-unsupported
+Scene 1 › layer 'broken' › frame 1, line 1, column 9: error as3-syntax
+Scene 1 › layer 'broken' › frame 1, line 2, column 24: error as3-syntax

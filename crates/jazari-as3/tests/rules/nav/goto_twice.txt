@@ -1,0 +1,21 @@
+# Two gotos on one path of a frame script: AS3 keeps the last, AS2 runs
+# both at once.
+--- as3 root 1
+gotoAndStop(2);
+if (skip) {
+	gotoAndStop(5);
+} else {
+	stop();
+}
+function f():void { gotoAndStop(3); gotoAndStop(4); }
+--- as2
+gotoAndStop(2);
+if (skip) {
+	gotoAndStop(5);
+} else {
+	stop();
+}
+function f() { gotoAndStop(3); gotoAndStop(4); }
+--- diagnostics
+3:2 warning as3-goto-twice
+5:2 warning as3-goto-deferred

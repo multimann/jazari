@@ -1,11 +1,14 @@
 //! The Actions panel (read-only in milestone 1): the script of the selected
 //! keyframe with line numbers, and the `on()` / `onClipEvent()` scripts of
 //! the instances on it. Lines with right-to-left text are shaped. Only the
-//! visible rows are laid out, so long scripts stay fast.
+//! visible rows are laid out, so long scripts stay fast. The scripts of an
+//! ActionScript 3 document are shown with their translation
+//! ([`actions_as3`](super::actions_as3)).
 
 use eframe::egui::{self, CornerRadius, RichText, ScrollArea, Shape, Ui};
 use jazari_xfl::model::{Element, Frame};
 
+use crate::panels::actions_as3;
 use crate::panels::centered_message;
 use crate::shaped::needs_shaping;
 use crate::workspace::Workspace;
@@ -22,6 +25,7 @@ pub fn show(ui: &mut Ui, ws: &mut Workspace) {
         selected_layer,
         selected_frame,
         highlight_line,
+        actions_view,
         ..
     } = ws;
     let Some(doc) = doc.as_ref() else {
@@ -36,12 +40,19 @@ pub fn show(ui: &mut Ui, ws: &mut Workspace) {
         centered_message(ui, tr!("actions.no_selection"), None);
         return;
     };
-    ui.horizontal(|ui| {
+    let as3 = doc.as3.is_some();
+    let translation = layer
+        .frame_at(frame)
+        .and_then(|span| doc.translation(view, layer_index, span.index));
+    ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new(doc.timeline_name(view)).weak());
         ui.label(RichText::new("›").weak());
         shaped.label(ui, &layer.name, None);
         ui.label(RichText::new("›").weak());
         ui.label(tr!("actions.frame", frame = u64::from(frame) + 1));
+        if as3 {
+            actions_as3::header(ui, actions_view, translation);
+        }
         ui.label(RichText::new(tr!("actions.read_only")).weak());
     });
     ui.separator();
@@ -58,6 +69,22 @@ pub fn show(ui: &mut Ui, ws: &mut Workspace) {
             tr!("actions.no_script_span")
         };
         centered_message(ui, text, None);
+        return;
+    }
+    if as3 {
+        let content = actions_as3::Content {
+            key: egui::Id::new((&*view, layer_index, span.index)),
+            span,
+            frame,
+            script,
+            translation,
+            instances: &instance_scripts,
+            view: *actions_view,
+            highlight: *highlight_line,
+        };
+        if let Some(f) = actions_as3::show(ui, shaped, &content) {
+            ws.focus_as3_output(&f.origin, f.line, f.column, &f.message);
+        }
         return;
     }
 

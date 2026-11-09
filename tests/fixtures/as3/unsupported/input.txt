@@ -1,0 +1,4 @@
+# Clicks for tests/fixtures/as3/unsupported: <frame>:<x>,<y>, a click at
+# stage pixel (x, y) after that frame has run. Button centre:
+# okBtn 50,30
+1:50,30

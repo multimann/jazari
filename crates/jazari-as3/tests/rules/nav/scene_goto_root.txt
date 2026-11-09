@@ -1,0 +1,31 @@
+# Scene gotos on a root scene script: the bare AS2 form with the scene
+# first, from every root receiver; the frame text (a number) is kept.
+# (A frame that may be a string: computed_frame_scene.txt.)
+--- document
+scene Scene 1 10
+scene Quiz 5
+--- as3 root 1
+var page:int = 1;
+MovieClip(this.root).gotoAndPlay(1, "Quiz");
+MovieClip(root).gotoAndStop(page + 2, "Quiz");
+root.gotoAndPlay(3, "Scene 1");
+gotoAndStop(2, "Quiz");
+this.gotoAndPlay(1, "Quiz");
+function toQuiz(e:MouseEvent):void {
+	Object(this.root).gotoAndPlay(1, "Quiz");
+}
+--- as2
+var page = 1;
+gotoAndPlay("Quiz", 1);
+gotoAndStop("Quiz", page + 2);
+gotoAndPlay("Scene 1", 3);
+gotoAndStop("Quiz", 2);
+gotoAndPlay("Quiz", 1);
+function toQuiz(e) {
+	gotoAndPlay("Quiz", 1);
+}
+--- diagnostics
+3:1 warning as3-goto-twice
+4:1 warning as3-goto-twice
+5:1 warning as3-goto-twice
+6:1 warning as3-goto-twice

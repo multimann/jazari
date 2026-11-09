@@ -1,0 +1,10 @@
+# prevScene() on the first scene goes back to its first frame and plays, as
+# in AS3.
+--- document
+scene Intro 5
+scene Last 5
+--- as3 root 1
+prevScene();
+--- as2
+gotoAndPlay("Intro", 1);
+--- diagnostics

@@ -11,14 +11,16 @@ use std::time::Duration;
 
 use eframe::egui;
 use jazari_preview::{
-    LogKind, LogLine, OffscreenRenderer, PlayerSettings, PlayerStatus, PreviewPlayer,
-    render_offscreen, run_headless,
+    Click, LogKind, LogLine, OffscreenRenderer, PlayerSettings, PlayerStatus, PreviewPlayer,
+    RunInput, StepKind, render_offscreen, run_headless, run_headless_with,
 };
-use ruffle_core::swf::avm1::types::{Action, DefineFunction, Jump, Push, Value};
+use ruffle_core::swf::avm1::types::{Action, DefineFunction, GotoFrame, Jump, Push, Value};
 use ruffle_core::swf::avm1::write::Writer;
 use ruffle_core::swf::{
-    Color, Compression, EditText, FileAttributes, Fixed8, Header, Matrix, PlaceObject,
-    PlaceObjectAction, Rectangle, SwfStr, Tag, Twips,
+    BlendMode, Button, ButtonAction, ButtonActionCondition, ButtonRecord, ButtonState, Color,
+    ColorTransform, Compression, EditText, FileAttributes, FillStyle, Fixed8, Header, Matrix,
+    PlaceObject, PlaceObjectAction, PointDelta, Rectangle, Shape, ShapeFlag, ShapeRecord,
+    ShapeStyles, StyleChangeData, SwfStr, Tag, Twips,
 };
 
 const SHAPES_BASIC: &str = r"C:\dev\samples\fixtures\shapes-basic\shapes-basic.swf";
@@ -571,6 +573,197 @@ fn rendering_never_queues_a_frame_behind_an_unfinished_one() {
         (400, 300)
     );
     assert_eq!(player.frames_in_flight(), 0, "the readback waited for it");
+}
+
+// ---------------------------------------------------------------------------
+// Injected clicks
+
+/// A 400x300 movie of 3 frames: a 100 px square button at (50, 50) whose
+/// `on (release)` traces and goes to frame 3; frame 1 stops and frame 3
+/// traces.
+fn button_movie(release_actions: &[u8]) -> Vec<u8> {
+    let side = Twips::from_pixels(100.0);
+    let bounds = Rectangle {
+        x_min: Twips::ZERO,
+        x_max: side,
+        y_min: Twips::ZERO,
+        y_max: side,
+    };
+    let edge = |dx: Twips, dy: Twips| ShapeRecord::StraightEdge {
+        delta: PointDelta::new(dx, dy),
+    };
+    let square = Shape {
+        version: 1,
+        id: 1,
+        shape_bounds: bounds,
+        edge_bounds: bounds,
+        flags: ShapeFlag::empty(),
+        styles: ShapeStyles {
+            fill_styles: vec![FillStyle::Color(Color {
+                r: 0,
+                g: 0x80,
+                b: 0,
+                a: 0xFF,
+            })],
+            line_styles: Vec::new(),
+        },
+        shape: vec![
+            ShapeRecord::StyleChange(Box::new(StyleChangeData {
+                move_to: None,
+                fill_style_0: None,
+                fill_style_1: Some(1),
+                line_style: None,
+                new_styles: None,
+            })),
+            edge(side, Twips::ZERO),
+            edge(Twips::ZERO, side),
+            edge(-side, Twips::ZERO),
+            edge(Twips::ZERO, -side),
+        ],
+    };
+    let button = Button {
+        id: 2,
+        is_track_as_menu: false,
+        records: vec![ButtonRecord {
+            states: ButtonState::UP | ButtonState::OVER | ButtonState::DOWN | ButtonState::HIT_TEST,
+            id: 1,
+            depth: 1,
+            matrix: Matrix::IDENTITY,
+            color_transform: ColorTransform::IDENTITY,
+            filters: Vec::new(),
+            blend_mode: BlendMode::Normal,
+        }],
+        actions: vec![ButtonAction {
+            conditions: ButtonActionCondition::OVER_DOWN_TO_OVER_UP,
+            action_data: release_actions,
+        }],
+    };
+    let place = PlaceObject {
+        version: 2,
+        action: PlaceObjectAction::Place(2),
+        depth: 1,
+        matrix: Some(Matrix::translate(
+            Twips::from_pixels(50.0),
+            Twips::from_pixels(50.0),
+        )),
+        color_transform: None,
+        ratio: None,
+        name: Some(s("btn")),
+        clip_depth: None,
+        class_name: None,
+        filters: None,
+        background_color: None,
+        blend_mode: None,
+        clip_actions: None,
+        has_image: false,
+        is_bitmap_cached: None,
+        is_visible: None,
+        amf_data: None,
+    };
+    let frame_1 = actions(&[Action::Stop]);
+    let frame_3 = trace("frame 3");
+    write_movie(
+        3,
+        BACKGROUND,
+        vec![
+            Tag::DefineShape(Box::new(square)),
+            Tag::DefineButton2(Box::new(button)),
+            Tag::PlaceObject(Box::new(place)),
+            Tag::DoAction(&frame_1),
+            Tag::ShowFrame,
+            Tag::ShowFrame,
+            Tag::DoAction(&frame_3),
+            Tag::ShowFrame,
+        ],
+    )
+}
+
+/// `trace("released"); gotoAndStop(3);`
+fn release_actions() -> Vec<u8> {
+    actions(&[
+        push(vec![Value::Str(s("released"))]),
+        Action::Trace,
+        Action::GotoFrame(GotoFrame { frame: 2 }),
+    ])
+}
+
+#[test]
+fn headless_clicks_press_buttons_at_stage_coordinates() {
+    let release = release_actions();
+    let swf = button_movie(&release);
+    let input = |x, y| RunInput {
+        clicks: vec![Click { frame: 1, x, y }],
+    };
+    let out = run_headless_with(&swf, 3, &input(100.0, 100.0)).expect("runs");
+    assert_eq!(traces(&out.log), ["released", "frame 3"]);
+    let roots: Vec<_> = out.steps.iter().map(|s| (s.tick, s.root_frame)).collect();
+    // Frame 1, the click (now on frame 3), frames 2 and 3 of the run.
+    assert_eq!(
+        roots,
+        [(1, Some(1)), (1, Some(3)), (2, Some(3)), (3, Some(3))]
+    );
+    assert_eq!(out.steps[0].kind, StepKind::Frame);
+    assert_eq!(
+        out.steps[1].kind,
+        StepKind::Click(Click {
+            frame: 1,
+            x: 100.0,
+            y: 100.0
+        })
+    );
+    assert_eq!((out.steps[0].log_end, out.steps[1].log_end), (0, 2));
+
+    // Beside the button nothing happens, and the movie stays stopped.
+    let out = run_headless_with(&swf, 3, &input(160.0, 100.0)).expect("runs");
+    assert!(traces(&out.log).is_empty(), "{:?}", out.log);
+    assert!(out.steps.iter().all(|s| s.root_frame == Some(1)));
+
+    // A run without input records the frames only.
+    let out = run_headless_with(&swf, 2, &RunInput::default()).expect("runs");
+    assert_eq!(out.steps.len(), 2);
+    assert_eq!(run_headless(&swf, 2).expect("runs"), out.log);
+}
+
+#[test]
+fn rendered_clicks_use_stage_coordinates_at_any_scale() {
+    let release = release_actions();
+    let swf = button_movie(&release);
+    for scale in [0.5, 2.0] {
+        let input = RunInput {
+            clicks: vec![Click {
+                frame: 1,
+                x: 140.0,
+                y: 60.0,
+            }],
+        };
+        let out = renderer()
+            .render_input(&swf, &[1, 2], scale, &PlayerSettings::default(), &input)
+            .expect("render");
+        assert_eq!(traces(&out.log), ["released", "frame 3"], "scale {scale}");
+        // Frame 1 is captured before the click, frame 2 after it.
+        let at = |image: &image::RgbaImage, x: f32, y: f32| {
+            let p = image.get_pixel((x * scale) as u32, (y * scale) as u32).0;
+            [p[0], p[1], p[2]]
+        };
+        assert_eq!(
+            at(&out.images[0], 100.0, 100.0),
+            [0, 0x80, 0],
+            "scale {scale}"
+        );
+        let frames: Vec<_> = out.steps.iter().map(|s| s.root_frame).collect();
+        assert_eq!(frames, [Some(1), Some(3), Some(3)], "scale {scale}");
+    }
+    let late = RunInput {
+        clicks: vec![Click {
+            frame: 3,
+            x: 1.0,
+            y: 1.0,
+        }],
+    };
+    let err = renderer()
+        .render_input(&swf, &[2], 1.0, &PlayerSettings::default(), &late)
+        .unwrap_err();
+    assert!(err.to_string().contains("run of 2 frame"), "{err}");
 }
 
 // ---------------------------------------------------------------------------

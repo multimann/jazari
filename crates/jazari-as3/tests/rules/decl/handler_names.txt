@@ -1,0 +1,25 @@
+# Frame functions and variables named like AS2 event handlers or clip
+# properties would become live AS2 handlers (a frame function onMouseDown
+# runs on every mouse press) or move the timeline (var _x): they get the
+# reserved prefix at the declaration, at every use and as members.
+--- document
+instance root 1-10 btn button Btn
+--- as3 root 1
+btn.addEventListener(MouseEvent.MOUSE_DOWN, onMouseDown);
+function onMouseDown(e:MouseEvent):void { trace("down " + e.type); }
+var _x:Number = 5;
+var onEnterFrame:int = 1;
+trace(_x + this.onEnterFrame);
+MovieClip(root).onMouseDown(null);
+var o:Object = {onPress: 1, _level0: 2};
+function f():void { var onRelease = 3; trace(onRelease + o.onPress); }
+--- as2
+jazari.as3.Runtime.listen(this, btn, "mouseDown", __jz_onMouseDown, "__jz_onMouseDown");
+function __jz_onMouseDown(e) { trace("down " + e.type); }
+var __jz__x = 5;
+var __jz_onEnterFrame = 1;
+trace(__jz__x + this.__jz_onEnterFrame);
+_root.__jz_onMouseDown(null);
+var o = {__jz_onPress: 1, __jz__level0: 2};
+function f() { var onRelease = 3; trace(onRelease + o.__jz_onPress); }
+--- diagnostics

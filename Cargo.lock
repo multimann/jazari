@@ -2350,6 +2350,7 @@ dependencies = [
  "eframe",
  "egui_dock",
  "jazari-as2",
+ "jazari-as3",
  "jazari-preview",
  "jazari-publish",
  "jazari-text",
@@ -2375,12 +2376,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "jazari-as3"
+version = "0.1.0"
+dependencies = [
+ "indexmap",
+ "jazari-as2",
+ "jazari-preview",
+ "jazari-publish",
+ "jazari-text",
+ "jazari-xfl",
+]
+
+[[package]]
 name = "jazari-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "image",
  "jazari-as2",
+ "jazari-as3",
  "jazari-preview",
  "jazari-publish",
  "jazari-text",

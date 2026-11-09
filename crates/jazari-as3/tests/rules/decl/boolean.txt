@@ -1,0 +1,10 @@
+# Boolean(x) becomes !!(x) (Rascal compiles a cast that yields null).
+--- as3 root 1
+var on1 = Boolean(count);
+var off1 = Boolean();
+var both = Boolean(a && b);
+--- as2
+var on1 = !!(count);
+var off1 = false;
+var both = !!(a && b);
+--- diagnostics

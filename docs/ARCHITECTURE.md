@@ -891,3 +891,152 @@ change behaviour, and are accepted:
   a count (a Group checkbox turns it off). The Test Movie panel ticks before
   drawing its toolbar and says "Stopped" when the root timeline is stopped.
   The `--screenshot` wait repaints only when the screenshot is due.
+
+## 14. ActionScript 3 translation (`jazari-as3`)
+
+Added after M1, on the `as3-translator` branch. Al-Jazari stays an
+ActionScript 2 tool: AS3 is never supported as a language. An Animate
+document whose `ActionScriptVersion` is 3 or more has its snippet-style
+frame scripts translated to AS2 text, which the existing pipeline compiles
+and publishes as SWF 8. The design, the mapping rules, the user's decisions
+and what is implemented are in `docs/research/as3-to-as2.md`; tier 1 of it
+(work-plan steps 1 to 12) is built. The milestone is read-only: AS3 scripts
+are shown and translated, never edited.
+
+```
+crates/
+  jazari-as3/              AS3 frame scripts -> AS2 text: lexer, parser, lowering rules,
+                           diagnostics, the runtime class jazari.as3.Runtime (runtime/Runtime.as)
+tests/fixtures/as3/<name>/ hand-written AS3 document fixtures: xfl/, expected-trace.txt, NOTES.md, input.txt
+tools/as3-oracle/          the AS3 twin: an AS3 behaviour oracle in Ruffle's AVM2 (Python, asc.jar)
+tools/oracle/fixtures/as3-runtime/   Flash 8 oracle runs of the runtime class (RESULTS.md)
+```
+
+Dependency direction: `as3` → `xfl`, `as2`; `cli` and `app` depend on
+`as3`. `as3` never depends on `publish` or on Ruffle (its opt-in tests do,
+as dev-dependencies). No registry dependency.
+
+### Translation path
+
+```
+XFL ── jazari_xfl::open ──► Document (publish.actionscript_version >= 3)
+        jazari_as3::lower_document(&Document) -> Lowered
+          per timeline: parse every script, collect declarations (TimelineInfo),
+          then lower each script with the rules (edits on token runs)
+        Lowered { doc: AS2 copy, translations, diagnostics (summary first), summary }
+        CompilerOptions + jazari_as3::add_runtime (virtual class jazari.as3.Runtime)
+        jazari_publish::publish(&lowered.doc, …)   (unchanged)
+        Lowered::remap(publish diagnostics) ──► CLI report / Output panel
+```
+
+- **Parser** (`lex`, `parse`, `ast`). Hand-written recursive descent over
+  the whole AS3 frame-script grammar, with ES-style ASI, byte spans on every
+  node, trivia kept on tokens, and recovery per statement. Class code,
+  namespaces, conditional compilation and E4X are parsed only to be
+  reported (`as3-unsupported`). `parse()` runs on a 16 MiB thread.
+  `MAX_NESTING` bounds the recursion and `MAX_EXPR_DEPTH` the chains the
+  parser builds in a loop (`a + b + …`, `a.b.c…`), so the tree is at most
+  a few hundred levels deep; a longer chain is reported. The crate's own
+  walks (lowering, `lint_flash8`, `as3_idioms`) run on such a thread too.
+- **Rules** (`rules/`, `edit.rs`). Each rule replaces token runs and keeps
+  the original argument text; line breaks inside replaced runs are written
+  again, so the AS2 has exactly the AS3's lines (an identity line map; a
+  debug assertion checks it). Calls to the runtime use the full class name.
+- **Lowered copy.** Only frame scripts change (AS2 text, or nothing for a
+  script with an error, which is then left out of the SWF while the
+  publish continues); instance scripts and AS3 linkage class names are
+  cleared with warnings; `actionscript_version` becomes 2, so the
+  publisher's own AS3 summary never fires. Layer and frame structure stay
+  identical, so origins and `frame_map` line up.
+- **Diagnostics.** `As3Diagnostic { code, severity, span, message, help }`
+  with stable kebab-case codes (`as3-syntax`, `as3-unsupported`,
+  `as3-instance-absent`, …, `as3-internal`). At the boundary they become
+  `jazari_as2::Diagnostic`s positioned by the shared `LineIndex` at the AS3
+  line and character column. One summary diagnostic comes first; identical
+  warnings are grouped once with a count. Each script is parsed and
+  lowered inside `catch_unwind` (a panic is one `as3-internal` error for
+  that script); a panic in the checks across scripts leaves every script
+  out with one document-level `as3-internal` error.
+- **Runtime class.** `jazari.as3.Runtime` (AS2, Flash 8-clean) holds AS3
+  listener lists per target and event type and dispatches them from the AS2
+  slots (`onRelease`, `onPress`, `onRollOver`, …) with `fn.call(owner,
+  evt)`; it also keeps AS3's `enabled` apart from AS2's and gives computed
+  goto frames for `_root`'s method form (`rootFrame`). It is published as a `__Packages` class module only when a script
+  uses it. Its behaviour was checked against Flash 8's compiler and Flash
+  Player 8 (`tools/oracle/fixtures/as3-runtime/RESULTS.md`).
+- **Linter** (`lint`). `lint_flash8` finds, in generated text, AS2 that
+  Rascal accepts and Flash 8 rejects or compiles differently; `as3_idioms`
+  gives the `as3-idiom` infos for AS3 idioms in ActionScript 2 documents
+  (they compile and do nothing).
+
+### Additions to the other crates
+
+Mostly additive, each tested in its crate. A few existing functions were
+refactored in place to take the new options (jazari-preview `offscreen.rs`,
+jazari-as2 `backend.rs`, jazari-cli `docdump.rs`, `commands.rs` and
+`publishing.rs`, jazari-app `jobs.rs`).
+
+- **jazari-xfl.** `PublishSettings` gains `document_class`,
+  `as3_package_paths`, `as3_auto_declare`, `as3_strict` (raw integers),
+  `as3_config_const` and `library_path`; `Linkage` gains `base_class`.
+  `Document::scene_table()` gives each scene's display name (a blank name
+  reads `Scene N`) and its 0-based first root frame, the shape of
+  `SceneContext::scenes`. `jazari-publish` still computes its own
+  `script::scene_context`; `jazari-publish/tests/scene_table_agreement.rs`
+  asserts that both agree until the publisher switches.
+- **jazari-as2.** `CompilerOptions::virtual_classes` (fully qualified name
+  → AS2 source) is consulted before the disk class paths and takes part in
+  the cache key; `shadowed_classes()` lists the class files a virtual class
+  hides. `LineIndex` is public (lines end at `\n`, `\r\n` or a lone `\r`;
+  columns count characters), with `line_count()` and `line_start()`.
+- **jazari-preview.** Headless runs take input: `Click { frame, x, y }`
+  (stage pixels; a mouse move, press and release after tick `frame`, with
+  no frame between them), `RunInput`, `run_headless_with()` and
+  `OffscreenRenderer::render_input()`; each `RunStep` records the root
+  frame after the step and its log lines. Headless runs use a viewport of
+  the stage size at 100%. A click after the last frame is
+  `PreviewError::BadClick`.
+- **jazari-cli.** `publish` (and `compare`, and `publishing::publish_doc`,
+  which `golden.rs` uses) lowers AS3 documents by itself
+  (`publishing::lower`, `publish_with_lowering`); `--strict` keeps its
+  meaning (exit 1 on any error), so it fails when a script was left out.
+  ActionScript 2 documents get the `as3-idiom` notes.
+  `dump <doc> --scripts --as2` prints, per frame script, its diagnostics
+  and one row per line (status, AS3 | AS2, codes). `render` takes
+  `--click <frame>:<x>,<y>` (repeatable) and `--frames-log` (the root
+  frame after every tick, with its log lines).
+- **jazari-app.** An AS3 document is lowered once at open
+  (`OpenDoc::as3`); every build (stage, Test Movie, File > Publish)
+  publishes the lowered copy with the runtime class and remaps its
+  diagnostics. Output gets the translator's rows once, under the source
+  "AS3". The Actions panel shows [AS3] [AS2 (generated)] [Side by side]
+  with one gutter of line marks, underlined diagnostics and a banner over
+  unpublished scripts; Properties shows "n of m" scripts translated and the
+  document class; the Timeline marks keyframes whose translation has an
+  error. The class path now starts with the document folder, as the CLI's
+  does. Hidden developer flags: `--actions-view`, `--select-line`,
+  `--window-size`, `--close-tabs`.
+
+### Tests
+
+- `jazari-as3`: parser acceptance, rejection, recovery and fuzz tests;
+  golden rule cases (`tests/rules/**`, each with `--- as3`, `--- as2` and
+  `--- diagnostics`); the invariants of the design note's section 6.3 over
+  the whole corpus (the same line count, an identity map, no internal
+  error, a second translation byte-identical, the Flash 8 linter clean, and
+  every published script compiling with Rascal and the runtime class), plus
+  a deterministic mutation test; document-level tests.
+- `jazari-cli/tests/as3_golden.rs`: each `tests/fixtures/as3/<name>` is
+  published with lowering and run headless with its clicks injected as real
+  mouse events; the trace must equal `expected-trace.txt` apart from the
+  row's pinned known gaps. It also checks diagnostics (`unsupported`), the
+  `getURL` targets (`links`), the AS2 behaviour of the same lines
+  (`as2-silent`) and the `jazari-cli` binary end to end. These fixtures have
+  no `flash8.swf`, so `golden.rs` (unchanged) does not pick them up.
+- Opt-in, with `JAZARI_SAMPLES`: `jazari-as3` `tests/parser_samples.rs`,
+  `tests/lowering_samples.rs` and `tests/samples.rs` (the last publishes the
+  lowered sample and compares its root frame, frame by frame, with the
+  sample's own SWF beside it, over every click path it discovers), and
+  `jazari-cli` `tests/sample_clicks.rs`. They print counts and codes only.
+- The AS3 twin (`tools/as3-oracle/twin.py --compare`) checks fixtures
+  against AS3 as Ruffle's AVM2 runs it; it needs Java and is run by hand.

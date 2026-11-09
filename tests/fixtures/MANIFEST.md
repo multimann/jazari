@@ -1366,3 +1366,58 @@ length estimate.
 pixels after `gotoAndStop` forwards and backwards, and through the stage build's `jz_goto` in mixed order, as when
 played. `crates/jazari-publish/tests/hostile.rs` (`degenerate_and_huge_motion_guides_are_bounded`): empty,
 single-point, NaN, absurd, over-the-bound, 4095-curve and 2048-spoke guides publish in well under a second.
+
+---
+
+## ActionScript 3 document fixtures (tests/fixtures/as3)
+
+These fixtures test the translation of snippet-style ActionScript 3 frame scripts to ActionScript 2
+(`docs/research/as3-to-as2.md`, section 6.5). Unlike the fixtures above, they were not built by Flash
+8 (it has no ActionScript 3): each `xfl/` was written by hand, with `PublishSettings.xml` saying
+`ActionScriptVersion` 3 and `AS3Strict` 2, and every script, name and string is our own. Each folder
+holds:
+
+| file | content |
+|---|---|
+| `xfl/` | `DOMDocument.xml`, `PublishSettings.xml`, `LIBRARY/*.xml` (buttons are 80 x 40 rectangles) |
+| `expected-trace.txt` | the `trace()` lines the AS3 gives, written by hand |
+| `NOTES.md` | the document, the clicks, and the AS3 rule behind each expected line |
+| `input.txt` | clicks, `<frame>:<x>,<y>` (after that frame, in stage pixels; `#` comments) |
+
+There is no `flash8.swf`, so `golden.rs` does not pick them up. `crates/jazari-cli/tests/as3_golden.rs`
+publishes each one with lowering, runs it headless with the clicks injected as real mouse events,
+and compares the trace; its table holds the frame counts and the known gaps of the translation.
+
+| fixture | covers | frames | clicks | known gap |
+|---|---|---|---|---|
+| `nav-basic` | `stop`, both event-name forms, `evt:*`, numeric gotos, next/previous frame, a child clip | 22 | 17 | - |
+| `scenes` | scene gotos from root and symbol timelines, next/previous scene, the last scene, labels with and without a scene, a label in two scenes | 25 | 11 | - |
+| `listeners` | accumulation on a persisting button, re-entry, one name on two timelines, removal and addition during a dispatch, a function expression, a goto followed by another listener | 14 | 12 | a goto in a listener |
+| `links` | `navigateToURL` inline, through a typed local, with a window (targets read in the disassembly) | 5 | 3 | - |
+| `props` | `x`, `y`, `alpha`, `scaleX`, `width`, `height`, `rotation`, `visible`, the event object | 3 | 1 | - |
+| `scope` | `this`, `root`, `parent`, casts, in scripts and listeners on root and clip timelines | 4 | 2 | - |
+| `defaults` | typed defaults, `int` stores and `int()`, `const`, `Boolean()`, `== NaN`, multi-argument `trace`, re-entry | 6 | 0 | - |
+| `unsupported` | diagnostics: codes, lines and columns (`expected-diagnostics.txt`); the publish continues | 3 | 1 | - |
+| `as2-silent` | the three AS3 lines that compile silently as AS2; the same document as AS2 (`expected-as2-trace.txt`) and its `as3-idiom` notes | 8 | 2 | - |
+
+**How the expected traces were checked.** Each `expected-trace.txt` was written from the AS3 rules in
+its `NOTES.md`, then run through the AS3 twin (`tools/as3-oracle/twin.py --expect --compare`, Ruffle's
+AVM2 on an AVM2 copy of Al-Jazari's SWF) on 2026-10-31:
+
+- `nav-basic`, `links`, `props`, `scope`, `as2-silent`: the twin prints exactly the expected lines,
+  and its root frame after every frame and click equals the translation's.
+- `listeners`: the twin prints the expected lines; the translation swaps the last two (a goto in a
+  listener runs the target frame's script inside the call in AS3, after the whole dispatch in AS2,
+  left unchanged by design). Kept as a known gap.
+- `defaults`: the twin prints the expected lines; the translation first differed on one line
+  (`Boolean("a")` was false: Rascal folds `!!("a")` with SWF 6 rules). The translator now writes
+  `Boolean(<string literal>)` as `true` or `false` itself, and all 11 lines agree.
+- `scenes`: the twin agrees on lines 1 to 32. On the last line it goes to the other scene's copy of a
+  label used in two scenes, because Ruffle's AVM2 keeps one label map per clip (first frame wins);
+  the expectation follows AS3's scene-scoped labels instead (see the fixture's `NOTES.md`). The
+  translation first lacked line 12: on the last scene `nextScene()` restarts that scene in AS3 (the
+  twin, and Ruffle's `movieclip_next_scene` test), where the translation did nothing. It now writes
+  `gotoAndPlay("<current scene>", 1)` there (and for `prevScene()` on the first scene), and the
+  twin and the translation differ only on the last line.
+- `unsupported`: no twin (asc.jar refuses the syntax errors, as Animate would refuse to publish). Its
+  trace is the translation's behaviour: the scripts with errors are left out and the rest runs.

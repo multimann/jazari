@@ -1,0 +1,11 @@
+# Names starting with __jz are reserved for the translation; non-ASCII
+# names are tier 2.
+--- as3 root 1
+var __jzCount = 1;
+var عدد = 2;
+--- as2
+var __jzCount = 1;
+var عدد = 2;
+--- diagnostics
+1:5 error as3-unsupported
+2:5 error as3-unsupported

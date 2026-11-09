@@ -1,0 +1,16 @@
+# Reading buttonMode, setting it inside an expression, and mouseEnabled.
+--- document
+symbol Card movieclip 1
+instance root 1-10 card movieclip Card
+--- as3 root 1
+var b = card.buttonMode;
+x = card.buttonMode = true;
+card.mouseEnabled = false;
+--- as2
+var b = card.buttonMode;
+_x = card.buttonMode = true;
+card.mouseEnabled = false;
+--- diagnostics
+1:14 error as3-unsupported
+2:5 error as3-unsupported
+3:6 error as3-unsupported

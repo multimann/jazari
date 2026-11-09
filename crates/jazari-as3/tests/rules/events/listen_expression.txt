@@ -1,0 +1,17 @@
+# A function-expression listener: no deduplication key (AS3 makes a new
+# closure every time), and 'this' differs from AS3.
+--- document
+symbol Btn button 4
+instance root 1-10 okBtn button Btn
+--- as3 root 1
+okBtn.addEventListener(MouseEvent.CLICK, function (e:MouseEvent):void {
+	trace(this);
+	play();
+});
+--- as2
+jazari.as3.Runtime.listen(this, okBtn, "click", function (e) {
+	trace(this);
+	play();
+}, null);
+--- diagnostics
+2:8 warning as3-anon-this

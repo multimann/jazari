@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" name="Pad">
+  <timeline>
+    <DOMTimeline name="Pad">
+      <layers>
+        <DOMLayer name="actions">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[import flash.events.MouseEvent;
+import flash.display.MovieClip;
+
+stop();
+padBtn.addEventListener(MouseEvent.CLICK, hook);
+function hook(e:MouseEvent):void {
+	trace("hook");
+	MovieClip(parent).addBtn.addEventListener(MouseEvent.CLICK, report);
+}
+function report(e:MouseEvent):void {
+	trace("report in " + name);
+}]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+        <DOMLayer name="buttons">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <elements>
+                <DOMSymbolInstance libraryItemName="List Button" symbolType="button" name="padBtn">
+                  <matrix><Matrix tx="0" ty="0"/></matrix>
+                  <transformationPoint><Point/></transformationPoint>
+                </DOMSymbolInstance>
+              </elements>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+      </layers>
+    </DOMTimeline>
+  </timeline>
+</DOMSymbolItem>

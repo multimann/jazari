@@ -1,0 +1,10 @@
+# An unknown scene is an error (AS3 throws ArgumentError).
+--- document
+scene Scene 1 10
+scene Quiz 5
+--- as3 root 1
+MovieClip(this.root).gotoAndPlay(1, "Quizz");
+--- as2
+gotoAndPlay(1, "Quizz");
+--- diagnostics
+1:37 error as3-unknown-scene

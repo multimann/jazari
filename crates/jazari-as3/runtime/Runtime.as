@@ -1,0 +1,364 @@
+/*
+ * jazari.as3.Runtime: the ActionScript 2 helper that translated
+ * ActionScript 3 frame scripts call where AS2 cannot say what AS3 does
+ * (docs/research/as3-to-as2.md, sections 2.4 and 3.3).
+ *
+ * AS3 keeps a list of listeners per object and event type; an AS2 object
+ * has one handler property per event (onRelease ...). The translator turns
+ *
+ *     btn.addEventListener(MouseEvent.CLICK, next);
+ *
+ * into
+ *
+ *     jazari.as3.Runtime.listen(this, btn, "click", next, "next");
+ *
+ * and this class keeps the AS3 lists, puts a dispatcher into the AS2
+ * handler property and calls the listeners the way AS3 does.
+ *
+ * Rules, all copied from AS3 (faithful, never a guess of intent):
+ *
+ * - Per target object, one ordered list per AS3 event type of
+ *   {owner, key, fn} entries. The owner is the timeline that registered the
+ *   listener, the key its declared name (null for a function expression).
+ * - AS3 ignores a listener that is already registered. AS2 re-creates a
+ *   frame function every time its frame runs, so a named listener is found
+ *   again by owner and key: it keeps its place and gets the new function.
+ *   Every listener is also found by identity (the same function object).
+ * - A dispatch takes a snapshot of the list: a listener removed meanwhile
+ *   still runs this time, one added meanwhile waits for the next event.
+ *   Each listener runs as fn.call(owner, evt), with
+ *   evt = {type, target, currentTarget}.
+ * - AS2 slots: click and mouseUp share onRelease (mouseUp listeners run
+ *   first); mouseDown is onPress; rollOver and mouseOver fill onRollOver
+ *   and onDragOver (rollOver first); mouseOut and rollOut fill onRollOut
+ *   and onDragOut (mouseOut first), the orders AS3 dispatches them in
+ *   (Ruffle's tests focus_events_mouse_basic and
+ *   focus_events_mouse_same_object). AS2 calls the onDrag slots instead of
+ *   the onRoll ones while the mouse button is held. A slot is installed on
+ *   first use and deleted when its last listener is removed.
+ * - Movie clips show the hand cursor only when buttonMode && useHandCursor,
+ *   as an AS3 Sprite does (an AS2 clip with handlers shows it by default).
+ * - AS3 keeps calling the listeners of a disabled button or clip
+ *   (enabled = false); AS2 calls no handler of a disabled one. The AS3
+ *   value is kept apart (__jzEn), and AS2's enabled stays true while the
+ *   object has listeners.
+ *
+ * Flash 8 compatibility: no const, no :void, no keyword used as a name, no
+ * function declared inside a block, no Boolean(x) and no new X().m(); the
+ * slot functions capture no variables. Everything this class stores on a
+ * target is named with the reserved prefix __jz and hidden from for..in.
+ */
+class jazari.as3.Runtime {
+
+	// ---- Tier 1: what the translator emits ----
+
+	/** obj.addEventListener(type, fn): adds {owner, key, fn} to obj's list. */
+	public static function listen(owner, obj, type:String, fn:Function, key:String):Void {
+		// A missing instance or a function whose frame has not run: AS3
+		// would throw; AS2 carries on (the translator warns statically).
+		if (obj == undefined || typeof fn != "function") {
+			return;
+		}
+		var slots:Array = jazari.as3.Runtime.slotsOf(type);
+		if (slots == null) {
+			return;
+		}
+		var table:Object = obj.__jzL;
+		if (table == undefined) {
+			table = new Object();
+			obj.__jzL = table;
+			jazari.as3.Runtime.hide(obj, "__jzL");
+		}
+		var list:Array = table[type];
+		if (list == undefined) {
+			list = new Array();
+			table[type] = list;
+		}
+		var i:Number = jazari.as3.Runtime.find(list, owner, fn, key);
+		if (i >= 0) {
+			// Already registered: same place, the newest function.
+			list[i].fn = fn;
+			if (list[i].key == null && key != null) {
+				list[i].owner = owner;
+				list[i].key = key;
+			}
+		} else {
+			list.push({owner: owner, key: key, fn: fn});
+		}
+		for (var s:Number = 0; s < slots.length; s++) {
+			var slot:String = slots[s];
+			if (obj[slot].__jzSlot !== true) {
+				var handler = jazari.as3.Runtime.slotFunction(slot);
+				handler.__jzSlot = true;
+				obj[slot] = handler;
+				jazari.as3.Runtime.hide(obj, slot);
+			}
+		}
+		jazari.as3.Runtime.hand(obj);
+		jazari.as3.Runtime.syncEnabled(obj);
+	}
+
+	/** obj.removeEventListener(type, fn): removes the matching entry. */
+	public static function unlisten(owner, obj, type:String, fn:Function, key:String):Void {
+		var table:Object = obj.__jzL;
+		if (table == undefined) {
+			return;
+		}
+		var list:Array = table[type];
+		if (list == undefined) {
+			return;
+		}
+		var i:Number = jazari.as3.Runtime.find(list, owner, fn, key);
+		if (i < 0) {
+			return;
+		}
+		list.splice(i, 1);
+		if (list.length == 0) {
+			delete table[type];
+		}
+		// A slot goes when no event type it serves has a listener left.
+		var slots:Array = jazari.as3.Runtime.slotsOf(type);
+		for (var s:Number = 0; s < slots.length; s++) {
+			var types:Array = jazari.as3.Runtime.typesOf(slots[s]);
+			var used:Boolean = false;
+			for (var t:Number = 0; t < types.length; t++) {
+				if (table[types[t]] != undefined) {
+					used = true;
+				}
+			}
+			if (!used) {
+				delete obj[slots[s]];
+			}
+		}
+		jazari.as3.Runtime.syncEnabled(obj);
+	}
+
+	/**
+	 * obj.enabled = b: the AS3 value is kept (__jzEn). AS2's enabled is set
+	 * to it, except while obj has listeners, which AS3 calls whatever
+	 * enabled says.
+	 */
+	public static function enabled(obj, b):Void {
+		if (obj == undefined) {
+			return;
+		}
+		obj.__jzEn = b ? true : false;
+		jazari.as3.Runtime.hide(obj, "__jzEn");
+		jazari.as3.Runtime.syncEnabled(obj);
+	}
+
+	/** The AS3 value of obj.enabled. */
+	public static function isEnabled(obj):Boolean {
+		if (obj.__jzEn === undefined) {
+			return obj.enabled !== false;
+		}
+		return obj.__jzEn;
+	}
+
+	/** obj.buttonMode = b: stored, then the hand cursor rule is applied. */
+	public static function buttonMode(obj, b):Void {
+		if (obj == undefined) {
+			return;
+		}
+		obj.__jzBM = b ? true : false;
+		jazari.as3.Runtime.hide(obj, "__jzBM");
+		jazari.as3.Runtime.hand(obj);
+	}
+
+	/**
+	 * The frame argument of _root.gotoAndStop(f) or _root.gotoAndPlay(f)
+	 * that goes where an AS3 goto to frame f of the scene starting after
+	 * root frame start (0-based) goes. The method form has no scene bias,
+	 * unlike a bare goto with a computed frame, which Flash 8 compiles
+	 * with the scene's start as bias and adds to a label's frame too. AS3
+	 * reads a number, or a string of decimal digits (a sign and white
+	 * space around them allowed), as a frame of that scene, and any other
+	 * string as a frame label of the whole timeline.
+	 */
+	public static function rootFrame(f, start:Number) {
+		if (typeof f == "number") {
+			return start + f;
+		}
+		var s:String = String(f);
+		var i:Number = 0;
+		var n:Number = s.length;
+		while (i < n && jazari.as3.Runtime.isSpace(s.charCodeAt(i))) {
+			i++;
+		}
+		while (n > i && jazari.as3.Runtime.isSpace(s.charCodeAt(n - 1))) {
+			n--;
+		}
+		var sign:Number = 1;
+		if (i < n && (s.charAt(i) == "-" || s.charAt(i) == "+")) {
+			if (s.charAt(i) == "-") {
+				sign = -1;
+			}
+			i++;
+		}
+		if (i >= n) {
+			return s;
+		}
+		var v:Number = 0;
+		for (var k:Number = i; k < n; k++) {
+			var c:Number = s.charCodeAt(k);
+			if (c < 48 || c > 57) {
+				return s;
+			}
+			v = v * 10 + (c - 48);
+		}
+		return start + sign * v;
+	}
+
+	// ---- Tier 2, needed early by scripted test clicks ----
+
+	/**
+	 * obj.dispatchEvent(new MouseEvent(type)), and the body of every slot:
+	 * runs obj's listeners of one AS3 event type on a snapshot of the list.
+	 */
+	public static function dispatch(obj, type:String):Void {
+		var list:Array = obj.__jzL[type];
+		if (list == undefined) {
+			return;
+		}
+		var owners:Array = new Array();
+		var fns:Array = new Array();
+		for (var i:Number = 0; i < list.length; i++) {
+			owners.push(list[i].owner);
+			fns.push(list[i].fn);
+		}
+		var evt:Object = {type: type, target: obj, currentTarget: obj};
+		for (var j:Number = 0; j < fns.length; j++) {
+			fns[j].call(owners[j], evt);
+		}
+	}
+
+	// ---- Helpers ----
+
+	/** The AS2 slots an AS3 event type is dispatched from, or null. */
+	private static function slotsOf(type:String):Array {
+		if (type == "click" || type == "mouseUp") {
+			return ["onRelease"];
+		}
+		if (type == "mouseDown") {
+			return ["onPress"];
+		}
+		if (type == "mouseOver" || type == "rollOver") {
+			return ["onRollOver", "onDragOver"];
+		}
+		if (type == "mouseOut" || type == "rollOut") {
+			return ["onRollOut", "onDragOut"];
+		}
+		return null;
+	}
+
+	/** The AS3 event types one AS2 slot dispatches, in AS3's order. */
+	private static function typesOf(slot:String):Array {
+		if (slot == "onRelease") {
+			return ["mouseUp", "click"];
+		}
+		if (slot == "onPress") {
+			return ["mouseDown"];
+		}
+		if (slot == "onRollOver" || slot == "onDragOver") {
+			return ["rollOver", "mouseOver"];
+		}
+		return ["mouseOut", "rollOut"];
+	}
+
+	/**
+	 * A new slot function. Each event type is a dispatch of its own (AS3
+	 * dispatches mouseUp, then click), so each takes its own snapshot.
+	 */
+	private static function slotFunction(slot:String):Function {
+		if (slot == "onRelease") {
+			return function () {
+				jazari.as3.Runtime.dispatch(this, "mouseUp");
+				jazari.as3.Runtime.dispatch(this, "click");
+			};
+		}
+		if (slot == "onPress") {
+			return function () {
+				jazari.as3.Runtime.dispatch(this, "mouseDown");
+			};
+		}
+		if (slot == "onRollOver" || slot == "onDragOver") {
+			return function () {
+				jazari.as3.Runtime.dispatch(this, "rollOver");
+				jazari.as3.Runtime.dispatch(this, "mouseOver");
+			};
+		}
+		return function () {
+			jazari.as3.Runtime.dispatch(this, "mouseOut");
+			jazari.as3.Runtime.dispatch(this, "rollOut");
+		};
+	}
+
+	/**
+	 * The entry for this listener: the same function object, or for a named
+	 * listener the same owner and key. -1 when there is none.
+	 */
+	private static function find(list:Array, owner, fn:Function, key:String):Number {
+		for (var i:Number = 0; i < list.length; i++) {
+			var entry = list[i];
+			if (entry.fn === fn) {
+				return i;
+			}
+			if (key != null && entry.key === key && entry.owner === owner) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	/**
+	 * The hand cursor of a movie clip: buttonMode && useHandCursor. The
+	 * translator leaves AS3 useHandCursor writes as they are, so a value
+	 * that differs from the one written here last is the script's own and
+	 * becomes the AS3 useHandCursor (__jzUH). Buttons keep their own
+	 * useHandCursor, as an AS3 SimpleButton does.
+	 */
+	private static function hand(obj):Void {
+		if (!(obj instanceof MovieClip)) {
+			return;
+		}
+		var now = obj.useHandCursor;
+		if (obj.__jzHW === undefined || now !== obj.__jzHW) {
+			obj.__jzUH = now !== false;
+			jazari.as3.Runtime.hide(obj, "__jzUH");
+		}
+		var show:Boolean = obj.__jzBM === true && obj.__jzUH === true;
+		// The write makes useHandCursor an own property of the clip, which
+		// for..in would list; in AS3 it is a sealed property.
+		obj.useHandCursor = show;
+		jazari.as3.Runtime.hide(obj, "useHandCursor");
+		obj.__jzHW = show;
+		jazari.as3.Runtime.hide(obj, "__jzHW");
+	}
+
+	/** Whether a character code is white space to AS3's string to int. */
+	private static function isSpace(c:Number):Boolean {
+		return c == 32 || (c >= 9 && c <= 13) || (c >= 8192 && c <= 8203) || c == 8232
+			|| c == 8233 || c == 8287 || c == 12288;
+	}
+
+	/**
+	 * AS2's enabled of an object whose AS3 enabled was set: true while it
+	 * has listeners, the AS3 value otherwise.
+	 */
+	private static function syncEnabled(obj):Void {
+		if (obj.__jzEn === undefined) {
+			return;
+		}
+		var listened:Boolean = false;
+		for (var t in obj.__jzL) {
+			listened = true;
+		}
+		obj.enabled = listened || obj.__jzEn;
+		jazari.as3.Runtime.hide(obj, "enabled");
+	}
+
+	/** Hides one property of obj from for..in. */
+	private static function hide(obj, name:String):Void {
+		_global.ASSetPropFlags(obj, name, 1);
+	}
+}

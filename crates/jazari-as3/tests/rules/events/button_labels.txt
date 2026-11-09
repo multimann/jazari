@@ -1,0 +1,14 @@
+# A clip listener target with the labels AS2 clip-buttons jump to.
+--- document
+symbol Card movieclip 3
+label Card 1 _up
+label Card 2 _over
+instance root 1-10 card movieclip Card
+--- as3 root 1
+card.addEventListener(MouseEvent.CLICK, f);
+function f(e):void {}
+--- as2
+jazari.as3.Runtime.listen(this, card, "click", f, "f");
+function f(e) {}
+--- diagnostics
+1:1 warning as3-button-labels
