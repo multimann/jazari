@@ -16,6 +16,8 @@ when a script uses it.
 | `enabled(obj, b)` | `obj.enabled = b` | keeps AS3's value; sets AS2's `enabled` to it, except while `obj` has listeners (AS3 keeps calling them) |
 | `isEnabled(obj)` | a read of `obj.enabled` | AS3's value (AS2's when the script never set it) |
 | `rootFrame(f, start)` | a computed goto frame that may be a string, for `_root.gotoAnd…(f)` | `start + f` for a number or a string of decimal digits (sign and white space allowed, as AS3 reads it), the string itself (a label) otherwise |
+| `num(v)` | a value stored into a `Number` variable or parameter that may be no number | AS3's ToNumber: a string read as AS3 reads it (white space around it, no octal, `0x` with a sign, `Infinity`; blank is 0), null 0, undefined NaN, an object's `valueOf()` or else its `toString()` |
+| `str(v)` | a value stored into a `String` variable or parameter that may be no string | null and undefined give null, anything else `String(v)` (numbers with AS2's 15 significant digits) |
 | `dispatch(obj, type)` | `obj.dispatchEvent(new MouseEvent(type))` (tier 2) | runs `obj`'s listeners of one type; also the body of every slot |
 
 `owner` is the registering timeline (`this` of the frame script), `key` the
@@ -64,6 +66,14 @@ functions (marked with `__jzSlot`), and a clip's `useHandCursor` and
   no mouse listener shows no hand (AS2 shows it only on clips with handlers).
 - `evt` has no methods (`stopPropagation`, `toString`); `target` is the
   listening object, not the innermost child.
+- `num` sums up to 15 digits exactly and scales them once by
+  `Math.pow(10, k)`, as AS3 does with C's `pow`; with more digits AS3
+  counts exactly and `num` may differ in the last bit. Beyond 10^22 the
+  power is the player's own: Ruffle's equals AS3's, Flash Player 8's
+  differs in the last bit for some exponents (`"2.5e-300"`, `"1e23"`), so
+  the translator folds only strings every player reads alike. `str`
+  writes numbers as AS2 does (`0.1 + 0.2` is `0.3`, AS3 writes
+  `0.30000000000000004`).
 
 ## Flash 8 rules kept
 
@@ -71,8 +81,9 @@ No `const`, no `:void`, no AS2 keyword as a name (the member and local names
 were checked against Flash 8's reserved and future reserved words), no
 function declared inside a block, no `Boolean(x)`, no `new X().m()`, no
 `int(<literal>)`; the slot functions capture no variables; static members
-have no initialisers (Rascal accepts constants only, and a class that fails
-to compile drops every class from the SWF).
+have no initialisers (Rascal accepts constants only). A digit test is
+written `c > 47 && c < 58`: AVM1 compiles `c >= 48` as `!(c < 48)`, which
+is true for NaN, and `charCodeAt` past the end of a string is NaN.
 
 ## Evidence
 

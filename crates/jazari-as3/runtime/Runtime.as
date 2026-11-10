@@ -209,6 +209,59 @@ class jazari.as3.Runtime {
 		return start + sign * v;
 	}
 
+	// ---- Typed stores: the value AS3 stores into a typed variable ----
+
+	/**
+	 * A value stored into an AS3 Number: AS3's ToNumber. AS2's Number()
+	 * differs on strings ("" and white space around the digits give NaN, a
+	 * leading zero reads octal, "Infinity" is NaN) and on null (NaN, where
+	 * AS3 gives 0). An object gives its valueOf(), or its toString() when
+	 * that is no primitive, read as AS3 reads it.
+	 */
+	public static function num(v):Number {
+		var t:String = typeof v;
+		if (t == "number") {
+			return v;
+		}
+		if (t == "boolean") {
+			return v ? 1 : 0;
+		}
+		if (v === undefined) {
+			return NaN;
+		}
+		if (v === null) {
+			return 0;
+		}
+		if (t != "string") {
+			var p = v.valueOf();
+			t = typeof p;
+			if (t == "object" || t == "movieclip" || t == "function") {
+				p = v.toString();
+				t = typeof p;
+			}
+			if (t == "object" || t == "movieclip" || t == "function") {
+				return NaN;
+			}
+			if (t != "string") {
+				return jazari.as3.Runtime.num(p);
+			}
+			v = p;
+		}
+		return jazari.as3.Runtime.parseNum(v);
+	}
+
+	/**
+	 * A value stored into an AS3 String: null and undefined give null (AS2's
+	 * String() gives "null" and "undefined"), anything else its string.
+	 * Numbers are written as AS2 writes them (15 significant digits).
+	 */
+	public static function str(v):String {
+		if (v === undefined || v === null) {
+			return null;
+		}
+		return String(v);
+	}
+
 	// ---- Tier 2, needed early by scripted test clicks ----
 
 	/**
@@ -335,10 +388,128 @@ class jazari.as3.Runtime {
 		jazari.as3.Runtime.hide(obj, "__jzHW");
 	}
 
-	/** Whether a character code is white space to AS3's string to int. */
+	/** Whether a character code is white space to AS3's string to number. */
 	private static function isSpace(c:Number):Boolean {
 		return c == 32 || (c >= 9 && c <= 13) || (c >= 8192 && c <= 8203) || c == 8232
 			|| c == 8233 || c == 8287 || c == 12288;
+	}
+
+	/**
+	 * A string read as AS3's Number() reads it: white space around it, a
+	 * sign, decimal digits with a point and an exponent, Infinity, or 0x
+	 * and hexadecimal digits; "" and white space alone are 0, anything else
+	 * NaN. The digits are summed as integers and scaled by a power of ten
+	 * once, as AS3 does with 15 digits or fewer. Beyond 10^22 that power is
+	 * the player's Math.pow, inexact: it equals AS3's in Ruffle (both call
+	 * C's pow), but Flash Player 8's differs in the last bit for some
+	 * exponents ("2.5e-300"). With more than 15 digits AS3 counts exactly,
+	 * and this may differ in the last bit too.
+	 */
+	private static function parseNum(s:String):Number {
+		var n:Number = s.length;
+		var i:Number = 0;
+		while (i < n && jazari.as3.Runtime.isSpace(s.charCodeAt(i))) {
+			i++;
+		}
+		if (i >= n) {
+			return 0;
+		}
+		var negative:Boolean = false;
+		if (s.charAt(i) == "-" || s.charAt(i) == "+") {
+			negative = s.charAt(i) == "-";
+			i++;
+		}
+		var value:Number = 0;
+		if (s.charAt(i) == "0" && (s.charAt(i + 1) == "x" || s.charAt(i + 1) == "X")) {
+			var start:Number = i + 2;
+			for (i = start; i < n; i++) {
+				var h:Number = "0123456789abcdef".indexOf(s.charAt(i).toLowerCase());
+				if (h < 0) {
+					break;
+				}
+				value = value * 16 + h;
+			}
+			if (i == start || !jazari.as3.Runtime.endsHere(s, i)) {
+				return NaN;
+			}
+			return negative ? -value : value;
+		}
+		var digits:Number = 0;
+		var shift:Number = 0;
+		// A digit test with > and <: charCodeAt past the end is NaN, and
+		// AVM1 compiles c >= 48 as !(c < 48), which is true for NaN.
+		var c:Number = s.charCodeAt(i);
+		while (c > 47 && c < 58) {
+			value = value * 10 + (c - 48);
+			digits++;
+			c = s.charCodeAt(++i);
+		}
+		if (s.charAt(i) == ".") {
+			c = s.charCodeAt(++i);
+			while (c > 47 && c < 58) {
+				value = value * 10 + (c - 48);
+				digits++;
+				shift--;
+				c = s.charCodeAt(++i);
+			}
+		}
+		if (digits > 0 && (s.charAt(i) == "e" || s.charAt(i) == "E")) {
+			i++;
+			var down:Boolean = false;
+			if (s.charAt(i) == "-" || s.charAt(i) == "+") {
+				down = s.charAt(i) == "-";
+				i++;
+				if (down && i >= n) {
+					return NaN;
+				}
+			}
+			var e:Number = 0;
+			c = s.charCodeAt(i);
+			while (c > 47 && c < 58) {
+				e = e * 10 + (c - 48);
+				c = s.charCodeAt(++i);
+			}
+			shift += down ? -e : e;
+		}
+		if (digits == 0) {
+			while (i < n && jazari.as3.Runtime.isSpace(s.charCodeAt(i))) {
+				i++;
+			}
+			if (s.substr(i, 8) != "Infinity") {
+				return NaN;
+			}
+			i += 8;
+			// AS3 takes "Infinity" followed by white space and anything.
+			if (i < n && !jazari.as3.Runtime.isSpace(s.charCodeAt(i))) {
+				return NaN;
+			}
+			return negative ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
+		}
+		if (!jazari.as3.Runtime.endsHere(s, i)) {
+			return NaN;
+		}
+		if (shift > 0) {
+			value = value * Math.pow(10, shift);
+		} else if (shift < 0) {
+			if (shift < -307) {
+				value = value / Math.pow(10, -(shift + 307));
+				shift = -307;
+			}
+			value = value / Math.pow(10, -shift);
+		}
+		return negative ? -value : value;
+	}
+
+	/**
+	 * Whether only white space follows position i of s (AS3 also stops at
+	 * a NUL character).
+	 */
+	private static function endsHere(s:String, i:Number):Boolean {
+		var n:Number = s.length;
+		while (i < n && jazari.as3.Runtime.isSpace(s.charCodeAt(i))) {
+			i++;
+		}
+		return i >= n || s.charCodeAt(i) == 0;
 	}
 
 	/**

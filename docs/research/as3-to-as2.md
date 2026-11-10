@@ -195,10 +195,15 @@ scene, from the document's scene table.
 | `var n:int;` (typed, no initialiser) | `var n; if (n === undefined) n = 0;` on the same line. Defaults: `int`/`uint` 0, `Number` NaN, `Boolean` false, `String`/`Object`/`Array`/classes null, `*` undefined | 1 | probe AVM2 (the defaults); probe F8 (AS2 starts undefined, `undefined++` is NaN, `var x;` does not reset on re-entry) |
 | `var n:int = v;` | `var n = v;` (runs each time the frame runs, in both) | 1 | probe F8, probe AVM2 |
 | a store to an `int` variable (`=`, `+=`, `/=` …, not `++`/`--` or an integer literal) | `i = (expr) \| 0` | 1 | probe AVM2 (`int 7/2` is 3); probe F8 (`\|0` wraps like AS3) |
+| **Implemented:** a store to a `Number`, `String` or `Boolean` variable: an initialiser, `=`, a compound assignment, a typed parameter | a value already of the type stays (a number expression, a concatenation with a string, an equality, `<=` and `>=` (written NaN-safe, below), `<` and `>` between numbers that are never NaN, a variable of the type); a literal is converted by the translator (`"010"` is 10, `" 0x1A "` 26, `5` `"5"`, `"false"` true, `null` 0, null and false, `undefined` NaN, null and false; a string needing a power of ten beyond 10^22, or of more than 15 digits, is left to `Runtime.num`, which reads it the same way, so that one string gives one number in every player); a constant string (`"a" + "b"`) stored into a `Boolean` is decided too; anything else becomes `Runtime.num(v)`, `Runtime.str(v)` or `!!(v)`. Compound: `n += v` is `n = Runtime.num(n + v)` when `v` may be no number (other operators give numbers, though computed with AS2's conversions: 9.4); `s op= v` is `s = Runtime.str(s op v)` except `+=` (a string whenever `s` is one); `b op= v` is `b = !!(b op v)`. A parameter is converted when its function starts (`n = Runtime.num(n);`), as an `int` one is. `++`/`--`, returned values and member stores (`this.n = v`) are not converted | 1 | probe AVM2 (the twin: fixture `typed-stores`, 24 lines, and a non-strict probe of the literal folds); probe F8+R (`rt-convert`: AS2's own `Number()`, `String()` and `!!` differ from AS3 on `""`, `" 12 "`, `"010"`, `"-0x10"`, `"Infinity"`, null, undefined and `[7]`; `Runtime.num` and `str` give AS3's values in both players) |
+| **Implemented:** a unary plus `+v` | a literal converted by the translator (`+"5"` is `5`); `v` when it is certainly a number; `Runtime.num(v)` otherwise | 1 | probe F8+R (both compile a unary plus to nothing: `+v + 1` with `v = "5"` traces `51`); probe AVM2 (the twin: `6`; fixture `typed-stores`, line 25) |
+| **Implemented:** the value of `v++` or `v--` (not a statement) | `Runtime.num(v++)` when `v` may be no number | 1 | probe F8+R (the old value stays a string: `n = w++` with `w = "5"`, then `n + 1`, traces `51`); probe AVM2 (`6`) |
+| **Implemented:** `a <= b`, `a >= b` with a side that may be NaN or no number (anything but number literals, `int`/`uint` variables, `int()`, bitwise results, display objects' numeric properties, and their sums, differences and products) | `(a > b === false)`, `(a < b === false)` | 1 | probe F8+R (`a <= b` compiles to `Greater`, `Not`, which is true for NaN and undefined; `NaN < 1` is undefined; `(NaN > 1) === false` is false in Flash Player 8); probe AVM2 (false; fixture `typed-stores`, line 26) |
+| **Implemented:** `!` of a constant string (`!"x"`, `!("a" + "b")`) | `false` or `true`, decided by the translator, as is `Boolean(<constant string>)` | 1 | probe F8+R (both fold `!"x"` to true, SWF 6's rule that reads the string as a number; Flash 8 folds the whole constant expression); probe AVM2 (false; fixture `typed-stores`, line 27) |
 | `int(x)` | `((x) \| 0)`; never `int(<literal>)` | 1 | probe F8+R (run-time ToInteger wraps); probe R (Rascal folds `int(3000000000)` to 2147483647) |
 | `uint(x)`, stores to `uint`, `x >>> 0` | `Runtime.u32(x)` | 2 | probe F8 (`-1 >>> 0` is -1 in SWF 8); source (Ruffle `action_bit_urshift`) |
 | `const K = 5;` | `var K = 5;` | 1 | probe F8 (syntax error); probe R (Rascal compiles `const; K = 5`) |
-| `Boolean(x)` | `!!(x)`. **Implemented:** a string literal argument becomes `true` (non-empty) or `false` (`""`), because Rascal folds `!` of a string constant with SWF 6 rules (`"a"` is false there) | 1 | probe F8+R (Rascal emits CastOp, which yields null); source (`vendor/rascal` `constant_folder.rs`, `as_bool`); fixture `defaults` |
+| `Boolean(x)` | `!!(x)`. **Implemented:** a constant string argument (a literal, or literals joined with `+`) becomes `true` (non-empty) or `false` (`""`), because Rascal and Flash 8 fold `!` of a string constant with SWF 6 rules (`"a"` is false there) | 1 | probe F8+R (Rascal emits CastOp, which yields null); source (`vendor/rascal` `constant_folder.rs`, `as_bool`); fixture `defaults` |
 | `trace(a, b, c)` | `trace(a + " " + b + " " + c)` | 1 | probe AVM2 (joined with spaces); probe F8+R (one argument only) |
 | a named function declared inside a block | `var g = function (…) {…};` at that place. **Implemented:** it is no method of the timeline (a new closure on every run, as in AS3), so as a listener it is compared by identity (key `null`) | 1 | probe F8 (Flash 8 drops it silently); probe R (Rascal keeps it); probe AVM2 (the twin: a revisit adds the listener again; that Animate makes only top-level frame functions methods is assumed) |
 | `new X(a).m()` | `(new X(a)).m()` | 1 | probe F8+R (Rascal parses `new (X(a).m)()`) |
@@ -343,7 +348,7 @@ registering timeline for a bare name, and `mc` with key `"f"` for `mc.f`
 | `SoundMixer.stopAll()` | `stopAllSounds()` | 1 | docs |
 | `Math.*` | unchanged, except `Math.min`/`max` with three or more arguments, which are nested | 1 | probe F8 (only two arguments are used) |
 | `Array.indexOf/forEach/map/filter/some/every`, `String.replace/match/search`, `Number.toFixed` | `Runtime` helpers; `RegExp` reported | 2 | probe F8 (none exist in Flash Player 8) |
-| `Number(s)`, `parseInt(s)` | `Runtime.num(s)` (AS3 rules: `""` is 0, trailing spaces allowed, no octal); `parseInt(s, 10)` | 2 | probe F8+R (`Number("")` NaN, `Number("010")` 8); probe AVM2 (0 and 10) |
+| `Number(s)`, `parseInt(s)` | `Runtime.num(s)` (AS3 rules: `""` is 0, trailing spaces allowed, no octal); `parseInt(s, 10)`. **`num` exists** (typed stores, 2.1); the calls are still reported | 2 | probe F8+R (`Number("")` NaN, `Number("010")` 8); probe AVM2 (0 and 10) |
 | `String(n)`, numbers shown as text | unchanged, warning (AVM1 prints 15 significant digits) | 2 | probe F8; probe AVM2 |
 | `TextField`: `text`, `htmlText`, `border`, `selectable`, `maxChars`, `restrict` … | same names; `appendText(s)` → `t.replaceText(t.length, t.length, s)`; `setTextFormat(f, b, e)` → `setTextFormat(b, e, f)`; `defaultTextFormat = f` → `setNewTextFormat(f)`; `scrollV`/`maxScrollV` → `scroll`/`maxscroll`; `TextFieldAutoSize.LEFT` → `"left"` | 2 | probe F8 |
 | `startDrag(lock, rect)`, `stopDrag()`, `hitTestObject(o)`, `hitTestPoint(x, y, s)`, `dropTarget` | `startDrag(lock, l, t, r, b)`, `stopDrag()`, `hitTest(o)`, `hitTest(x, y, s)`, `eval(_droptarget)` | 2 | docs; source (Ruffle AVM1 `movie_clip.rs`) |
@@ -390,7 +395,10 @@ registering timeline for a bare name, and `mc` with key `"f"` for `mc.f`
    without the default. [probe F8]
 10. Goto timing differs in frame scripts and in listeners (2.6).
 11. String to number: `Number("")` is NaN, `"010"` is 8, trailing spaces
-    give NaN. [probe F8+R]
+    give NaN. AS2's arithmetic, comparisons and equality convert their
+    operands the same way (`5 - ""` and `5 * null` are NaN, AS3 gives 5
+    and 0), and only typed stores, a unary plus and a used `v++` are
+    converted by the translator (9.4). [probe F8+R]
 12. `>>>` returns a signed result in SWF 8. [probe F8, source]
 13. AVM1 labels are case-insensitive and global to a clip, so a label in
     two scenes is ambiguous until resolved to a frame number. [probe F8]
@@ -407,6 +415,22 @@ registering timeline for a bare name, and `mc` with key `"f"` for `mc.f`
     reproduces this exactly. Whether the lesson behaves as its author
     intended in Flash Player is unknown (section 8). [probe AVM2 for the
     list rules; sample for the pattern]
+18. Rascal and Flash 8 both compile `a >= b` as `Less2`, `Not` and
+    `a <= b` as `Greater`, `Not`, which are true when either side is NaN
+    (`charCodeAt` past the end of a string, a failed conversion); the
+    runtime tests ranges with `>` and `<`, and the translator writes a
+    user's `<=` and `>=` as `(a > b === false)` and `(a < b === false)`
+    unless both sides are never NaN. `<` and `>` give undefined then.
+    [probe R (a loop that never ended while writing `Runtime.num`); source
+    (both disassemblies of `rt-convert`); probe F8+R (2.1)]
+19. Both compilers compile a unary plus to nothing and push the old value
+    of `v++` as it was, so `+"5" + 1` and `(w++) + 1` with `w = "5"` are
+    `"51"`. [probe F8+R]
+20. Both compilers fold `!` of a constant string with SWF 6's rule (the
+    string read as a number: `!"x"` is true), although a SWF 7 or later
+    player is true for any non-empty string at run time; Flash 8 folds the
+    whole constant expression. Rascal is left as it is, since it matches
+    Flash 8 for AS2 documents. [probe F8+R]
 
 ## 3. Architecture
 
@@ -511,8 +535,9 @@ parses as AS2 misbehaves silently (section 1.1). [probe R]
   short `Runtime.…` calls also works in both compilers and both players.
   [probe F8+R, fixture `rt-import`]
 - Tier-1 surface: `listen`, `unlisten`, `buttonMode`; **implemented**
-  also `enabled`, `isEnabled` and `rootFrame` (2.2, 2.3). Tier 2 adds `has`,
-  `dispatch`, `mouseEnabled`, `u32`, `num`, `toFixed`, array and string
+  also `enabled`, `isEnabled` and `rootFrame` (2.2, 2.3), and `num` and
+  `str` (typed stores, 2.1). Tier 2 adds `has`,
+  `dispatch`, `mouseEnabled`, `u32`, `toFixed`, array and string
   helpers, `sceneFrame`, `sceneStep`, `gotoInScene`, label helpers,
   `Timer`, key and stage-mouse listeners. Tables (scene starts, labels) are
   passed at the call site, so the runtime holds no per-document state.
@@ -723,7 +748,8 @@ the document. `MAX_NESTING` (128) bounds the parser's recursion and
 `MAX_EXPR_DEPTH` (500) the chains it builds in a loop, so a tree is a few
 hundred levels deep at most; a longer chain is reported
 (`as3-unsupported`). The summary that the CLI prints after a publish
-counts a script the compiler rejected as not published.
+counts a script the compiler rejected as not published; so does the app's
+Output summary after every build, its row changed in place.
 
 ## 5. UI
 
@@ -1131,6 +1157,43 @@ of section 7; `docs/ARCHITECTURE.md`, section 14, describes the code.
     runs on a 16 MiB thread (4, Robustness).
 - **The "expected trace" rows** (6.5) live in `as3_golden.rs`, not in
   `golden.rs`.
+- **Follow-ups after the merge (2026-11-10):**
+  - the app's Output summary follows the CLI's rule after every build
+    (stage, Test Movie, File > Publish): a translated script that a build's
+    compiler rejected counts as not published. The rejections of every
+    build of the open document are kept (a stage build compiles no frame
+    script, so it cannot clear one), and the summary row changes in place
+    (`OpenDoc::as3_summary`, `OutputLog::replace`);
+  - a class that fails to compile is left out with the classes that need
+    it, and the others are published, as Flash 8 does (oracle, 9.3); the
+    runtime class therefore stays when a user class fails, and an error in
+    the runtime class itself is still the `as3-internal` error that
+    `Lowered::remap` makes of it;
+  - stores to `Number`, `String` and `Boolean` variables convert the value
+    as AS3 does (2.1), with `Runtime.num` and `Runtime.str` where AS2's own
+    conversion differs, and typed parameters are converted when their
+    function starts, as `int` ones are;
+  - `jazari-publish` takes scene names and starts from
+    `Document::scene_table()`.
+- **After the reviews of the follow-ups (2026-11-10)** (each with rule
+  cases or tests, the reviews' probes rerun through the AS3 twin):
+  - a unary plus and the value of a `v++` that may be no number go
+    through `Runtime.num` (2.1; both compilers compile a unary plus to
+    nothing and keep the old value of `v++` as it was);
+  - `<=` and `>=` with a side that may be NaN are written
+    `(a > b === false)` and `(a < b === false)`, and a `Boolean` store of
+    `<` or `>` is converted (2.1, 2.7 pitfall 18);
+  - `!` of a constant string, and a constant string in a `Boolean` store
+    or `Boolean()`, are decided by the translator (2.7 pitfall 20);
+  - string literals stored into a `Number` are folded as AS3 reads them
+    to the last bit (C's `pow` for the power of ten, not the nearest
+    double), and only where every player's `Runtime.num` gives the same;
+    `String` folds of numbers from 1e21 up keep 15 digits, as the twin
+    writes them;
+  - a failing class among many no longer makes the publish quadratic:
+    each class is checked once on its own (`Compiler::check_class`);
+  - the operand conversions of AS2's operators and a null `String` in
+    `+` are recorded as gaps (9.4).
 
 ### 9.3 How it was checked
 
@@ -1153,6 +1216,29 @@ of section 7; `docs/ARCHITECTURE.md`, section 14, describes the code.
 - Document fixtures: every trace equals its hand-written AS3 expectation
   except the pinned `listeners` gap below; the twin agrees with the
   expectations, except on the label case of `scenes` (question 12).
+- **Follow-ups (2026-11-10).** Typed stores: the fixture `typed-stores`
+  (24 lines) gives AS3's trace, which the AS3 twin gives too, and
+  `twin.py --compare` finds the translation's run identical; a non-strict
+  probe of the literal folds (strict mode rejects such literals) agreed
+  with the twin on all 4 lines; rule cases `decl/typed_stores.txt`,
+  `typed_compound.txt` and `typed_params.txt` (and `decl/types.txt`, whose
+  `Number` parameters are now converted). The runtime fixtures were rerun
+  in Flash 8 with the new fixture `rt-convert` (AS2's own `Number()`,
+  `String()` and `!!` of 25 values next to `num` and `str`): for all four
+  fixtures Ruffle with our SWF, Flash Player 8 with Flash 8's SWF and
+  Flash Player 8 with ours give identical traces, the three older ones
+  their expected traces, and `num`/`str` give the twin's AS3 values
+  (`tools/oracle/fixtures/as3-runtime/RESULTS.md`). Failing classes: in
+  the Flash 8 oracle, one class of several with a syntax error or an
+  unknown type is reported and left out with the classes that need it
+  (a subclass, a class that calls it), the others are published and run,
+  and the frame scripts run with the missing class undefined; two classes
+  with a static `main` are both published. Al-Jazari's SWFs of the six
+  probe documents now print Flash 8's Test Movie lines in Ruffle. The app
+  summary: unit tests in `jazari-app` (`workspace.rs`, `output.rs`). The
+  scene table: all 38 fixtures with an `xfl/` and the private lesson
+  (`.fla` and its extracted XFL) published byte-identical before and after
+  the switch, release and stage builds (80 SWFs, SHA-256).
 - **The private lesson** (counts and frame numbers only; 1 document, 4
   scenes, 185 root frames, 98 frame scripts): 0 parse errors; 98 of 98
   scripts translated and published, 0 errors, 1 warning
@@ -1167,7 +1253,26 @@ of section 7; `docs/ARCHITECTURE.md`, section 14, describes the code.
   Through the `jazari-cli` binary itself (`publish`, then `render --click
   --frames-log` on both SWFs), the run without clicks and the 173 paths
   gave 174 identical runs out of 174, with 37,324 tick and click lines
-  compared.
+  compared. After the follow-ups of 2026-11-10 its 98 frame scripts
+  compile to the same bytecode as before (every store to its 3 `String`
+  variables is a string the translator recognises), its diagnostics are
+  unchanged, and only the runtime class module differs (`num` and `str`).
+- **After the reviews of the follow-ups (2026-11-10).** The fixture
+  `typed-stores` gained three lines (a unary plus and `v++`, comparisons
+  with NaN and undefined, constant strings): 27 lines, which the twin
+  prints too, and `twin.py --compare` finds the translation identical
+  (before the fixes, the translation differed on those three lines).
+  Rule cases `decl/unary_plus.txt`, `decl/compare_nan.txt` and
+  `decl/constant_strings.txt`. The Flash 8 oracle compiled the same
+  operators as AS2 (Flash 8's compiler and Flash Player 8): `+v + 1` with
+  `v = "5"` is `51`, `n = w++` keeps `"5"`, `NaN <= 1` is true,
+  `(NaN > 1) === false` is false, and `!"x"` is folded to true at compile
+  time; Rascal and Ruffle give the same lines. The reviews' number probes:
+  a string folded by the translator and the same string read by
+  `Runtime.num` at run time agree on 17 of 17 in Ruffle and in Flash
+  Player 8 (7 differed before), and the folds equal the twin's values.
+  The private lesson's 98 frame scripts compile to the same bytecode as
+  before these fixes.
 
 ### 9.4 Known gaps and open points
 
@@ -1175,16 +1280,35 @@ of section 7; `docs/ARCHITECTURE.md`, section 14, describes the code.
   (2.6): AS3 runs the target frame's script inside the call, AS2 after the
   whole dispatch. Left unchanged by design; pinned in `as3_golden.rs`
   (`listeners`, lines 29 and 30). The lesson does not hit it.
-- **One broken class drops the runtime:** when any class fails to compile,
-  `jazari_publish::script::class_tags` publishes no class at all, so a
-  user AS2 class with an error on the class path would silently disable
-  `jazari.as3.Runtime` and every listener. `add_runtime` reports only a
-  class file that shadows the runtime's own name.
 - `jazari-xfl` still prints its import warning that the document uses
   ActionScript 3 and Al-Jazari compiles ActionScript 2, next to the
   translator's summary.
-- Stores to `Number`, `String` and `Boolean` variables are not coerced
-  (only `int` is, as 2.1 lists).
+- Typed stores (2.1): `++`/`--` on a `String` or `Boolean` variable, a
+  value returned from a function declared `Number`, `String` or `Boolean`,
+  and stores through a member (`this.n = v`, `mc.n = v`) are not
+  converted; `Runtime.str` writes numbers with AS2's 15 significant digits
+  (AS3 writes the shortest that reads back, `0.30000000000000004`).
+- `Runtime.num` may differ from AS3 in the last bit for strings of more
+  than 15 digits (AS3 counts them exactly), and in Flash Player 8 for
+  some powers of ten beyond 10^22 (`"2.5e-300"`, `"7e-23"`, `"1e23"`:
+  that player's `Math.pow` differs from C's `pow`, which AS3 in Ruffle and
+  `Math.pow` in Ruffle both call). The translator folds only strings that
+  every player reads alike, so a literal and a value read at run time
+  agree in each player (probe AVM2 and Flash Player 8: 17 of 17).
+- **AS2's own conversions in operators.** Arithmetic, comparisons and
+  equality convert their operands as AS2 does: `""`, null, `" 12 "` and
+  `"Infinity"` read as NaN, `"010"` as 8, so `n -= ""` and `m *= null` give
+  NaN where AS3 gives `n` and 0 (a store converts the result, not the
+  operands), `"" < 1` is undefined where AS3 is true, and a `String` that
+  is null added to a non-string (`s + 1`, `s += 1`) gives NaN where AS3
+  adds 0 (`"1"`). `<` and `>` with NaN or undefined give undefined, which
+  is false in a test and converted in a `Boolean` store or parameter, but
+  traced or stored untyped as `undefined`. Converting every operand that
+  may be no number would rewrite most arithmetic of a lesson; it is left
+  for a rule that knows the operands' types better.
+- A failing class is reported, but the frame-script lines that name it get
+  no warning (Flash 8 warns at each, "There is no class or package with
+  the name …").
 - Ruffle keeps a button object across a backward goto when the target frame
   places the same symbol at the same depth (Al-Jazari writes no ratio for
   buttons), with its name and listeners; whether Flash 8's and Animate's
@@ -1202,16 +1326,10 @@ of section 7; `docs/ARCHITECTURE.md`, section 14, describes the code.
   (tier 2), not translated.
 - The container check works by symbol: a listener on any instance of a
   symbol counts for every instance of it.
-- The app's Output summary is made at open and does not count a script
-  the compiler rejects later; the CLI's does (`summary_after_publish`).
 - `as3-goto-twice` takes the maximum over `if`/`switch` branches and counts
   a loop body once.
 - The comment placeholder for untranslated statements (5.1) exists in the
   app's generated view only, not in `Translation::as2`.
-- `vendor/rascal/PATCHES.md` still calls patch 6's computed-goto bias
-  unchecked against Flash; question 10 checked it.
-- `jazari-publish` keeps its own `script::scene_context` until it switches
-  to `Document::scene_table()`.
 - The lesson was compared in Ruffle only (both AVMs); no Flash Player 9+ is
   available here, and the expected AS3 traces of the fixtures rest on AS3
   rules plus Ruffle's AVM2.

@@ -1,0 +1,25 @@
+# Number, String and Boolean parameters are converted when the function
+# starts, as int ones are; typed locals are converted when stored.
+--- as3 root 1
+function show(n:Number, label:String, flag:Boolean, k:int, e:*):void {
+	var shown:String = n;
+	var count:Number;
+	count = label;
+	trace(shown, count, flag, k, e);
+}
+var f = function (and:String):String {
+	return and;
+};
+show("12", 3, "", 2.5, null);
+--- as2
+function show(n, label, flag, k, e) { n = jazari.as3.Runtime.num(n); label = jazari.as3.Runtime.str(label); flag = !!flag; k = k | 0;
+	var shown = jazari.as3.Runtime.str(n);
+	var count; if (count === undefined) count = NaN;
+	count = jazari.as3.Runtime.num(label);
+	trace(shown + " " + count + " " + flag + " " + k + " " + e);
+}
+var f = function (__jz_and) { __jz_and = jazari.as3.Runtime.str(__jz_and);
+	return __jz_and;
+};
+show("12", 3, "", 2.5, null);
+--- diagnostics

@@ -151,7 +151,7 @@ applies to scripts only, not classes. With it:
 | `gotoAndPlay(n)` | `GotoFrame` first frame of the current scene + n − 1, `Play` |
 | `gotoAndPlay("Scene", n)` | `GotoFrame` first frame of that scene + n − 1, `Play` (an unknown scene counts as the current one) |
 | `gotoAndPlay("Scene", "label")`, `gotoAndPlay("label")` | `GotoLabel`, `Play` (the scene is dropped) |
-| `gotoAndPlay(expr)` | `GotoFrame2` with the scene bias (not checked against Flash) |
+| `gotoAndPlay(expr)` | `GotoFrame2` with the scene bias (checked against Flash 8 after the patch: the same bytes, and both players land on the same frames; `tools/oracle/fixtures/as3-runtime/RESULTS.md`, answer 4) |
 
 `gotoAndStop` is the same without `Play`. `nextScene()` on the last scene and
 `prevScene()` on the first keep the old behaviour (frame 0).

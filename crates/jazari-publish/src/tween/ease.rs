@@ -14,7 +14,12 @@
 //!   fixture's eased rotations; the fixture's 2 → 0.5 ease-out scale is
 //!   still 1/65536 off on 8 frames.
 //! - A custom ease curve is evaluated at the *exact* progress `k/n` and
-//!   truncated to 16.16 (exact on every probe frame).
+//!   truncated to 16.16 (exact on every probe frame). A value a hair under
+//!   a whole 1/65536 is the evaluation's rounding noise and counts as that
+//!   whole: on a flat stretch at 0.5 the curve gives 0.49999999999999994 on
+//!   some frames, where Flash 8's guided positions show 32768 on every one
+//!   (the `g6g` probe of the motion guide timing, MANIFEST "How Flash 8
+//!   publishes motion guides").
 //!
 //! The progress applies to every property: matrix, colour and filters.
 
@@ -32,6 +37,11 @@ use jazari_xfl::model::MotionTween;
 pub fn ide_ease(xfl_acceleration: f64) -> f64 {
     jazari_xfl::model::ide_ease(xfl_acceleration)
 }
+
+/// How far under a whole 1/65536 a custom ease value may fall and still
+/// truncate to it (the curve's rounding noise, see the module
+/// documentation), in 1/65536.
+const TRUNCATION_NOISE: f64 = 1e-7;
 
 /// `floor(v + 0.5)`: Flash 8 rounds halves up.
 pub(super) fn round_half_up(v: f64) -> f64 {
@@ -55,7 +65,7 @@ pub(super) fn progress(tween: &MotionTween, step: u32, steps: u32) -> f64 {
     if let Some(curve) = tween.custom_ease.as_deref() {
         let x = f64::from(step.min(steps)) / f64::from(steps);
         if let Some(y) = custom_ease(curve, x) {
-            return (y * 65536.0).floor() / 65536.0;
+            return (y * 65536.0 + TRUNCATION_NOISE).floor() / 65536.0;
         }
     }
     classic(linear(step, steps) * 65536.0, ide_ease(tween.ease)) / 65536.0
@@ -170,6 +180,36 @@ mod tests {
         assert_eq!(fx(progress(&t, 1, 20)), 11794);
         assert_eq!(fx(progress(&t, 2, 20)), 20557);
         assert_eq!(fx(progress(&t, 10, 20)), 32768);
+    }
+
+    #[test]
+    fn rounding_noise_under_a_whole_step_is_not_truncated_away() {
+        // A curve flat at 0.5 from x = 0.3 to 0.6 (a Flash 8 probe of the
+        // motion guide timing, 40 frames): evaluated in doubles, frames 13,
+        // 14 and 16 give 0.4999999999999999 or 0.49999999999999994. Flash 8
+        // holds the instance still there, at 32768.
+        let curve = vec![
+            [0.0, 0.0],
+            [0.1, 0.17],
+            [0.2, 0.33],
+            [0.3, 0.5],
+            [0.4, 0.5],
+            [0.5, 0.5],
+            [0.6, 0.5],
+            [0.7, 0.67],
+            [0.8, 0.83],
+            [1.0, 1.0],
+        ];
+        assert!(custom_ease(&curve, 14.0 / 40.0).is_some_and(|y| y < 0.5));
+        let t = MotionTween {
+            custom_ease: Some(curve),
+            ..MotionTween::default()
+        };
+        for k in 12..=24 {
+            assert_eq!(fx(progress(&t, k, 40)), 32768, "frame {k}");
+        }
+        assert_eq!(fx(progress(&t, 11, 40)), 29995);
+        assert_eq!(fx(progress(&t, 25, 40)), 35534);
     }
 
     #[test]

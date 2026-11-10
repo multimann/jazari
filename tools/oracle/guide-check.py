@@ -1,34 +1,46 @@
 """Checks a model of motion-guide tweens against a published SWF.
 
 usage: python guide-check.py XFL_DIR FILE.swf [--match name|position]
-                             [--quiet] [--verbose] [--curve-steps N]
+                             [--quiet] [--verbose] [--curve-steps N] [--arc]
 
 Reads every classic motion tween on a guided layer of the XFL (a layer whose
 parentLayerIndex leads, through folders, to a guide layer), computes where
 the model puts the instance's transformation point on each in-between frame
 and compares it with the matrices the SWF holds for that instance (root or
 sprite timeline). The model is the one in tests/fixtures/MANIFEST.md, "How
-Flash 8 publishes motion guides":
+Flash 8 publishes motion guides", and the Python twin of the publisher's
+crates/jazari-publish/src/tween/guide.rs (same rules, same arithmetic):
 
 - the guide is the stroked edges of the guide layer's keyframe at the
   tween's first frame, each DOMShape's matrix applied (style-less Animate
   `cubics` edges are skipped);
 - the walk starts at the end point nearest the start keyframe and at each
   vertex takes the unused edge that turns least; a closed loop has no end
-  point and is travelled the shorter way;
+  point and is travelled the shorter way (by arc length);
 - the guide is used only when both keyframes' transformation points are
   closer than 80 twips to it and the edges nearest to them are both on the
   walk; each then sits on the walk at its nearest point. Otherwise the
   tween ignores the guide (a straight tween, as without a guide);
-- the tween's eased 16.16 progress q moves the point from the start's arc
-  length to the end's: s = s0 + (s1 - s0) * q (curves are flattened finely
-  and measured by arc length, which Flash 8 does not quite do).
+- the way: the walk's edges from the start keyframe's point to the end
+  keyframe's, turned to face the way of travel, the last one cut at the end
+  keyframe's point (de Casteljau);
+- the timing: what is left of the way is measured by a line's length and a
+  quadratic's left Riemann sum of |B'(t)| over 16 equal cells of its
+  parameter. In-between frame k aims at total * (1 - q) left (q: the
+  tween's eased 16.16 progress, classic or custom ease) and a walker that
+  keeps its place from frame to frame walks the difference off, cell by
+  cell, cutting what is left of its edge afresh; it starts again from the
+  start keyframe when it already has less left than the frame asks for.
+  On lines this is arc length.
 
---match name pairs tweens and SWF instances by instance name (the fixtures);
---match position pairs each symbol timeline with the sprite that has the
-same frame count and the start keyframes' translations on its first frame
-(files without instance names). --quiet prints counts and errors only, never
-names or coordinates (for private samples). Errors are in twips.
+--arc uses plain arc length instead of the timing (the model before
+2026-11-10, exact on lines only), for comparison. --match name pairs tweens
+and SWF instances by instance name (the fixtures); --match position pairs
+each symbol timeline with the sprite that has the same frame count and the
+start keyframes' translations on its first frame (files without instance
+names). --quiet prints counts and errors only, never names or coordinates
+(for private samples). Errors are in twips; "exact" means equal after
+rounding the model's point to twips, halves up, as the publisher does.
 """
 import json
 import math
@@ -98,12 +110,26 @@ def tpoint(el):
     return (0.0, 0.0) if p is None else (float(p.get('x', 0)), float(p.get('y', 0)))
 
 
+def custom_ease_of(frame):
+    """The custom ease points of a DOMFrame (the 'all' curve, then
+    'position', then the first, as the reader picks it), or None."""
+    if frame.get('hasCustomEase') != 'true':
+        return None
+    curves = frame.findall(NS + 'tweens/' + NS + 'CustomEase')
+    by_target = [c for t in ('all', 'position') for c in curves if c.get('target', 'all') == t]
+    pick = (by_target + curves)[:1]
+    if not pick:
+        return None
+    return [(float(p.get('x', 0)), float(p.get('y', 0))) for p in pick[0].findall(NS + 'Point')] or None
+
+
 def frames_of(layer):
     out = []
     for f in layer.findall(NS + 'frames/' + NS + 'DOMFrame'):
         els = f.find(NS + 'elements')
         out.append({'index': int(f.get('index')), 'duration': int(f.get('duration', 1)),
-                    'attrs': dict(f.attrib), 'elements': list(els) if els is not None else []})
+                    'attrs': dict(f.attrib), 'elements': list(els) if els is not None else [],
+                    'ease': custom_ease_of(f)})
     return out
 
 
@@ -178,7 +204,7 @@ def guided_tweens(folder):
                         for el in g['elements']:
                             shape_segs(el, segs)
                 yield {'symbol': sym, 'timeline_frames': nframes, 'layer': li, 'start': f['index'],
-                       'duration': f['duration'], 'attrs': f['attrs'], 'segs': segs,
+                       'duration': f['duration'], 'attrs': f['attrs'], 'ease': f['ease'], 'segs': segs,
                        'from': (matrix(a[0]), tpoint(a[0])), 'to': (matrix(b[0]), tpoint(b[0])),
                        'name': a[0].get('name')}
 
@@ -255,18 +281,67 @@ def odd_vertices(segs):
     return [rep[k] for k, c in deg.items() if c % 2]
 
 
+CELLS = 16               # Riemann cells per quadratic
+RESTART = 1e-6           # twips: a walker this little short of a frame's target is at rest
+REFINE = 60              # rounds of the search by thirds for a keyframe's point on a curve
+CHORD_BUDGET = 1 << 17   # chords all the curves of one guide are flattened into
+
+
+def direction(s, t):
+    """The direction of travel at parameter t (never zero for a real edge)."""
+    if s[0] == 'L':
+        return (s[2][0] - s[1][0], s[2][1] - s[1][1])
+    a, c, b = s[1], s[2], s[3]
+    u = 1.0 - t
+    d = (2.0 * (u * (c[0] - a[0]) + t * (b[0] - c[0])), 2.0 * (u * (c[1] - a[1]) + t * (b[1] - c[1])))
+    for v in (d, (b[0] - a[0], b[1] - a[1]), (c[0] - a[0], c[1] - a[1])):
+        if math.hypot(v[0], v[1]) > 1e-9:
+            return v
+    return d
+
+
+def nearest_on_chord(a, b, p):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    L2 = dx * dx + dy * dy
+    u = 0.0 if L2 == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2))
+    return dist(p, (a[0] + u * dx, a[1] + u * dy)), u
+
+
+def refine(s, p, t, width):
+    """The parameter of the point of curve s nearest p, searched by thirds
+    within width of t; an end of the curve that is as near wins."""
+    lo, hi = max(t - width, 0.0), min(t + width, 1.0)
+    for _ in range(REFINE):
+        m1, m2 = lo + (hi - lo) / 3.0, hi - (hi - lo) / 3.0
+        if dist(qpt(s, m1), p) < dist(qpt(s, m2), p):
+            hi = m2
+        else:
+            lo = m1
+    t = best = (lo + hi) / 2.0
+    for e in (0.0, 1.0):
+        if abs(e - t) <= width and dist(qpt(s, e), p) <= dist(qpt(s, best), p):
+            best = e
+    return best
+
+
 class Path:
-    """A chain flattened into points with cumulative arc length."""
+    """A chain flattened into chords with cumulative arc length."""
 
     def __init__(self, chain, steps):
-        self.pts, self.seg_of = [], []
+        self.chain, self.pts, self.chords = chain, [], []
         for si, s in enumerate(chain):
             n = 1 if s[0] == 'L' else steps
-            p = [qpt(s, i / n) for i in range(n + 1)]
-            if self.pts:
-                p = p[1:]
-            self.pts += p
-            self.seg_of += [si] * len(p)
+            prev = 0.0
+            for i in range(n + 1):
+                t = i / n
+                if i == 0:
+                    if not self.pts:
+                        self.pts.append(qpt(s, t))
+                    prev = t
+                    continue
+                self.chords.append((si, prev, t))
+                self.pts.append(qpt(s, t))
+                prev = t
         self.cum = [0.0]
         for a, b in zip(self.pts, self.pts[1:]):
             self.cum.append(self.cum[-1] + dist(a, b))
@@ -274,6 +349,7 @@ class Path:
         self.closed = len(self.pts) > 2 and dist(self.pts[0], self.pts[-1]) < 0.5
 
     def at(self, s):
+        """The point and chord direction at arc length s (the --arc model)."""
         if self.closed:
             s %= self.length
         s = min(max(s, 0.0), self.length)
@@ -289,16 +365,23 @@ class Path:
         u = 0.0 if L == 0 else (s - self.cum[lo]) / L
         return (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u), math.atan2(b[1] - a[1], b[0] - a[0])
 
-    def project(self, p):
-        best = (float('inf'), 0.0)
+    def spot(self, p):
+        """(arc length, edge of the chain, parameter) of the point nearest p:
+        the first along the chain unless a later one is closer by more than
+        1e-9 twip, refined on the curve itself."""
+        best = (float('inf'), 0, 0.0)
         for i, (a, b) in enumerate(zip(self.pts, self.pts[1:])):
-            dx, dy = b[0] - a[0], b[1] - a[1]
-            L2 = dx * dx + dy * dy
-            u = 0.0 if L2 == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2))
-            d = dist(p, (a[0] + u * dx, a[1] + u * dy))
+            d, u = nearest_on_chord(a, b, p)
             if d < best[0] - 1e-9:
-                best = (d, self.cum[i] + u * math.sqrt(L2))
-        return best[1], best[0]
+                best = (d, i, u)
+        _, i, u = best
+        if i >= len(self.chords):
+            return 0.0, 0, 0.0
+        si, ta, tb = self.chords[i]
+        t = ta + (tb - ta) * u
+        if self.chain[si][0] == 'Q':
+            t = refine(self.chain[si], p, t, tb - ta)
+        return self.cum[i] + u * (self.cum[i + 1] - self.cum[i]), si, t
 
 
 def nearest_edge(segs, p, steps):
@@ -307,20 +390,161 @@ def nearest_edge(segs, p, steps):
         n = 1 if s[0] == 'L' else steps
         pts = [qpt(s, k / n) for k in range(n + 1)]
         for a, b in zip(pts, pts[1:]):
-            dx, dy = b[0] - a[0], b[1] - a[1]
-            L2 = dx * dx + dy * dy
-            u = 0.0 if L2 == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2))
-            d = dist(p, (a[0] + u * dx, a[1] + u * dy))
+            d, _ = nearest_on_chord(a, b, p)
             if d < best[0]:
                 best = (d, i)
     return best
 
 
-def progress(k, n, attrs):
-    """Flash 8's eased 16.16 progress (classic ease, XFL sign as JPEXS writes it)."""
+def cells(s, t):
+    """(start, width, measure) of the cells of edge s from parameter t: a line
+    is one cell worth its remaining length, a quadratic CELLS equal cells
+    each worth its speed at its start times its width."""
+    n = 1 if s[0] == 'L' else CELLS
+    h = (1.0 - t) / n
+    out = []
+    for i in range(n):
+        start = t + i * h
+        if s[0] == 'L':
+            speed = dist(s[1], s[2])
+        else:
+            a, c, b = s[1], s[2], s[3]
+            u = 1.0 - start
+            speed = math.hypot(2.0 * (u * (c[0] - a[0]) + start * (b[0] - c[0])),
+                               2.0 * (u * (c[1] - a[1]) + start * (b[1] - c[1])))
+        out.append((start, h, speed * h))
+    return out
+
+
+def measure(s, t):
+    total = 0.0
+    for _, _, mu in cells(s, t):
+        total += mu
+    return total
+
+
+def advance(s, t, need):
+    """The parameter where need (measured from t) runs out on edge s."""
+    for start, width, mu in cells(s, t):
+        if need <= mu:
+            u = need / mu if mu > 0.0 else 0.0
+            return min(max(start + u * width, 0.0), 1.0)
+        need -= mu
+    return 1.0
+
+
+def cut(s, t):
+    """The part of edge s from its start to parameter t, as an edge (de Casteljau)."""
+    if t >= 1.0:
+        return s
+    if s[0] == 'L':
+        return ('L', s[1], qpt(s, t))
+    a, c = s[1], s[2]
+    return ('Q', a, (a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t), qpt(s, t))
+
+
+class Way:
+    """The edges a tween travels, measured, and where its walker stops."""
+
+    def __init__(self, path, frm, to):
+        (s0, i0, t0), (s1, i1, t1) = frm, to
+        chain, n = path.chain, len(path.chain)
+        if path.closed:
+            fwd = (s1 - s0) % path.length
+            if fwd <= path.length - fwd:
+                m = (i1 - i0) % n
+                if m == 0 and t1 < t0:
+                    m = n
+                order, back = [(i0 + k) % n for k in range(m + 1)], False
+            else:
+                m = (i0 - i1) % n
+                if m == 0 and t1 > t0:
+                    m = n
+                order, back = [(i0 - k) % n for k in range(m + 1)], True
+        elif (i1, t1) < (i0, t0):
+            order, back = list(range(i1, i0 + 1))[::-1], True
+        else:
+            order, back = list(range(i0, i1 + 1)), False
+        segs = [reverse(chain[i]) if back else chain[i] for i in order]
+        if back:
+            t0, t1 = 1.0 - t0, 1.0 - t1
+        segs[-1] = cut(segs[-1], t1)
+        if len(segs) == 1:
+            t0 = t0 / t1 if t1 > 0.0 else 0.0
+        # exactly on a vertex: the start is on the edge it leaves by, the end
+        # on the edge it arrives by
+        if len(segs) > 1 and t0 >= 1.0:
+            segs, t0 = segs[1:], 0.0
+        if len(segs) > 1 and t1 <= 0.0:
+            segs = segs[:-1]
+        self.segs, self.t0 = segs, t0
+        self.rest = [0.0] * (len(segs) + 1)
+        for m in range(len(segs) - 1, -1, -1):
+            self.rest[m] = measure(segs[m], 0.0) + self.rest[m + 1]
+        self.total = self.left((0, t0))
+
+    def left(self, at):
+        j, t = at
+        return measure(self.segs[j], t) + self.rest[j + 1]
+
+    def step(self, at, q):
+        """Where a walker at `at` stops for a frame of progress 0 < q < 1."""
+        target = self.total * (1.0 - q)
+        if self.left(at) < target - RESTART:
+            at = (0, self.t0)
+        j, t = at
+        m = j
+        while m + 1 < len(self.segs) and self.rest[m + 1] > target:
+            m += 1
+        if m == j:
+            frm, need = t, self.left(at) - target
+        else:
+            frm, need = 0.0, self.rest[m] - target
+        return m, advance(self.segs[m], frm, need)
+
+    def pose(self, at):
+        """The point and travel direction (radians) of a walker at `at`."""
+        j, t = at
+        s = self.segs[j]
+        d = direction(self.segs[j + 1], 0.0) if t >= 1.0 and j + 1 < len(self.segs) else direction(s, t)
+        return qpt(s, t), math.atan2(d[1], d[0])
+
+
+def custom_ease(points, x):
+    """A custom ease curve (piecewise cubic Bezier, 3n+1 points) at x."""
+    if len(points) < 4 or (len(points) - 1) % 3:
+        return None
+    for i in range(0, len(points) - 3, 3):
+        seg = points[i:i + 4]
+        x0, x3 = seg[0][0], seg[3][0]
+        if x < min(x0, x3) or x > max(x0, x3):
+            continue
+
+        def bez(u, j):
+            v = 1.0 - u
+            return v * v * v * seg[0][j] + 3.0 * v * v * u * seg[1][j] + 3.0 * v * u * u * seg[2][j] + u * u * u * seg[3][j]
+        inc, lo, hi = x3 >= x0, 0.0, 1.0
+        for _ in range(64):
+            m = (lo + hi) / 2.0
+            if (bez(m, 0) < x) == inc:
+                lo = m
+            else:
+                hi = m
+        return bez((lo + hi) / 2.0, 1)
+    return None
+
+
+def progress(k, n, attrs, ease=None):
+    """Flash 8's eased 16.16 progress: a custom ease curve at the exact k/n,
+    truncated (a value within 1e-7 of a step under a whole step is that
+    step), or the classic ease (XFL sign as JPEXS writes it)."""
+    if ease:
+        y = custom_ease(ease, k / n)
+        if y is not None:
+            return math.floor(y * 65536 + 1e-7) / 65536
     t = math.floor(k * 65536 / n + 0.5)
-    ease = -float(attrs.get('acceleration', 0))
-    s = math.floor(ease * 65536 / 100 + 0.5)
+    e = -float(attrs.get('acceleration', 0))
+    s = math.floor(e * 65536 / 100 + 0.5)
     t2 = math.floor(t * t / 65536 + 0.5)
     return math.floor(t + math.floor(s * t / 65536 + 0.5) - s * t2 / 65536 + 0.5) / 65536
 
@@ -329,7 +553,13 @@ def apply(m, p):
     return ((m[0] * p[0] + m[2] * p[1] + m[4]) * 20, (m[1] * p[0] + m[3] * p[1] + m[5]) * 20)
 
 
-def model(tw, steps):
+def steps_for(segs):
+    """Chords per curve, as the publisher flattens them."""
+    curves = max(sum(1 for s in segs if s[0] == 'Q'), 1)
+    return min(max(CHORD_BUDGET // curves, 8), 256)
+
+
+def model(tw, steps=None, arc=False):
     """Per in-between frame k: the transformation point (twips) and the path
     tangent there (radians), or None when the tween ignores the guide."""
     segs = tw['segs']
@@ -337,6 +567,7 @@ def model(tw, steps):
     p0, p1 = apply(m0, tp0), apply(m1, tp1)
     if not segs:
         return None, 'no guide'
+    steps = steps or steps_for(segs)
     ends = odd_vertices(segs)
     d0, e0 = nearest_edge(segs, p0, steps)
     if ends:
@@ -346,24 +577,36 @@ def model(tw, steps):
     chain, idx = walk(segs, start)
     path = Path(chain, steps)
     d1, e1 = nearest_edge(segs, p1, steps)
-    if d0 >= ATTACH or d1 >= ATTACH:
+    if not (d0 < ATTACH and d1 < ATTACH):
         return None, 'a keyframe is 80 twips or more off the guide'
     if e0 not in idx or e1 not in idx:
         return None, 'a keyframe is on an edge the walk does not reach'
-    s0, _ = path.project(p0)
-    s1, _ = path.project(p1)
-    span = s1 - s0
-    if path.closed:
-        fwd = (s1 - s0) % path.length
-        span = fwd if fwd <= path.length - fwd else fwd - path.length
-    out = {}
-    n = tw['duration']
+    if not 0.0 < path.length < float('inf'):
+        return None, 'the walk has no length'
+    out, n = {}, tw['duration']
+    frm, to = path.spot(p0), path.spot(p1)
+    if arc:
+        span = to[0] - frm[0]
+        if path.closed:
+            fwd = span % path.length
+            span = fwd if fwd <= path.length - fwd else fwd - path.length
+        for k in range(1, n):
+            p, ang = path.at(frm[0] + span * progress(k, n, tw['attrs'], tw['ease']))
+            out[k] = (p, ang + math.pi if span < 0 else ang)
+        return out, 'guided'
+    way = Way(path, frm, to)
+    if not math.isfinite(way.total):
+        return None, 'the way cannot be measured'
+    at = (0, way.t0)
     for k in range(1, n):
-        q = progress(k, n, tw['attrs'])
-        p, ang = path.at(s0 + span * q)
-        if span < 0:
-            ang += math.pi
-        out[k] = (p, ang)
+        q = progress(k, n, tw['attrs'], tw['ease'])
+        if q <= 0.0:
+            out[k] = way.pose((0, way.t0))
+        elif q >= 1.0:
+            out[k] = way.pose((len(way.segs) - 1, 1.0))
+        else:
+            at = way.step(at, q)
+            out[k] = way.pose(at)
     return out, 'guided'
 
 # ---------------------------------------------------------------- SWF
@@ -425,7 +668,7 @@ def main():
     if len(args) < 2:
         raise SystemExit(__doc__)
     folder, swf = args[0], args[1]
-    match, quiet, verbose, steps = 'name', '--quiet' in args, '--verbose' in args, 256
+    match, quiet, verbose, steps = 'name', '--quiet' in args, '--verbose' in args, None
     if '--match' in args:
         match = args[args.index('--match') + 1]
     if '--curve-steps' in args:
@@ -438,37 +681,37 @@ def main():
         if fr is None:
             unmatched += 1
             continue
-        pts, kind = model(tw, steps)
+        pts, kind = model(tw, steps, '--arc' in args)
         (m0, tp0), (m1, tp1) = tw['from'], tw['to']
-        worst, worst_rot, n = 0.0, 0.0, tw['duration']
-        orient = tw['attrs'].get('motionTweenOrientToPath') == 'true'
+        worst, n = 0.0, tw['duration']
         for k in range(1, n):
             e = next((x for x in fr[tw['start'] + k] if x['depth'] == depth), None)
             if e is None:
                 continue
             got = tp_of(e, tp0)
             if pts is None:      # a straight tween of the transformation point
-                q = progress(k, n, tw['attrs'])
+                q = progress(k, n, tw['attrs'], tw['ease'])
                 a, b = apply(m0, tp0), apply(m1, tp1)
                 want = (a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q)
             else:
                 want = pts[k][0]
             err = dist(want, got)
             frames += 1
-            exact += (round(want[0]) == got[0] and round(want[1]) == got[1])
+            exact += (math.floor(want[0] + 0.5) == got[0] and math.floor(want[1] + 0.5) == got[1])
             worst = max(worst, err)
-        rows.append((tw, kind, worst, orient))
+        curved = kind == 'guided' and any(s[0] == 'Q' for s in tw['segs'])
+        rows.append((tw, kind + (' (curved guide)' if curved else ''), worst))
     print('%d guided tweens, %d matched, %d not matched; %d in-between frames, %d exact after rounding to twips (%.1f%%)' % (
         len(tweens), len(rows), unmatched, frames, exact, 100.0 * exact / max(frames, 1)))
     kinds = {}
-    for tw, kind, worst, orient in rows:
+    for tw, kind, worst in rows:
         kinds.setdefault(kind, []).append(worst)
     for kind, ws in sorted(kinds.items()):
         ws.sort()
         print('  %-50s %3d tweens, max error %.2f twips, median %.2f' % (kind, len(ws), ws[-1], ws[len(ws) // 2]))
     if not quiet:
-        for tw, kind, worst, orient in rows:
-            if verbose or worst > 1.5:
+        for tw, kind, worst in rows:
+            if verbose or worst > 1.0:
                 print('  %-16s %-8s start=%-3d n=%-3d %-48s max error %8.2f' % (
                     tw['name'] or '-', (tw['symbol'] or 'scene')[:8], tw['start'], tw['duration'], kind, worst))
 

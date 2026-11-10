@@ -14,12 +14,15 @@
 //! - [`calls`]: `trace`, `int`, `Boolean`, links, `Math`, sounds (sections
 //!   2.1 and 2.5);
 //! - [`nav`]: timeline navigation (section 2.2);
-//! - [`events`]: listeners (section 2.4).
+//! - [`events`]: listeners (section 2.4);
+//! - [`stores`]: stores to `Number`, `String` and `Boolean` variables
+//!   (section 2.1).
 
 mod calls;
 mod events;
 mod expr;
 mod nav;
+mod stores;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -791,12 +794,15 @@ impl<'a> Lowerer<'a> {
             }
             let name = as2_ident(&d.name.name, local).unwrap_or_else(|| d.name.name.clone());
             match &d.init {
-                Some(init) => {
-                    self.expr(init);
-                    if ty.as_deref() == Some("int") {
-                        self.int_store(init);
+                Some(init) => match stores::Coerce::of(ty.as_deref()) {
+                    Some(kind) => self.coerced_store(kind, init),
+                    None => {
+                        self.expr(init);
+                        if ty.as_deref() == Some("int") {
+                            self.int_store(init);
+                        }
                     }
-                }
+                },
                 None => {
                     let Some(default) = api::default_value(ty.as_deref()) else {
                         continue;
@@ -898,9 +904,11 @@ impl<'a> Lowerer<'a> {
                 let span = Span::new(p.name.span.start, d.span.end);
                 self.unsupported(span, "a default parameter value", Tier::Two);
             }
+            let n = as2_ident(&p.name.name, true).unwrap_or_else(|| p.name.name.clone());
             if ty.as_deref() == Some("int") {
-                let n = as2_ident(&p.name.name, true).unwrap_or_else(|| p.name.name.clone());
                 coercions.push_str(&format!(" {n} = {n} | 0;"));
+            } else if let Some(kind) = stores::Coerce::of(ty.as_deref()) {
+                coercions.push_str(&kind.parameter(&n));
             }
             scope.insert(
                 p.name.name.clone(),
@@ -1572,5 +1580,43 @@ fn literal_string(e: &Expr) -> Option<&str> {
         ExprKind::String(s) => Some(s),
         ExprKind::Paren(inner) => literal_string(inner),
         _ => None,
+    }
+}
+
+/// The AS3 value of a constant string expression: a string literal, or a
+/// `+` of one with another constant string, a number literal, `true`,
+/// `false` or `null`. Flash 8 and Rascal fold such an expression too, but
+/// fold `!` of it with SWF 6 rules, so the translator decides those itself.
+fn constant_string(e: &Expr) -> Option<String> {
+    match &e.kind {
+        ExprKind::String(s) => Some(s.clone()),
+        ExprKind::Paren(inner) => constant_string(inner),
+        ExprKind::Binary {
+            op: BinaryOp::Add,
+            left,
+            right,
+        } => {
+            let (l, r) = (constant_string(left), constant_string(right));
+            if l.is_none() && r.is_none() {
+                return None;
+            }
+            let text = |side: Option<String>, e: &Expr| {
+                side.or_else(|| match &unparen(e).kind {
+                    ExprKind::Bool(b) => Some(b.to_string()),
+                    ExprKind::Null => Some("null".to_owned()),
+                    _ => literal_number(e).map(api::number_to_string),
+                })
+            };
+            Some(text(l, left)? + &text(r, right)?)
+        }
+        _ => None,
+    }
+}
+
+/// `e` without the parentheses around it.
+fn unparen(e: &Expr) -> &Expr {
+    match &e.kind {
+        ExprKind::Paren(inner) => unparen(inner),
+        _ => e,
     }
 }

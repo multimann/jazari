@@ -1,0 +1,46 @@
+# A unary plus converts to a number in AS3; Flash 8 and Rascal compile it
+# to nothing (+"5" + 1 is "51"). A literal is converted here, a value that
+# may be no number goes through Runtime.num. The value of v++ is the old
+# value as a number in AS3 and the old value as it was in AS2, so a used
+# v++ on a value that may be no number goes through Runtime.num too.
+--- as3 root 1
+var data = ["5"];
+var v = data[0];
+var count:int = 2;
+var n:Number = 1;
+trace(+v + 1);
+var a = +"5";
+var b = +true;
+var c = +null;
+var d = +"-0x10";
+var e = 2 - +"-3";
+var f = +count + +n;
+var g:Number = +v;
+var h:Number = v++;
+var i = v++ + 1;
+v++;
+for (var k:int = 0; k < 3; k++) trace(k);
+var j = count++;
+var m = ++v;
+n += +v;
+--- as2
+var data = ["5"];
+var v = data[0];
+var count = 2;
+var n = 1;
+trace(jazari.as3.Runtime.num(v) + 1);
+var a = 5;
+var b = 1;
+var c = 0;
+var d = (-16);
+var e = 2 - (-3);
+var f = +count + +n;
+var g = jazari.as3.Runtime.num(v);
+var h = jazari.as3.Runtime.num(v++);
+var i = jazari.as3.Runtime.num(v++) + 1;
+v++;
+for (var k = 0; k < 3; k++) trace(k);
+var j = count++;
+var m = ++v;
+n += jazari.as3.Runtime.num(v);
+--- diagnostics

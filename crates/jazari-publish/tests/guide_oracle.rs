@@ -7,9 +7,10 @@
 //! twip and exact in a..d unless its case is listed with a looser bound;
 //! the bounds and their reasons are in `tests/fixtures/MANIFEST.md` ("How
 //! Flash 8 publishes motion guides", "Publisher coverage of the motion
-//! guide fixtures"). Curved guides keep a timing residual: Flash 8's speed
-//! along a curve is not its arc length, and nobody knows yet what it is.
-//! The worst error per instance is printed (run with `--nocapture`).
+//! guide fixtures"). Curved guides are timed as Flash 8 times them (a
+//! walker over Riemann cells, `src/tween/guide.rs`), so they are held to
+//! the same twip. The worst error per instance is printed (run with
+//! `--nocapture`).
 //!
 //! No Ruffle involved.
 
@@ -137,95 +138,57 @@ fn attach_probe_matches_flash_8() {
 }
 
 /// Self-crossing polylines, branches, closed squares (the shorter way) and
-/// circles: polylines within 1 twip, the circles (eight quadratics) within
-/// 2 twips of curve timing residual.
+/// circles (eight quadratics): within 1 twip.
 #[test]
 fn graph_probe_matches_flash_8() {
-    check(
-        "guide-probes/graph",
-        &[
-            ("circle_cw", 0, 2),
-            ("circle_ccw", 0, 2),
-            ("circle_far", 0, 2),
-        ],
-    );
+    check("guide-probes/graph", &[]);
 }
 
-/// Orient to path with every rotate mode, offsets, a spiral, scale, ease
-/// and an off-centre transformation point. Rotated instances keep the
-/// residuals of unguided tweens (`tween-probes/tpoint`: 1-2 twips with the
-/// transformation point off the registration point; keyframes at angles
-/// that are not axis-aligned decompose slightly differently in Flash 8, up
-/// to ~400/65536 in `tween-probes/matrices`). `curve_orient` follows a
-/// curve: its timing residual moves the point and, through orient, the
-/// angle.
+/// Orient to path with every rotate mode, offsets, a spiral, scale, ease,
+/// an off-centre transformation point and a curve: within 1 twip. Rotated
+/// instances keep the residual of unguided tweens whose keyframes are
+/// turned (`tween-probes/matrices`): `line_rot` and `line_rot_plain` land
+/// on the other side of a sine table entry on one frame (205/65536).
 #[test]
 fn orient_probe_matches_flash_8() {
-    let rotated = 400;
+    let rotated = 205;
     check(
         "guide-probes/orient",
         &[
             ("poly", 2, 1),
             ("poly_rev", 2, 1),
-            ("poly_rot", 2, 2),
+            ("poly_rot", 2, 1),
             ("poly_rot_big", 2, 1),
             ("poly_cw", 2, 1),
             ("poly_none", 2, 1),
             ("poly_scale", 2, 1),
             ("poly_ease", 2, 1),
-            ("poly_corner", 2, 2),
+            ("poly_corner", 2, 1),
             ("spiral", 2, 1),
             ("line_rot", rotated, 1),
-            ("line_rot_plain", rotated, 2),
+            ("line_rot_plain", rotated, 1),
             ("line_flip", 2, 1),
-            ("curve_orient", 3200, 40),
+            ("curve_orient", 2, 1),
         ],
     );
 }
 
-/// The `guides` fixture: straight and polyline guides, ease, two layers on
-/// one guide, a guide that changes mid-tween, a scaled, rotated and faded
-/// instance and an off-centre transformation point are within 1 twip; the
-/// curved cases keep the curve timing residual.
+/// The `guides` fixture: straight, polyline and curved guides, ease, two
+/// layers on one guide, a guide that changes mid-tween, a scaled, rotated
+/// and faded instance and an off-centre transformation point are within 1
+/// twip. With orient to path along curves, `orient` lands on the other side
+/// of a sine table entry on one frame (frame 16: 89 against 89.19 degrees)
+/// and `combo_orient`, turned and scaled, is 2/65536 off.
 #[test]
 fn guides_fixture_matches_flash_8() {
-    let curve = 55;
-    check(
-        "guides",
-        &[
-            ("quad", 0, curve),
-            ("circle", 0, 2),
-            ("orient", 12000, curve),
-            ("two_a", 0, curve),
-            ("two_b", 0, curve),
-            ("chg_a", 0, curve),
-            ("combo", 0, curve),
-            ("combo_orient", 2600, curve),
-        ],
-    );
+    check("guides", &[("orient", 216, 1), ("combo_orient", 2, 1)]);
 }
 
-/// Single quadratics, a cubic, an S, reversed and backwards travel: the
-/// instance stays on the curve, but Flash 8's timing along it is not arc
-/// length. These bounds are today's residual (the open question in the
-/// MANIFEST), kept so that a better model shows up as a smaller number.
+/// Single quadratics (symmetric, shallow, a control point near either end,
+/// almost straight, a hairpin), a cubic, an S, drawn reversed, travelled
+/// backwards, a line then a curve: Flash 8's timing along a curve (up to
+/// 101 twips off arc length) to the twip.
 #[test]
-fn curves_probe_keeps_its_known_residual() {
-    check(
-        "guide-probes/curves",
-        &[
-            ("q_sym", 0, 50),
-            ("q_shallow", 0, 10),
-            ("q_left", 0, 35),
-            ("q_right", 0, 60),
-            ("q_flat", 0, 40),
-            ("q_hairpin", 0, 105),
-            ("cubic", 0, 25),
-            ("s_curve", 0, 65),
-            ("q_left_drawn_rev", 0, 35),
-            ("q_left_back", 0, 60),
-            ("line_then_q", 0, 50),
-            ("q_left_off", 0, 1),
-        ],
-    );
+fn curves_probe_matches_flash_8() {
+    check("guide-probes/curves", &[]);
 }

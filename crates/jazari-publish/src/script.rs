@@ -4,6 +4,7 @@
 //! A script that fails to compile is skipped: its diagnostics (errors,
 //! located by the origin passed in) are added and the publish continues.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use jazari_as2::{ButtonHandler, ClipHandler, Origin, SceneContext};
@@ -11,29 +12,17 @@ use swf::{ClipEventFlag, ExportedAsset, Tag};
 
 use crate::context::{CharKind, Ctx};
 use crate::display::push;
-use crate::movie;
 use crate::tags::{self, RawTag};
 
 /// `stop();` as a DoAction payload.
 pub const STOP: [u8; 2] = [0x07, 0x00];
 
-/// The scene context for scripts of scene `scene`: every scene's name and
-/// first root frame, in order (scenes are concatenated, see `movie.rs`).
+/// The scene context for scripts of scene `scene`: the document's scene
+/// table (every scene's name and first root frame, in order; scenes are
+/// concatenated, see `movie.rs`).
 pub fn scene_context(ctx: &Ctx<'_>, scene: usize) -> SceneContext {
-    let mut first = 0u32;
-    let scenes = ctx
-        .doc
-        .scenes
-        .iter()
-        .enumerate()
-        .map(|(i, s)| {
-            let entry = (movie::scene_name(s, i), first);
-            first = first.saturating_add(s.frame_count());
-            entry
-        })
-        .collect();
     SceneContext {
-        scenes,
+        scenes: ctx.scenes.clone(),
         current: scene,
     }
 }
@@ -158,6 +147,81 @@ fn attribute_to_symbol(
     d
 }
 
+/// The classes of `names` that compile, once compiling them together has
+/// failed: every class they need is checked on its own, once
+/// ([`Compiler::check_class`](jazari_as2::Compiler::check_class)), a class
+/// is kept when it compiles and every class it needs is kept, and the
+/// names kept are compiled together into their modules, in the order they
+/// must run. The errors are those of the classes that failed. Should the
+/// classes kept still fail together, each is compiled on its own (with the
+/// classes it needs) and the modules are kept once each, in order.
+///
+/// Flash 8 does the same (Flash 8 oracle, 2026-11-10; a syntax error and an
+/// unknown type): with one class of several failing, it reports that class,
+/// leaves it out with the classes that need it (a subclass, a class that
+/// calls it) and publishes the others; the frame scripts still run, the
+/// missing class reading as undefined. Two classes with a static `main`,
+/// which only Rascal's joint compile rejects (MTASC's entry point), are
+/// both published without a word, as Flash 8 publishes them. A translated
+/// document's runtime class (`jazari.as3.Runtime`) is kept when a user
+/// class fails.
+fn compile_each(
+    as2: &jazari_as2::Compiler,
+    names: &[String],
+) -> (Vec<jazari_as2::ClassModule>, Vec<jazari_as2::Diagnostic>) {
+    let mut checks: BTreeMap<String, jazari_as2::ClassCheck> = BTreeMap::new();
+    let mut pending = names.to_vec();
+    while let Some(name) = pending.pop() {
+        if checks.contains_key(&name) {
+            continue;
+        }
+        let check = as2.check_class(&name);
+        pending.extend(check.needs.iter().cloned());
+        checks.insert(name, check);
+    }
+    let mut kept: BTreeSet<&str> = checks
+        .iter()
+        .filter(|(_, c)| c.errors.is_empty())
+        .map(|(n, _)| n.as_str())
+        .collect();
+    loop {
+        let lost: Vec<&str> = kept
+            .iter()
+            .copied()
+            .filter(|n| checks[*n].needs.iter().any(|d| !kept.contains(d.as_str())))
+            .collect();
+        if lost.is_empty() {
+            break;
+        }
+        for n in lost {
+            kept.remove(n);
+        }
+    }
+    let mut errors: Vec<_> = checks.values().flat_map(|c| c.errors.clone()).collect();
+    let roots: Vec<String> = names
+        .iter()
+        .filter(|n| kept.contains(n.as_str()))
+        .cloned()
+        .collect();
+    if let Ok(modules) = as2.compile_classes(&roots) {
+        return (modules, errors);
+    }
+    let mut modules: Vec<jazari_as2::ClassModule> = Vec::new();
+    for name in &roots {
+        match as2.compile_classes(std::slice::from_ref(name)) {
+            Ok(found) => {
+                for m in found {
+                    if !modules.iter().any(|k| k.name == m.name) {
+                        modules.push(m);
+                    }
+                }
+            }
+            Err(diags) => errors.extend(diags),
+        }
+    }
+    (modules, errors)
+}
+
 /// The stage build's frame 1 script (`stop()` plus the `jz_goto` callback).
 pub fn stage_hook(ctx: &mut Ctx<'_>) -> Option<Vec<u8>> {
     match jazari_as2::stage_goto_hook() {
@@ -172,9 +236,10 @@ pub fn stage_hook(ctx: &mut Ctx<'_>) -> Option<Vec<u8>> {
 /// Compiles the AS2 classes the scripts referenced plus `linked` (linkage
 /// classes, each with the symbol that names it) into `__Packages` modules:
 /// for each, an empty DefineSprite, its ExportAssets and its DoInitAction,
-/// in the order the modules must run. Best effort: failures are reported
-/// and leave the classes out; an error in a linkage class's file is located
-/// at the symbol that names it.
+/// in the order the modules must run. A class that fails to compile is
+/// reported and left out, with the classes that need it; the others are
+/// published, as Flash 8 does ([`compile_each`]). An error in a linkage
+/// class's file is located at the symbol that names it.
 pub fn class_tags(ctx: &mut Ctx<'_>, linked: &[(String, String)]) -> Vec<RawTag> {
     let mut names = ctx.as2.referenced_classes();
     names.extend(linked.iter().map(|(class, _)| class.clone()));
@@ -185,13 +250,14 @@ pub fn class_tags(ctx: &mut Ctx<'_>, linked: &[(String, String)]) -> Vec<RawTag>
     }
     let modules = match ctx.as2.compile_classes(&names) {
         Ok(m) => m,
-        Err(diags) => {
+        Err(_) => {
+            let (modules, diags) = compile_each(ctx.as2, &names);
             let diags: Vec<_> = diags
                 .into_iter()
                 .map(|d| attribute_to_symbol(d, linked))
                 .collect();
             ctx.extend(diags);
-            return Vec::new();
+            modules
         }
     };
     let mut out = Vec::new();

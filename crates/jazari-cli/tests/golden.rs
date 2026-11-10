@@ -119,9 +119,8 @@ const TABLE: &[Row] = &[
     Row {
         name: "tweens",
         frames: &[1, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60],
-        max_share: 0.0002,
-        note: "frame 36 has 18 anti-aliasing pixels because Flash 8 itself moves a still clip \
-               by 1 twip there (tween_oracle.rs); the other frames are identical",
+        note: "identical, frame 36 included (Flash 8 moves the still scale_ease clip by 1 twip \
+               there, and so do we: src/tween/matrix.rs)",
         ..EXACT
     },
     Row {
@@ -173,18 +172,17 @@ const TABLE: &[Row] = &[
     Row {
         name: "tween-probes/matrices",
         frames: &[1, 15, 30, 45, 60, 75, 90, 105, 121],
-        max_share: 0.001,
-        note: "anti-aliasing pixels from 1-3 twip residuals: the transformation point lies far \
-               from the registration point, and Flash 8's decomposition of non-axis-aligned \
-               keyframe angles is not reproduced exactly (see the tween open issues)",
+        max_share: 0.00025,
+        note: "anti-aliasing pixels (up to 114, 0.024%, frame 30) from the residuals of skewed, \
+               anisotropic and some turned keyframes: a frame next to a sine table entry, \
+               1-2/65536 and 1-2 twips (tween_oracle.rs, src/tween/matrix.rs)",
         ..EXACT
     },
     Row {
         name: "tween-probes/tpoint",
         frames: &[1, 8, 16, 24, 31],
-        max_share: 0.0005,
-        note: "anti-aliasing pixels from 1-2 twip translation residuals with an off-centre \
-               transformation point",
+        note: "identical: the off-centre transformation point is placed with Flash's fixed-point \
+               matrix products (src/tween/matrix.rs)",
         ..EXACT
     },
     Row {
@@ -228,22 +226,28 @@ const TABLE: &[Row] = &[
         ..EXACT
     },
     // Motion guides (MANIFEST "How Flash 8 publishes motion guides"; the
-    // publisher's `tween/guide.rs`). Polyline cases match Flash 8 to a twip or
-    // two; curved guides keep a timing residual (up to ~100 twips on a hairpin,
-    // 20-65 on ordinary curves) because Flash 8's speed along a curve is not
-    // known yet, so `guides` and `guide-probes/curves` stay reported.
+    // publisher's `tween/guide.rs`). Polylines and curves match Flash 8 to a
+    // twip (curves with Flash 8's own timing, a walker over Riemann cells);
+    // what is left is 1-twip rounding next to a half twip and, with orient
+    // to path, a quarter-degree sine table step.
     Row {
         name: "guides",
         frames: &[1, 6, 11, 16, 21, 26, 31, 36, 41],
-        pixels: Report,
+        max_share: 0.0002,
         traces: Report,
         note: "motion guides: straight, curved, multi-segment and closed paths, ease, two layers \
                on one guide, a guide that changes, scale/rotation/alpha, orient to path, a guided \
                clip, an off-centre transformation point, keyframes 15/10 px off a guide (Flash \
                ignores it there), a plain guide; the trace holds every instance's x, y, rotation \
-               and x scale per frame. The straight and polyline cases match to a twip; the 8 \
-               curved ones keep the curve timing residual (19-51 twips), which the pixels and \
-               the trace show",
+               and x scale per frame. Every instance is within 1 twip of Flash 8 (curves too). \
+               Up to 48 pixels (0.016%, frames 16 and 26) differ, on snap_off and snap_on but 6 \
+               on combo_orient (frame 11) and 6 on chg_a (frame 31): snap_* are straight tweens \
+               whose guide Flash ignores, and Flash 8 puts them a twip off a plain interpolation \
+               on 10 frames, each within 0.004 twip of a half twip (unexplained, as before). The \
+               trace differs on 31 of 738 lines, so it stays reported: those 20 y values \
+               (0.05 px), 4 one-twip x or y values on curves (rounding next to a half twip), \
+               combo_orient's displayed rotation and scale on 7 lines, and orient frame 16, a \
+               sine table step (89 against 89.19 degrees)",
         ..EXACT
     },
     Row {
@@ -275,30 +279,26 @@ const TABLE: &[Row] = &[
     Row {
         name: "guide-probes/graph",
         frames: &[1, 11, 21, 31, 41],
-        max_share: 0.00003,
         note: "self-crossing polylines (straightest continuation), closed squares and circles \
-               (the shorter way), a lasso, branches; the two circles keep up to 2 twips of curve \
-               timing residual (11 pixels at frame 31, 0.0023%)",
+               (the shorter way, the circles with Flash 8's curve timing), a lasso, branches",
         ..EXACT
     },
     Row {
         name: "guide-probes/orient",
         frames: &[1, 11, 21, 31, 41],
-        max_share: 0.00015,
-        ignore: &[(200, 450, 200, 150)],
-        note: "orient to path on polylines (rotate modes, offsets, spiral, ease, scale): within \
-               2 twips and the sine table's quarter degree (up to 49 pixels, 0.0102%, on the \
-               dots' edges). The curve_orient cell is left out: it keeps the curve timing \
-               residual (37 twips)",
+        max_share: 0.00003,
+        note: "orient to path on polylines (rotate modes, offsets, spiral, ease, scale) and a \
+               curve: within 1 twip and the sine table's quarter degree (up to 13 pixels, \
+               0.003%, on the dots' edges)",
         ..EXACT
     },
     Row {
         name: "guide-probes/curves",
         frames: &[1, 11, 21, 31, 41],
-        pixels: Report,
-        traces: Report,
-        note: "curved guides: Flash 8's timing along a curve is not arc length (residual up to \
-               ~100 twips); kept as the reference for that open question",
+        max_share: 0.00003,
+        note: "curved guides (single quadratics of every shape, a cubic, an S, backwards, a line \
+               then a curve): Flash 8's timing along a curve, within 1 twip on every frame; up to \
+               7 pixels (0.002%, frame 11) from 1-twip rounding next to a half twip",
         ..EXACT
     },
     // Instance continuity (MANIFEST "continuity"): which elements of a keyframe

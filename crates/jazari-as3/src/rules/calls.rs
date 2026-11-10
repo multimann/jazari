@@ -9,8 +9,8 @@ use crate::diag::{Code, Tier};
 use crate::lex::Punct;
 
 use super::{
-    Lowerer, Recv, Res, binds_at_least, cast_class, is_postfix_safe, literal_number,
-    literal_string, number_text,
+    Lowerer, Recv, Res, binds_at_least, cast_class, constant_string, is_postfix_safe,
+    literal_number, number_text,
 };
 
 impl Lowerer<'_> {
@@ -334,10 +334,10 @@ impl Lowerer<'_> {
         match args.list.as_slice() {
             [] => self.edits.replace(e.span, "false"),
             [x] => {
-                // A string literal is decided here: Rascal folds `!` of a
-                // string constant with SWF 6 rules (a number test), where
+                // A constant string is decided here: Flash 8 and Rascal
+                // fold `!` of one with SWF 6 rules (a number test), where
                 // AS3 is true for any non-empty string.
-                if let Some(s) = literal_string(x) {
+                if let Some(s) = constant_string(x) {
                     let value = if s.is_empty() { "false" } else { "true" };
                     self.edits.replace(e.span, value);
                     return;

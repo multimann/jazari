@@ -8,7 +8,8 @@
 //! move with a matrix) and present. This checks, on a real Animate file,
 //! instance continuity (`[A, B] -> [B]` keeps B), classic tweens toward
 //! another symbol (the IDE's per-keyframe `Tween N` graphics), and that
-//! new buttons carry their frame as `ratio`, as movie clips do.
+//! new buttons carry their frame as `ratio`, as movie clips do. Root clips
+//! and the clips inside sprites must also sit within 1 twip of Animate's.
 
 mod common;
 
@@ -281,6 +282,105 @@ fn sprite_motion_matches_animate() {
         assert!(
             worst <= 1,
             "sample {n}: a clip in a sprite is {worst} twips off Animate's"
+        );
+    }
+}
+
+/// Classic tweens on a real Animate file, at the root: on every frame each
+/// of Animate's root movie clips is paired with the nearest of ours (by
+/// matrix: depths and ids differ between the two SWFs) and must sit within
+/// 1 twip of it. Turning tweens with an off-centre transformation point
+/// and a turned, scaled start keyframe were 1-3 twips off before the
+/// in-betweens were built with Flash's fixed-point matrix products
+/// (`src/tween/matrix.rs`). Every placement must pair: a clip of ours more
+/// than 10 px away from Animate's would otherwise go uncounted. The a..d
+/// residual (a few 1/65536) is printed, not asserted.
+#[test]
+fn root_clips_sit_where_animate_puts_them() {
+    let list = samples();
+    if list.is_empty() {
+        eprintln!("JAZARI_SAMPLES is unset or holds no .fla with its .swf: skipped");
+        return;
+    }
+    let clips = |bytes: &[u8]| -> Vec<Vec<swf::Matrix>> {
+        let (frames, chars) = common::root_states(bytes);
+        frames
+            .iter()
+            .map(|dl| {
+                dl.values()
+                    .filter(|p| matches!(chars.get(&p.char), Some(common::CharInfo::Sprite)))
+                    .map(|p| p.matrix)
+                    .collect()
+            })
+            .collect()
+    };
+    let diff = |m: &swf::Matrix, n: &swf::Matrix| {
+        let lin = [
+            m.a.get() - n.a.get(),
+            m.b.get() - n.b.get(),
+            m.c.get() - n.c.get(),
+            m.d.get() - n.d.get(),
+        ]
+        .iter()
+        .map(|v| v.abs())
+        .max()
+        .unwrap_or(0);
+        let tr = (m.tx.get() - n.tx.get())
+            .abs()
+            .max((m.ty.get() - n.ty.get()).abs());
+        (lin, tr)
+    };
+    for (n, (fla, swf)) in list.iter().enumerate() {
+        let (doc, _) = jazari_xfl::open(fla).unwrap_or_else(|_| panic!("sample {n}: open failed"));
+        let out = common::publish_doc(&doc, BuildMode::Release);
+        let ours = clips(&out.swf.unwrap_or_else(|| panic!("sample {n}: no SWF")));
+        let theirs = clips(&std::fs::read(swf).unwrap_or_else(|_| panic!("sample {n}: read")));
+        assert_eq!(ours.len(), theirs.len(), "sample {n}: root frame count");
+        let (mut paired, mut differing, mut worst_lin, mut worst_tr) = (0, 0, 0, 0);
+        for (o, t) in ours.iter().zip(&theirs) {
+            // Nearest pairs first; a clip more than 10 px or 1/32 of a unit
+            // away from all of ours is not counted (another object).
+            let mut cands: Vec<(i32, i32, usize, usize)> = Vec::new();
+            for (i, a) in o.iter().enumerate() {
+                for (j, b) in t.iter().enumerate() {
+                    let (lin, tr) = diff(a, b);
+                    if lin <= 2048 && tr <= 200 {
+                        cands.push((tr, lin, i, j));
+                    }
+                }
+            }
+            cands.sort_unstable();
+            let (mut used_o, mut used_t) = (vec![false; o.len()], vec![false; t.len()]);
+            for (tr, lin, i, j) in cands {
+                if used_o[i] || used_t[j] {
+                    continue;
+                }
+                used_o[i] = true;
+                used_t[j] = true;
+                paired += 1;
+                if tr > 0 || lin > 0 {
+                    differing += 1;
+                }
+                worst_lin = worst_lin.max(lin);
+                worst_tr = worst_tr.max(tr);
+            }
+        }
+        let placed: usize = theirs.iter().map(Vec::len).sum();
+        let ours_placed: usize = ours.iter().map(Vec::len).sum();
+        eprintln!(
+            "sample {n}: {paired} of {placed} root clip placements paired ({ours_placed} of \
+             ours), {differing} differ; worst a..d {worst_lin}/65536, worst tx/ty {worst_tr} \
+             twips"
+        );
+        assert!(paired > 0, "sample {n}: no root clip paired");
+        assert_eq!(
+            (paired, ours_placed),
+            (placed, placed),
+            "sample {n}: root clip placements paired, and ours, against Animate's"
+        );
+        assert!(
+            worst_tr <= 1,
+            "sample {n}: a root clip is {worst_tr} twips off Animate's"
         );
     }
 }

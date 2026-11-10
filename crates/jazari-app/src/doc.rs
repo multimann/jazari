@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use jazari_as2::{Compiler, Severity};
 use jazari_as3::{Lowered, Translation};
-use jazari_publish::{Origin, PublishOutput};
+use jazari_publish::{Diagnostic, Origin, PublishOutput};
 use jazari_text::FontLibrary;
 use jazari_xfl::model::{Document, Timeline};
 use jazari_xfl::{ImportReport, Location};
@@ -61,6 +61,10 @@ pub struct OpenDoc {
     /// every build publishes the lowered copy, never `doc` (see
     /// `docs/research/as3-to-as2.md`, section 3.4). `None` for AS2.
     pub as3: Option<Arc<Lowered>>,
+    /// For an ActionScript 3 document, the errors the builds so far
+    /// reported on frame scripts, after `Lowered::remap` (see
+    /// [`as3_summary`](Self::as3_summary)).
+    pub as3_build_errors: Vec<Diagnostic>,
     /// Root frame map of the last stage build (may be empty).
     pub frame_map: Vec<(usize, u32)>,
     /// Counts opens, so late results of an older document are ignored.
@@ -133,6 +137,39 @@ impl OpenDoc {
     /// Takes the frame map of a stage build.
     pub fn set_stage_output(&mut self, out: &PublishOutput) {
         self.frame_map = out.frame_map.clone();
+    }
+
+    /// Keeps the errors a build of this document reported on frame scripts
+    /// (its diagnostics after `Lowered::remap`), for
+    /// [`as3_summary`](Self::as3_summary). Errors of earlier builds stay:
+    /// the lowered copy and the compiler do not change while the document
+    /// is open, and a stage build, which compiles no frame script, must
+    /// not make a script a release build rejected count as published again.
+    pub fn note_build(&mut self, diagnostics: &[Diagnostic]) {
+        if self.as3.is_none() {
+            return;
+        }
+        for d in diagnostics {
+            let on_script = d.severity == Severity::Error
+                && d.origin.instance.is_none()
+                && d.origin.file.is_none();
+            if on_script && !self.as3_build_errors.contains(d) {
+                self.as3_build_errors.push(d.clone());
+            }
+        }
+    }
+
+    /// The translator's summary (`as3-summary`) as the builds so far leave
+    /// it, counted as the CLI counts it after a publish
+    /// (`Lowered::summary_after_publish`): a translated script that a
+    /// build's compiler rejected is not published. `None` for an
+    /// ActionScript 2 document, and when the translation failed as a whole
+    /// (its first diagnostic is then that failure, not a summary).
+    pub fn as3_summary(&self) -> Option<Diagnostic> {
+        let lowered = self.as3.as_deref()?;
+        let summary = lowered.diagnostics.first()?;
+        (*summary == lowered.summary_after_publish(&[]))
+            .then(|| lowered.summary_after_publish(&self.as3_build_errors))
     }
 }
 
@@ -352,6 +389,7 @@ pub(crate) mod tests {
             fonts: Arc::new(FontLibrary::embedded_only()),
             compiler: Arc::new(Compiler::new(jazari_as2::CompilerOptions::default())),
             as3: Some(Arc::new(lowered)),
+            as3_build_errors: Vec::new(),
             frame_map: Vec::new(),
             generation: 1,
         };

@@ -142,6 +142,10 @@ pub struct Ctx<'a> {
     pub fonts: &'a FontLibrary,
     /// The AS2 compiler.
     pub as2: &'a Compiler,
+    /// The document's scene table ([`Document::scene_table`]): each scene's
+    /// display name and first root frame. Scene scopes and scene gotos both
+    /// read it.
+    pub scenes: Vec<(String, u32)>,
     diagnostics: Vec<Diagnostic>,
     seen: HashSet<String>,
     chars: Vec<CharDef>,
@@ -194,6 +198,7 @@ impl<'a> Ctx<'a> {
             mode,
             fonts,
             as2,
+            scenes: doc.scene_table(),
             diagnostics: Vec::new(),
             seen: HashSet::new(),
             chars: Vec::new(),

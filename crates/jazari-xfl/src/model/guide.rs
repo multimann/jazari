@@ -126,11 +126,6 @@ impl GuidePath {
         }
         path
     }
-
-    /// Whether some segment is a curve.
-    pub fn is_curved(&self) -> bool {
-        self.segments.iter().any(GuideSegment::is_curve)
-    }
 }
 
 fn collect(elements: &[Element], depth: usize, path: &mut GuidePath) {
@@ -268,7 +263,6 @@ mod tests {
                 GuideSegment::Quad(p(300.0, 400.0), p(350.0, 450.0), p(400.0, 400.0)),
             ]
         );
-        assert!(path.is_curved());
         assert_eq!(path.other_elements, 1);
         assert!(!path.too_many);
     }

@@ -2,15 +2,16 @@
 //! operators and `new` (sections 2.1 and 2.3).
 
 use crate::Span;
-use crate::api::{self, Global, Member};
+use crate::api::{self, Global, Member, RUNTIME};
 use crate::ast::*;
 use crate::diag::{Code, Tier};
 use crate::lex::Punct;
 use crate::timeline::{InstanceKind, Receiver, TimelineRef};
 
+use super::stores::Coerce;
 use super::{
-    FnInfo, Lowerer, Recv, Res, as2_string, binds_at_least, is_atomic, is_pure, literal_number,
-    number_text,
+    FnInfo, Lowerer, Recv, Res, as2_string, binds_at_least, constant_string, is_atomic, is_pure,
+    literal_number, number_text,
 };
 
 impl Lowerer<'_> {
@@ -98,12 +99,15 @@ impl Lowerer<'_> {
                 }
                 self.new_expr(e, callee, args.as_ref());
             }
-            ExprKind::Unary { op, operand } => {
-                if *op == UnaryOp::Typeof {
+            ExprKind::Unary { op, operand } => match op {
+                UnaryOp::Typeof => {
                     self.unsupported(e.span, "'typeof'", Tier::Two);
+                    self.expr(operand);
                 }
-                self.expr(operand);
-            }
+                UnaryOp::Plus => self.unary_plus(e, operand),
+                UnaryOp::Not => self.logical_not(e, operand),
+                _ => self.expr(operand),
+            },
             ExprKind::Update {
                 op,
                 prefix,
@@ -677,19 +681,28 @@ impl Lowerer<'_> {
                 None
             }
         };
+        let name = if local_name {
+            api::as2_local_name(&id.name)
+        } else {
+            api::as2_name(&id.name)
+        }
+        .unwrap_or_else(|| id.name.clone());
+        let coerce = Coerce::of(ty.as_deref());
+        if let Some(kind) = coerce
+            && op == AssignOp::Assign
+        {
+            self.coerced_store(kind, value);
+            return;
+        }
         self.expr(value);
         match ty.as_deref() {
-            Some("int") => {
-                let name = if local_name {
-                    api::as2_local_name(&id.name)
-                } else {
-                    api::as2_name(&id.name)
-                }
-                .unwrap_or_else(|| id.name.clone());
-                self.int_assign(e, op, &name, id.span.end, value);
-            }
+            Some("int") => self.int_assign(e, op, &name, id.span.end, value),
             Some("uint") => self.unsupported(e.span, "a store to a 'uint' variable", Tier::Two),
-            _ => {}
+            _ => {
+                if let Some(kind) = coerce {
+                    self.coerced_compound(kind, op, &name, id.span.end, value);
+                }
+            }
         }
     }
 
@@ -988,6 +1001,13 @@ impl Lowerer<'_> {
     }
 
     fn update(&mut self, e: &Expr, op: UpdateOp, prefix: bool, operand: &Expr, stmt: bool) {
+        // The value of `v++` is the old value as a number in AS3, the old
+        // value as it was in AS2 (Flash 8 and Rascal alike: `"5"` stays a
+        // string).
+        if !stmt && !prefix && !self.is_number(operand) {
+            self.edits
+                .wrap(e.span, &format!("{RUNTIME}.num("), ")", self.depth);
+        }
         let step = match op {
             UpdateOp::Inc => "+= 100",
             UpdateOp::Dec => "-= 100",
@@ -1086,12 +1106,50 @@ impl Lowerer<'_> {
 
     // ---- Operators ----
 
+    /// `+v`, AS3's conversion to a number. Flash 8 and Rascal compile a
+    /// unary plus to nothing (`+"5" + 1` is "51" in AS2), so a literal is
+    /// converted here and a value that may be no number goes through
+    /// `Runtime.num`.
+    fn unary_plus(&mut self, e: &Expr, operand: &Expr) {
+        if let Some(text) = self.folded(Coerce::Number, operand) {
+            let text = if text.starts_with('-') {
+                format!("({text})")
+            } else {
+                text
+            };
+            self.edits.replace(e.span, text);
+            return;
+        }
+        if !self.is_number(operand) {
+            self.edits.replace(
+                Span::new(e.span.start, operand.span.start),
+                format!("{RUNTIME}.num("),
+            );
+            self.edits.close(operand.span.end, ")", self.depth);
+        }
+        self.expr(operand);
+    }
+
+    /// `!v`. Flash 8 and Rascal fold `!` of a constant string with SWF 6
+    /// rules (`!"x"` is true there, as `"x"` reads as NaN), where AS3 is
+    /// false for any non-empty string: such a constant is decided here.
+    fn logical_not(&mut self, e: &Expr, operand: &Expr) {
+        if let Some(s) = constant_string(operand) {
+            self.edits.replace(e.span, s.is_empty().to_string());
+            return;
+        }
+        self.expr(operand);
+    }
+
     fn binary(&mut self, e: &Expr, op: BinaryOp, left: &Expr, right: &Expr) {
         match op {
             BinaryOp::Eq | BinaryOp::NotEq | BinaryOp::StrictEq | BinaryOp::StrictNotEq
                 if self.is_nan(left) || self.is_nan(right) =>
             {
                 self.nan_compare(e, op, left, right);
+            }
+            BinaryOp::LtEq | BinaryOp::GtEq if !(self.never_nan(left) && self.never_nan(right)) => {
+                self.ordered_compare(e, op, left, right);
             }
             BinaryOp::Is => {
                 self.unsupported(e.span, "'is'", Tier::Two);
@@ -1134,6 +1192,69 @@ impl Lowerer<'_> {
                 self.expr(left);
                 self.expr(right);
             }
+        }
+    }
+
+    /// `a <= b` and `a >= b` with a side that may be NaN or no number. A
+    /// comparison with NaN (or undefined, or a string that is no number)
+    /// is false in AS3; AVM1's `<` and `>` give undefined, and Flash 8 and
+    /// Rascal compile `a <= b` as `!(a > b)`, which is then true (Flash 8
+    /// oracle: `NaN <= 1` traces true). `(a > b === false)` and
+    /// `(a < b === false)` keep AS3's answer, with each side evaluated
+    /// once, in order.
+    fn ordered_compare(&mut self, e: &Expr, op: BinaryOp, left: &Expr, right: &Expr) {
+        let flipped = if op == BinaryOp::LtEq { ">" } else { "<" };
+        if let Some(op_span) = self
+            .token_after(left.span.end)
+            .map(|i| self.tokens[i].span)
+            .filter(|s| s.end <= right.span.start)
+        {
+            self.edits.open(e.span.start, "(", self.depth);
+            self.edits.replace(op_span, flipped);
+            self.edits.close(e.span.end, " === false)", self.depth);
+        }
+        self.expr(left);
+        self.expr(right);
+    }
+
+    /// Whether `e` is a number that is never NaN, in AS3 or in AS2: a
+    /// number literal, an `int` or `uint` variable, `int(…)`, a bitwise
+    /// result, a display object's numeric property, and sums, differences
+    /// and products of those.
+    pub(super) fn never_nan(&self, e: &Expr) -> bool {
+        match &e.kind {
+            ExprKind::Number(n) => !n.is_nan(),
+            ExprKind::Paren(inner) => self.never_nan(inner),
+            ExprKind::Unary { op, operand } => match op {
+                UnaryOp::Neg | UnaryOp::Plus => self.never_nan(operand),
+                UnaryOp::BitNot => true,
+                _ => false,
+            },
+            ExprKind::Binary { op, left, right } => match op {
+                BinaryOp::Shl
+                | BinaryOp::Shr
+                | BinaryOp::UShr
+                | BinaryOp::BitAnd
+                | BinaryOp::BitOr
+                | BinaryOp::BitXor => true,
+                BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul => {
+                    self.never_nan(left) && self.never_nan(right)
+                }
+                _ => false,
+            },
+            ExprKind::Name(id) => match self.resolve(&id.name) {
+                Res::Local(local) => matches!(local.ty.as_deref(), Some("int" | "uint")),
+                Res::Timeline(d) => matches!(
+                    &d.kind,
+                    crate::timeline::DeclKind::Var(Some(ty)) if ty == "int" || ty == "uint"
+                ),
+                Res::Member(_) => self.is_numeric(e),
+                _ => false,
+            },
+            ExprKind::Member { .. } => self.is_numeric(e),
+            ExprKind::Call { callee, .. } => matches!(&callee.kind, ExprKind::Name(id)
+                if id.name == "int" && matches!(self.resolve("int"), Res::Global(_))),
+            _ => false,
         }
     }
 

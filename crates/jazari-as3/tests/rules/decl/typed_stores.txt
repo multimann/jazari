@@ -1,0 +1,86 @@
+# Stores to Number, String and Boolean variables convert the value as AS3
+# does: a value of the type stays, a literal is converted here, anything
+# else goes through Runtime.num, Runtime.str or !! (a < or > too, which
+# AVM1 makes undefined when a side is NaN or undefined). AS2 would store
+# it as it is ("" stays a string in a Number, null stays null, "0" stays
+# "0"). A string that needs a power of ten beyond 10^22 is left to
+# Runtime.num, whose Math.pow differs between players in the last bit.
+--- as3 root 1
+var data = [7];
+var raw = data[0];
+var n:Number = raw;
+var half:Number = 7 / 2;
+var nan:Number = NaN;
+var count:int = 3;
+var total:Number = count + half;
+var fromText:Number = " 0x1A ";
+var blank:Number = "";
+var lead:Number = "010";
+var tiny:Number = "1e-24";
+var fromTrue:Number = true;
+var fromNull:Number = null;
+var fromUndefined:Number = undefined;
+var s:String = raw;
+var word:String = "a" + raw;
+var none:String = null;
+var gone:String = undefined;
+var five:String = 5;
+var tenth:String = -0.1;
+var big:String = 1e21;
+var yes:String = true;
+var b:Boolean = raw;
+var test:Boolean = raw > 2 && n < 3;
+var negated:Boolean = !raw;
+var copy:Boolean = test;
+var full:Boolean = "false";
+var empty:Boolean = '';
+var zero:Boolean = 0;
+var some:Boolean = -2.5;
+var nothing:Boolean = null;
+var inf:Boolean = Infinity;
+n = raw;
+s = n;
+b = s;
+n = "  12  ";
+s = 0.5;
+b = "0";
+--- as2
+var data = [7];
+var raw = data[0];
+var n = jazari.as3.Runtime.num(raw);
+var half = 7 / 2;
+var nan = NaN;
+var count = 3;
+var total = count + half;
+var fromText = 26;
+var blank = 0;
+var lead = 10;
+var tiny = jazari.as3.Runtime.num("1e-24");
+var fromTrue = 1;
+var fromNull = 0;
+var fromUndefined = NaN;
+var s = jazari.as3.Runtime.str(raw);
+var word = "a" + raw;
+var none = null;
+var gone = null;
+var five = "5";
+var tenth = "-0.1";
+var big = "1e+21";
+var yes = "true";
+var b = !!(raw);
+var test = !!(raw > 2 && n < 3);
+var negated = !raw;
+var copy = test;
+var full = true;
+var empty = false;
+var zero = false;
+var some = true;
+var nothing = false;
+var inf = true;
+n = jazari.as3.Runtime.num(raw);
+s = jazari.as3.Runtime.str(n);
+b = !!(s);
+n = 12;
+s = "0.5";
+b = true;
+--- diagnostics

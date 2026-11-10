@@ -1,18 +1,21 @@
-//! `Document::scene_table()` (in `jazari-xfl`) must give the scene names and
-//! first root frames that the publisher resolves scene gotos against
-//! (`script::scene_context`, private to this crate) and lays the root
-//! timeline out with. Until the publisher switches to the table, this test
-//! keeps the two in step on every fixture and on documents built here.
+//! The publisher takes scene names and first root frames from
+//! `Document::scene_table()` (in `jazari-xfl`), for scene scopes and for the
+//! scene gotos it compiles. This test checks the table, on every fixture and
+//! on documents built here, against what does not come from it: the root
+//! timeline the publisher lays out and Flash's naming rule (a blank scene
+//! name reads `Scene N`, 1-based).
 //!
 //! Two checks per document, through the public API only:
 //!
-//! 1. the published `frame_map` starts each scene that has frames at the
-//!    table's first frame;
+//! 1. the table equals the expected scenes: each name as the document gives
+//!    it (or `Scene N`), and as first frame the number of root frames the
+//!    published `frame_map` gives the scenes before it;
 //! 2. a probe script on the first frame of every scene that has frames,
-//!    `gotoAndStop("<name>", 1);` for each scene name in the table, compiles
-//!    to `GotoFrame <first frame>` for every name. A name the compiler did
-//!    not know would resolve against the probe's own scene instead, so a
-//!    disagreement in names shows up as a wrong frame from some scene.
+//!    `gotoAndStop("<name>", 1);` for each expected scene name, compiles to
+//!    `GotoFrame <expected first frame>` for every name. A name the table
+//!    spells differently would resolve against the probe's own scene
+//!    instead, so a wrong name shows up as a wrong frame from some scene,
+//!    and a wrong start as a wrong frame from every scene.
 
 use std::path::{Path, PathBuf};
 
@@ -129,28 +132,35 @@ fn root_gotos(swf: &[u8]) -> Vec<Vec<i32>> {
     frames
 }
 
+/// The scenes as the published root timeline lays them out, without the
+/// table: each scene's name (`Scene N` when blank) and the number of root
+/// frames before it in `frame_map`.
+fn expected_scenes(doc: &Document, frame_map: &[(usize, u32)]) -> Vec<(String, u32)> {
+    doc.scenes
+        .iter()
+        .enumerate()
+        .map(|(index, scene)| {
+            let name = if scene.name.trim().is_empty() {
+                format!("Scene {}", index + 1)
+            } else {
+                scene.name.clone()
+            };
+            let before = frame_map.iter().filter(|(s, _)| *s < index).count();
+            (name, u32::try_from(before).expect("frame count"))
+        })
+        .collect()
+}
+
 /// Runs both checks on `doc`; `what` names it in messages.
 fn check_agreement(doc: &Document, what: &str) {
-    let table = doc.scene_table();
-    assert_eq!(table.len(), doc.scenes.len(), "{what}");
-
-    // 1. The publisher's root layout.
+    // 1. The table against the publisher's root layout.
     let out = publish_doc(doc);
     let total: u32 = doc.scenes.iter().map(Timeline::frame_count).sum();
     assert_eq!(out.frame_map.len() as u64, u64::from(total), "{what}");
-    for (index, ((name, first), scene)) in table.iter().zip(&doc.scenes).enumerate() {
-        if scene.frame_count() == 0 {
-            continue;
-        }
-        let published = out.frame_map.iter().position(|(s, _)| *s == index);
-        assert_eq!(
-            published,
-            Some(*first as usize),
-            "{what}: scene {index} ({name:?}) starts at root frame {first} in the table"
-        );
-    }
+    let expected = expected_scenes(doc, &out.frame_map);
+    assert_eq!(doc.scene_table(), expected, "{what}");
 
-    // 2. Scene gotos, compiled with the publisher's scene context.
+    // 2. Scene gotos, compiled with the scene context the publisher makes.
     let mut probe = doc.clone();
     probe.publish.actionscript_version = 2;
     for scene in &mut probe.scenes {
@@ -161,7 +171,7 @@ fn check_agreement(doc: &Document, what: &str) {
     }
     // Only the first scene of a name can be reached by name.
     let mut probed: Vec<(&str, u32)> = Vec::new();
-    for (name, first) in &table {
+    for (name, first) in &expected {
         if !probed.iter().any(|(n, _)| n == name) {
             probed.push((name, *first));
         }
@@ -197,14 +207,14 @@ fn check_agreement(doc: &Document, what: &str) {
         .collect();
     assert!(errors.is_empty(), "{what}: {errors:?}");
     let gotos = root_gotos(&out.swf.expect("published"));
-    let expected: Vec<i32> = probed.iter().map(|(_, first)| *first as i32).collect();
-    for (index, ((name, first), scene)) in table.iter().zip(&doc.scenes).enumerate() {
+    let targets: Vec<i32> = probed.iter().map(|(_, first)| *first as i32).collect();
+    for (index, ((name, first), scene)) in expected.iter().zip(&doc.scenes).enumerate() {
         if scene.frame_count() == 0 {
             continue;
         }
         assert_eq!(
             gotos.get(*first as usize),
-            Some(&expected),
+            Some(&targets),
             "{what}: the probe on scene {index} ({name:?}, root frame {first})"
         );
     }
@@ -273,6 +283,7 @@ fn scene_table_agrees_on_blank_empty_and_quoted_scenes() {
         ],
         ..Document::default()
     };
+    check_agreement(&doc, "built document");
     assert_eq!(
         doc.scene_table(),
         [
@@ -283,6 +294,5 @@ fn scene_table_agrees_on_blank_empty_and_quoted_scenes() {
             ("Scene 5".to_owned(), 9),
         ]
     );
-    check_agreement(&doc, "built document");
     assert!(Document::default().scene_table().is_empty());
 }

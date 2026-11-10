@@ -266,16 +266,16 @@ fn check(name: &str, results: &[(String, Worst)], bounds: &[(&str, i64, i64)]) {
 }
 
 /// The `tweens` fixture: CW/CCW/auto rotation, eased scale, alpha and
-/// consecutive eased tweens. Rotations, the alpha tween and every colour
-/// are exact. Residuals: one eased move of `consecutive` is 1 twip off, the
-/// 2 → 0.5 ease-out scale is 1/65536 off on 8 frames, and Flash 8 moved the
-/// still `scale_ease` clip by 1 twip on one frame.
+/// consecutive eased tweens: exact, including the eased move of
+/// `consecutive` and the 1 twip Flash 8 moves the still `scale_ease` clip
+/// by on frame 36 (both come from the fixed-point matrix products, see
+/// `src/tween/matrix.rs`).
 #[test]
 fn tweens_fixture_matches_flash_8() {
     let dir = common::fixtures_dir().join("tweens");
     let (doc, ours, flash) = load(&dir);
     let r = compare("tweens", &doc, &ours, &flash);
-    check("tweens", &r, &[("consecutive", 0, 1), ("scale_ease", 1, 1)]);
+    check("tweens", &r, &[]);
 }
 
 /// The `smoke` fixture's linear tween is exact.
@@ -287,85 +287,82 @@ fn smoke_fixture_matches_flash_8() {
     check("smoke", &r, &[]);
 }
 
-/// Rotation, scale, skew, mirroring, rotate modes and "scale" off. Layers
-/// whose keyframe angles are axis-aligned (`r0_90`, `r0_m90`, `r_cw360`,
-/// `scale_rot`, `mirror`, `cw_times2`, `none_rot`, `eased_rot`) are exact
-/// in a..d. The
-/// others keep the residual of Flash 8's own decomposition of truncated
-/// keyframe matrices: a frame can land on the other side of a sine table
-/// entry (up to ~370/65536) and scales can differ by a few units. The
-/// probe set its matrices through JSFL, which left the transformation
-/// point where it was on the stage (so it is off the registration point at
-/// the end keyframes): translations are within 3 twips.
+/// Rotation, scale, skew, mirroring, rotate modes and "scale" off. The
+/// probe set its matrices through JSFL, which truncates them to 16.16 and
+/// left the transformation point where it was on the stage (so it is off
+/// the registration point at the end keyframes). Exact: `r42_48` (a
+/// turned start keyframe), the axis-aligned layers and the eased, scaled
+/// and multi-turn ones. The rest keep the residuals documented in
+/// `src/tween/matrix.rs`: a frame next to a sine table entry can land on
+/// its other side for a turned keyframe (about 200/65536 at scale 1, up to
+/// 340 at larger scales), the scale Flash 8 takes for a truncated 6°
+/// keyframe (`r0_6`, `r84_90`: 1/65536 on most frames, 7/65536 where that
+/// moves an angle across a table entry) and the 16.16 undo of a turned
+/// start keyframe (`r10_100`, `r170_m170`, `ccw_long`: 1-2/65536).
+/// Translations are within 1 twip (2 on `r10_100` and `skew_xy`). Two of
+/// them are worse than with the rule before the fixed-point products, and
+/// are pinned below as known regressions.
 #[test]
 fn matrices_probe_matches_flash_8() {
     let (doc, ours, flash) = load(&probes_dir().join("matrices"));
     let r = compare("matrices", &doc, &ours, &flash);
-    let b = 400;
     check(
         "matrices",
         &r,
         &[
-            ("r0_6", b, 0),
-            ("r42_48", b, 1),
-            ("r84_90", b, 2),
-            ("r10_100", b, 1),
-            ("scale_rot", 0, 1),
-            ("skew_x", b, 1),
-            ("skew_y", b, 1),
-            ("skew_xy", b, 2),
-            ("no_scale", b, 3),
-            ("aniso", b, 2),
-            ("ccw_long", b, 2),
-            ("cw_times2", 0, 1),
-            ("r170_m170", b, 2),
-            ("eased_rot", 0, 1),
+            ("r0_6", 7, 1),
+            ("r84_90", 7, 1),
+            ("r10_100", 2, 2),
+            ("skew_x", 199, 1),
+            ("skew_y", 199, 1),
+            ("skew_xy", 285, 2),
+            ("no_scale", 316, 1),
+            ("aniso", 340, 1),
+            ("ccw_long", 190, 1),
+            ("r170_m170", 2, 1),
         ],
     );
+    // Known regressions, pinned (not bounds): the rule of e8586bc put
+    // `r0_6` exactly and `r10_100` within 1 twip; the fixed-point products
+    // move them by 1 more twip (from the scale near 1 and the undo rounding
+    // that the rule does not reproduce), while no other layer's translation
+    // got worse (`no_scale`'s a..d did, 299 to 316/65536, within the bound
+    // it had). A change of either value, better or worse, must update this
+    // pin and the residuals in `src/tween/matrix.rs` and the MANIFEST.
+    for (layer, before, pinned) in [("r0_6", 0, 1), ("r10_100", 1, 2)] {
+        let w = &r.iter().find(|(l, _)| l == layer).expect("probe layer").1;
+        assert_eq!(
+            w.translate, pinned,
+            "matrices/{layer}: tx/ty {} twips ({before} before the fixed-point rule, {pinned} \
+             pinned)",
+            w.translate
+        );
+    }
 }
 
-/// The transformation point moves in a straight line; with it off the
-/// registration point, translations are within 2 twips.
+/// The transformation point moves in a straight line and the fixed-point
+/// products put the clip where Flash 8 does to the twip, rotated, scaled,
+/// eased or about a corner. `tp_corner_cw` ends turned 45° and scaled 1.5,
+/// a keyframe whose angle Flash 8 decomposes slightly differently (one
+/// frame across a table entry, 97/65536) and translations within 1 twip.
 #[test]
 fn tpoint_probe_matches_flash_8() {
     let (doc, ours, flash) = load(&probes_dir().join("tpoint"));
     let r = compare("tpoint", &doc, &ours, &flash);
-    check(
-        "tpoint",
-        &r,
-        &[
-            ("tp_corner_rot", 0, 1),
-            ("tp_corner_scale", 0, 1),
-            ("tp_corner_ease", 0, 2),
-            ("tp_corner_cw", 100, 2),
-            ("tp_corner_rot_tl", 0, 2),
-        ],
-    );
+    check("tpoint", &r, &[("tp_corner_cw", 97, 1)]);
 }
 
 /// Classic ease at ±30/±70/±100 on moves, ±50/±100 on scales, ease 60 on
-/// a turning, growing and fading clip, and custom ease curves: a..d and
-/// colours exact. `scaleSelection` nudged the transformation point of the
-/// scaled clips by 0.05 px, so their translations are within 1 twip;
+/// a turning, growing and fading clip, and custom ease curves: exact
+/// (`scaleSelection` nudged the transformation point of the scaled clips
+/// by 0.05 px, which the fixed-point products reproduce), except
 /// `custom_and_classic` (a custom curve with a classic ease also set: the
-/// curve wins) is 1 twip off on two frames.
+/// curve wins), 1 twip off on two frames.
 #[test]
 fn ease_probe_matches_flash_8() {
     let (doc, ours, flash) = load(&probes_dir().join("ease"));
     let r = compare("ease", &doc, &ours, &flash);
-    check(
-        "ease",
-        &r,
-        &[
-            ("scale_m50", 0, 1),
-            ("scale_p50", 0, 1),
-            ("scale_m100", 0, 1),
-            ("scale_p100", 0, 1),
-            ("scale_custom", 0, 1),
-            ("ease_all", 0, 1),
-            ("custom_and_classic", 0, 1),
-        ],
-    );
+    check("ease", &r, &[("custom_and_classic", 0, 1)]);
 }
 
 /// Colour effects and filter lists: exact (Adjust Color matrices to f32

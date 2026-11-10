@@ -408,6 +408,7 @@ impl Workspace {
             fonts,
             compiler,
             as3,
+            as3_build_errors: Vec::new(),
             frame_map: Vec::new(),
             generation: self.generation,
         };
@@ -438,20 +439,27 @@ impl Workspace {
         for w in warnings {
             self.output.push(w);
         }
+        if let PublishOutcome::Finished(out) = &stage {
+            open.set_stage_output(out);
+            open.note_build(&out.diagnostics);
+        }
         // The translation is made once, at open: its diagnostics are
-        // reported here, once, and never by the builds.
+        // reported here, once, and never by the builds. Only the summary
+        // changes later, in place (`update_as3_summary`).
         if let Some(lowered) = &open.as3 {
+            let summary = open.as3_summary();
             let entries: Vec<Entry> = lowered
                 .diagnostics
                 .iter()
-                .map(|d| as3_entry(&open, lowered, d))
+                .enumerate()
+                .map(|(i, d)| match &summary {
+                    Some(s) if i == 0 => as3_entry(&open, lowered, s),
+                    _ => as3_entry(&open, lowered, d),
+                })
                 .collect();
             for e in entries {
                 self.output.push(e);
             }
-        }
-        if let PublishOutcome::Finished(out) = &stage {
-            open.set_stage_output(out);
         }
         self.library = build_tree(&open.doc);
         // An absolute path with the platform's separators, so the same
@@ -538,6 +546,7 @@ impl Workspace {
         written: Option<Result<usize, String>>,
         elapsed: Duration,
     ) {
+        self.update_as3_summary(&outcome);
         match purpose {
             Purpose::Stage => {
                 if let (Some(doc), PublishOutcome::Finished(out)) = (self.doc.as_mut(), &outcome) {
@@ -584,6 +593,39 @@ impl Workspace {
                     ),
                 }
             }
+        }
+    }
+
+    /// After a build of an ActionScript 3 document: the translator's
+    /// summary counts a translated script that the build's compiler
+    /// rejected as not published, as the CLI's does
+    /// ([`OpenDoc::as3_summary`]). Its row changes in place; a build adds
+    /// no second summary.
+    fn update_as3_summary(&mut self, outcome: &PublishOutcome) {
+        let PublishOutcome::Finished(out) = outcome else {
+            return;
+        };
+        let Some(open) = self.doc.as_mut() else {
+            return;
+        };
+        let Some(lowered) = open.as3.clone() else {
+            return;
+        };
+        let before = open.as3_summary();
+        open.note_build(&out.diagnostics);
+        let (Some(before), Some(after)) = (before, open.as3_summary()) else {
+            return;
+        };
+        if before == after {
+            return;
+        }
+        let old = as3_entry(open, &lowered, &before).text;
+        let entry = as3_entry(open, &lowered, &after);
+        if !self
+            .output
+            .replace(Source::As3, |e| e.text == old, entry.clone())
+        {
+            self.output.push(entry);
         }
     }
 
@@ -1134,6 +1176,135 @@ mod tests {
             ws.output.iter().filter(|e| e.source == Source::As3).count(),
             before
         );
+        let _ = std::fs::remove_dir_all(&ws.data.dir);
+    }
+
+    #[test]
+    fn the_summary_counts_a_script_a_build_rejected_in_one_row() {
+        let mut ws = workspace("ws-as3-summary");
+        let doc = crate::doc::tests::as3_doc();
+        let mut lowered = jazari_as3::lower_document(&doc);
+        // A translator bug: the published script's AS2 does not compile.
+        lowered.doc.scenes[0].layers[0].frames[0].script = Some("var = ;\n".into());
+        let lowered = Arc::new(lowered);
+        let fonts = FontLibrary::embedded_only();
+        let compiler = Compiler::new(CompilerOptions::default());
+        let release = jazari_publish::PublishOptions {
+            mode: jazari_publish::BuildMode::Release,
+            compress: false,
+        };
+        let build = |opts: &jazari_publish::PublishOptions| {
+            crate::jobs::run_build(&doc, Some(&lowered), opts, &fonts, &compiler)
+        };
+        let opened = OpenedDoc {
+            doc: Arc::new(doc.clone()),
+            as3: Some(Arc::clone(&lowered)),
+            ..opened(build(&crate::jobs::stage_options()))
+        };
+        ws.install(PathBuf::from("/docs/as3"), opened, Duration::ZERO);
+        // The summary rows of Output, with their places.
+        let summaries = |ws: &Workspace| -> Vec<(usize, Entry)> {
+            ws.output
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| e.source == Source::As3 && e.text.contains("frame scripts"))
+                .map(|(i, e)| (i, e.clone()))
+                .collect()
+        };
+        let as3_rows =
+            |ws: &Workspace| ws.output.iter().filter(|e| e.source == Source::As3).count();
+        let at_open = summaries(&ws);
+        assert_eq!(at_open.len(), 1, "{at_open:?}");
+        assert!(
+            at_open[0].1.text.contains("1 of 2 frame scripts"),
+            "{at_open:?}"
+        );
+        let rows = as3_rows(&ws);
+
+        // Test Movie: the compiler rejects the translated script.
+        let test = build(&release);
+        let PublishOutcome::Finished(out) = &test else {
+            panic!("published");
+        };
+        assert!(
+            out.diagnostics
+                .iter()
+                .any(|d| d.message.starts_with("internal translation error")),
+            "{:?}",
+            out.diagnostics
+        );
+        let cli = lowered.summary_after_publish(&out.diagnostics);
+        assert!(cli.message.contains("0 of 2"), "{cli}");
+        ws.published(Purpose::TestMovie, test, None, Duration::ZERO);
+        let after = summaries(&ws);
+        assert_eq!(after.len(), 1, "one summary row: {after:?}");
+        assert_eq!(after[0].0, at_open[0].0, "changed in place");
+        assert!(after[0].1.text.ends_with(&cli.message), "{after:?}");
+        assert_eq!(after[0].1.level, Level::Error);
+        assert_eq!(as3_rows(&ws), rows);
+
+        // A stage build compiles no frame script and keeps the count; File
+        // > Publish and Test Movie again neither add nor change the row.
+        ws.published(
+            Purpose::Stage,
+            build(&crate::jobs::stage_options()),
+            None,
+            Duration::ZERO,
+        );
+        ws.published(
+            Purpose::File(PathBuf::from("/docs/as3.swf")),
+            build(&release),
+            None,
+            Duration::ZERO,
+        );
+        ws.published(Purpose::TestMovie, build(&release), None, Duration::ZERO);
+        assert_eq!(summaries(&ws), after);
+        assert_eq!(as3_rows(&ws), rows);
+        let _ = std::fs::remove_dir_all(&ws.data.dir);
+    }
+
+    #[test]
+    fn a_summary_row_cleared_from_output_comes_back_only_when_it_changes() {
+        let mut ws = workspace("ws-as3-summary-cleared");
+        let doc = crate::doc::tests::as3_doc();
+        let lowered = jazari_as3::lower_document(&doc);
+        let summary = lowered.diagnostics[0].clone();
+        let opened = OpenedDoc {
+            doc: Arc::new(doc),
+            as3: Some(Arc::new(lowered)),
+            ..opened(PublishOutcome::Finished(PublishOutput::default()))
+        };
+        ws.install(PathBuf::from("/docs/as3"), opened, Duration::ZERO);
+        ws.output.clear();
+        let unchanged = PublishOutcome::Finished(PublishOutput::default());
+        ws.published(Purpose::TestMovie, unchanged, None, Duration::ZERO);
+        assert!(!ws.output.iter().any(|e| e.source == Source::As3));
+        // A build that rejects the published script (frame 1).
+        let origin = ws
+            .doc
+            .as_ref()
+            .and_then(|d| d.translation(&TimelineRef::Scene(0), 0, 0))
+            .map(|t| t.origin.clone())
+            .expect("frame 1 is translated");
+        let rejected = PublishOutcome::Finished(PublishOutput {
+            diagnostics: vec![Diagnostic {
+                severity: Severity::Error,
+                message: "internal translation error".into(),
+                origin,
+                line: 1,
+                column: 1,
+            }],
+            ..PublishOutput::default()
+        });
+        ws.published(Purpose::TestMovie, rejected, None, Duration::ZERO);
+        let rows: Vec<&Entry> = ws
+            .output
+            .iter()
+            .filter(|e| e.source == Source::As3)
+            .collect();
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        assert!(rows[0].text.contains("0 of 2"), "{rows:?}");
+        assert_ne!(rows[0].text, summary.to_string());
         let _ = std::fs::remove_dir_all(&ws.data.dir);
     }
 

@@ -87,12 +87,22 @@ fn add_symbol(doc: &mut Document, name: &str, kind: SymbolKind, layers: Vec<Laye
 /// Windows main-thread size the CLI runs with) and fails the test when it
 /// takes longer than `limit`.
 fn publish_bounded(doc: Document, stack: usize, limit: Duration) -> PublishOutput {
+    publish_bounded_with(doc, stack, limit, Default::default())
+}
+
+/// [`publish_bounded`] with these AS2 compiler options.
+fn publish_bounded_with(
+    doc: Document,
+    stack: usize,
+    limit: Duration,
+    options: jazari_as2::CompilerOptions,
+) -> PublishOutput {
     let (tx, rx) = mpsc::channel();
     std::thread::Builder::new()
         .stack_size(stack)
         .spawn(move || {
             let fonts = jazari_text::FontLibrary::embedded_only();
-            let as2 = jazari_as2::Compiler::new(Default::default());
+            let as2 = jazari_as2::Compiler::new(options);
             let out = publish(
                 &doc,
                 &PublishOptions {
@@ -695,6 +705,93 @@ fn tweens_on_one_huge_guide_share_its_walk() {
     });
 }
 
+/// A long tween on a guide of curves at the segment bound, with a custom
+/// ease that swings back and forth every frame. Each frame starts where the
+/// previous one left the instance, and a frame whose progress went back
+/// starts again from the start keyframe (`tween/guide.rs`): such a restart
+/// must find its segment by a search, not by walking thousands of segments
+/// cell by cell on every frame. The unit test
+/// `a_step_measures_a_few_segments_however_far_it_goes` checks the search
+/// (a walk cell by cell would still finish this tween within the bound, in
+/// about 8 s); this test bounds the whole publish.
+#[test]
+fn a_swinging_ease_on_a_huge_curved_guide_is_bounded() {
+    let n = jazari_xfl::model::MAX_GUIDE_SEGMENTS;
+    let points: Vec<(f64, f64)> = (0..n).map(|i| (i as f64 * 3.0, 0.0)).collect();
+    let end = points[n - 1].0;
+    let frames = 4000;
+    // A sawtooth of 1000 cubic pieces between 0.05 and 0.95.
+    let swings = 1000;
+    let mut curve = vec![[0.0, 0.05]];
+    for i in 1..=swings {
+        let (x0, y0) = (curve[curve.len() - 1][0], curve[curve.len() - 1][1]);
+        let (x1, y1) = (
+            i as f64 / swings as f64,
+            if i % 2 == 0 { 0.05 } else { 0.95 },
+        );
+        curve.push([x0 + (x1 - x0) / 3.0, y0 + (y1 - y0) / 3.0]);
+        curve.push([x0 + (x1 - x0) * 2.0 / 3.0, y0 + (y1 - y0) * 2.0 / 3.0]);
+        curve.push([x1, y1]);
+    }
+    let mut start = inst("mc", SymbolKind::MovieClip);
+    start.matrix = Matrix::translate(0.0, 0.0);
+    let mut stop = start.clone();
+    stop.matrix = Matrix::translate(end / 20.0, 0.0);
+    let mut first = kf(0, frames, vec![Element::Instance(start)]);
+    first.tween = jazari_xfl::model::Tween::Motion(jazari_xfl::model::MotionTween {
+        custom_ease: Some(curve),
+        ..Default::default()
+    });
+    let mut d = doc(vec![
+        Layer {
+            kind: LayerKind::Guide,
+            ..layer(
+                "guide",
+                vec![kf(0, frames + 1, vec![guide_shape(&points, true)])],
+            )
+        },
+        Layer {
+            parent: Some(0),
+            ..layer(
+                "guided",
+                vec![first, kf(frames, 1, vec![Element::Instance(stop)])],
+            )
+        },
+    ]);
+    add_symbol(
+        &mut d,
+        "mc",
+        SymbolKind::MovieClip,
+        vec![layer("l", vec![kf(0, 1, vec![square(10.0)])])],
+    );
+    let out = publish_bounded(d, 1 << 20, Duration::from_secs(60));
+    assert!(errors(&out).is_empty(), "{:?}", errors(&out));
+    // The clip swings along the whole guide and stays on it (the curves
+    // bulge 3.5 twips).
+    parsed_tags(&out, |tags| {
+        let moves: Vec<(i32, i32)> = tags
+            .iter()
+            .filter_map(|t| match t {
+                Tag::PlaceObject(p) if p.action == PlaceObjectAction::Modify => {
+                    p.matrix.map(|m| (m.tx.get(), m.ty.get()))
+                }
+                _ => None,
+            })
+            .collect();
+        assert!(moves.len() > frames as usize / 2, "{} moves", moves.len());
+        assert!(
+            moves.iter().all(|&(_, y)| (0..=4).contains(&y)),
+            "off the guide"
+        );
+        let (lo, hi) = moves
+            .iter()
+            .fold((i32::MAX, i32::MIN), |(lo, hi), &(x, _)| {
+                (lo.min(x), hi.max(x))
+            });
+        assert!(f64::from(hi - lo) > end * 0.8, "{lo}..{hi}");
+    });
+}
+
 /// Large consecutive keyframes whose instances never continue one another
 /// (other symbols): Flash 8's matching walk scanned the whole next keyframe
 /// for every instance, quadratic in the keyframe size (a minute for these
@@ -792,5 +889,68 @@ fn deep_folder_chains_are_walked_once() {
             .filter(|t| matches!(t, Tag::PlaceObject(_)))
             .count();
         assert_eq!(places, depth);
+    });
+}
+
+/// A frame script naming a chain of AS2 classes, each calling the next,
+/// with the last one broken. The joint compile fails, and each class is
+/// then left out or kept on its own (`compile_each` in `script.rs`): that
+/// compiled every named class with all the classes it needs, quadratic in
+/// the chain (51 s for these 1000 in a debug build); each class is now
+/// checked once.
+#[test]
+fn a_long_chain_of_classes_with_a_broken_end_is_bounded() {
+    let n = 1000;
+    let mut classes = std::collections::BTreeMap::new();
+    for i in 0..n {
+        let body = if i == n - 1 {
+            "return \"x\" + ;".to_owned()
+        } else {
+            format!("return \"{i}\" + c.C{}.f();", i + 1)
+        };
+        classes.insert(
+            format!("c.C{i}"),
+            format!("class c.C{i} {{\n\tstatic function f():String {{\n\t\t{body}\n\t}}\n}}\n"),
+        );
+    }
+    classes.insert(
+        "c.Free".to_owned(),
+        "class c.Free {\n\tstatic function f():String {\n\t\treturn \"free\";\n\t}\n}\n".to_owned(),
+    );
+    let mut script: String = (0..n).map(|i| format!("trace(c.C{i}.f());\n")).collect();
+    script.push_str("trace(c.Free.f());\nstop();\n");
+    let mut d = doc(vec![Layer {
+        frames: vec![Frame {
+            index: 0,
+            script: Some(script),
+            ..Frame::default()
+        }],
+        ..layer("actions", Vec::new())
+    }]);
+    d.publish.actionscript_version = 2;
+    let options = jazari_as2::CompilerOptions {
+        virtual_classes: classes,
+        ..Default::default()
+    };
+    // About 2 s now.
+    let out = publish_bounded_with(d, 8 << 20, Duration::from_secs(20), options);
+    let errors = errors(&out);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(
+        errors[0].contains(&format!("c/C{}.as", n - 1)),
+        "{errors:?}"
+    );
+    // Every class of the chain needs the broken one; only Free is left.
+    parsed_tags(&out, |tags| {
+        let exported: Vec<String> = tags
+            .iter()
+            .filter_map(|t| match t {
+                Tag::ExportAssets(assets) => Some(assets),
+                _ => None,
+            })
+            .flatten()
+            .map(|a| a.name.to_str_lossy(swf::UTF_8).into_owned())
+            .collect();
+        assert_eq!(exported, ["__Packages.c.Free"]);
     });
 }

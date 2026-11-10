@@ -56,7 +56,8 @@ impl Document {
     /// as `Scene N` (1-based), as Flash does.
     ///
     /// This is the table scene gotos resolve against
-    /// (`jazari_as2::SceneContext::scenes` has the same shape).
+    /// (`jazari_as2::SceneContext::scenes` has the same shape); the
+    /// publisher reads its scene names and starts from it.
     pub fn scene_table(&self) -> Vec<(String, u32)> {
         let mut first = 0u32;
         self.scenes

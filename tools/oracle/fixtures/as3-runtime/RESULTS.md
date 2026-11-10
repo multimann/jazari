@@ -191,12 +191,13 @@ players (`rt-import`).
 ## Other findings
 
 - Rascal rejects a static initialiser that is not a constant ("Variables
-  may only be initialized with constants"), and when any class fails,
-  `jazari_publish::script::class_tags` publishes no class at all: in the
+  may only be initialized with constants"), and when any class failed,
+  `jazari_publish::script::class_tags` published no class at all: in the
   first run of this step every runtime call was a silent no-op. The runtime
   has no static initialisers. A user class with an error on the class path
-  would disable the runtime the same way; the lowering (step 8) should
-  report that, or compile the virtual runtime class on its own.
+  would have disabled the runtime the same way; since 2026-11-10 the
+  publisher leaves out only the failing class, as Flash 8 does (last
+  section).
 - Writing `useHandCursor` on a clip makes it an own property that `for..in`
   lists in Ruffle; the runtime hides it after writing. Flash Player 8 was
   only run after that change.
@@ -231,3 +232,81 @@ clamped), while `_root.gotoAndStop(rootFrame(lab2, 3))` lands on the
 label's frame 5, and `rootFrame("3", 3)` on frame 6. T10 traces `false
 false`, `false true`, `false false`, `true true` and `true` in both
 players.
+
+## Typed stores and failing classes (2026-11-10, second rerun)
+
+The runtime gained `num` and `str`, which translated stores to `Number`
+and `String` variables call (`docs/research/as3-to-as2.md`, section 2.1),
+and the fixture `rt-convert`: 25 values (strings with white space, a
+leading zero, `0x` with and without a sign, an exponent, `Infinity`,
+garbage; null, undefined, NaN, booleans, `[7]`, objects with their own
+`valueOf` or `toString`) each through AS2's `Number()`, `String()` and
+`!!`, and through `num` and `str`; then a tab, a clip and four decimal
+strings through `num`. `Boolean()` is left out (Rascal compiles it to a
+cast that yields null). All four fixtures were rebuilt with `build.py all
+all` (this checkout's oracle scripts, a `jazari-cli` built from the
+working tree):
+
+| fixture | lines | Ruffle, our SWF | Flash Player 8, Flash 8's SWF | Flash Player 8, our SWF | expected | Ruffle with clicks against expected |
+|---|---|---|---|---|---|---|
+| `rt-listen` | 80 | reference | identical | identical | identical | identical (92 lines) |
+| `rt-import` | 6 | reference | identical | identical | identical | identical (8 lines) |
+| `rt-scope` | 27 | reference | identical | identical | identical | — |
+| `rt-convert` | 28 | reference | identical | identical | new (Flash 8's trace, saved) | — |
+
+Flash 8 compiled the new runtime without an error or a warning. What AS2
+itself does (both players, both compilers): `Number("")` and
+`Number(" 12 ")` are NaN, `Number("010")` is 8 but `Number(" 010")` 10,
+`Number("-0x10")`, `Number("Infinity")`, `Number(null)` and
+`Number([7])` are NaN, `Number("1e")` is 1; `String(null)` is `"null"`
+and `String(undefined)` `"undefined"`; `!!` is false for `""`, null,
+undefined, NaN, false and 0 and true for every other value tried,
+`"0"` and `"false"` included (Flash Player 8 reads a non-empty string as
+true in a SWF 8). `num` gives 0, 12, 10, 10, 26, -16, 1500, 0.5, 5, 1,
+-Infinity, Infinity, NaN, NaN, NaN, 0, NaN, NaN, 1, 0, 7, 0, 0.25, 3 and
+8, and `str` null for null and undefined: the values the AS3 twin gives
+for the same 25 values stored into typed AS3 variables (Ruffle's AVM2;
+the twin's trace and the translation's agree on all 30 lines of that
+probe), and the tab, `"3.14"`, `"1.15"`, `"-2.5e-3"` and `"1e400"` read 7,
+3.14, 1.15, -0.0025 and Infinity in both. The clip line differs from AS3
+by design: AS2's `String(this)` is `_level0`, AS3's `[object
+MainTimeline]`.
+
+A first version of `num` never ended in Ruffle: its digit loop was
+`while (c >= 48 && c <= 57)`, and both compilers write `>=` as `Less2`,
+`Not` and `<=` as `Greater`, `Not` (the same 23 and 4 places in both
+disassemblies of `rt-convert`), so the NaN that `charCodeAt` gives past
+the end of the string passed the test. The runtime now tests ranges with
+`>` and `<`.
+
+### One class of several fails to compile
+
+A probe outside this folder built six documents in Flash 8 (`exportSWF`
+from the reopened FLA, Output panel saved, then Test Movie), each with
+classes in `probe/` next to the FLA, on Flash 8's default class path `.`,
+and one frame script that traces `typeof` of each class and calls one
+static method of each. `probe.Broken` returns `"x" + ;` (a syntax error),
+`probe.Bad` returns `) ;`, `probe.Typed` declares `var x:NoSuchType;`:
+
+| document | classes | Flash 8 reports | classes in Flash 8's SWF | Test Movie |
+|---|---|---|---|---|
+| `cf1` | `Good`, `Other`, `Broken` | the error in `Broken.as`, and a warning at each frame-script line naming `probe.Broken` ("There is no class or package with the name …") | `Good`, `Other` | `Good` and `Other` are functions and answer; `Broken` and its call are undefined; the script runs to its end |
+| `cf2` | `Good`; `Broken` on the class path, not named | nothing | `Good` | `Good` answers |
+| `cf3` | `jazari.as3.Runtime`, `Bad` | the error in `Bad.as` | `jazari.as3.Runtime` | `typeof jazari.as3.Runtime.listen` is `function` |
+| `cf4` | `Good`, `Typed` | "The class or interface 'NoSuchType' could not be loaded", and the warnings | `Good` | `Good` answers |
+| `cf5` | `Other`, `Broken`, `Sub extends Broken`, `User` (calls `Broken`) | only the error in `Broken.as` | `Other` | `Sub` and `User` are undefined |
+| `cf6` | `A` and `B`, each with a static `main` | two unrelated case warnings | `A`, `B` | both answer; neither `main` runs |
+
+So Flash 8 publishes the SWF, leaves out the failing class and every
+class that needs it, and keeps the others. Al-Jazari published no class
+at all once one failed (seen on `cf1`, `cf3` and `cf4`, where even the
+runtime class went; with two entry points, as in `cf6`, Rascal's joint
+compile fails the same way). `class_tags` now compiles the classes one by
+one when compiling them together fails, and publishes those that
+compile: our SWFs of the six documents, published by `jazari-cli` and run
+in Ruffle, print exactly the lines of Flash 8's Test Movie.
+`jazari-publish/tests/classes.rs` checks `cf1`, `cf5`, `cf3` (with a
+virtual class) and `cf6`; `jazari-cli/tests/as3_golden.rs` publishes the
+`listeners` fixture with a broken class on its class path and runs its
+clicks. Al-Jazari reports the class's error, not Flash's frame-script
+warnings.

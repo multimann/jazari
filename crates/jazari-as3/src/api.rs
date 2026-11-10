@@ -705,9 +705,310 @@ pub fn to_int32(value: f64) -> i32 {
     }
 }
 
+/// Whether `c` is white space around a number to AS3 (avmplus's list, which
+/// leaves out U+00A0).
+fn as3_space(c: char) -> bool {
+    matches!(
+        c,
+        ' ' | '\t'..='\r' | '\u{2000}'..='\u{200b}' | '\u{2028}' | '\u{2029}' | '\u{205f}' | '\u{3000}'
+    )
+}
+
+/// AS3's `Number(s)` of a string literal stored into a `Number`, when
+/// `jazari.as3.Runtime.num` gives the same value at run time in every
+/// player, so that the translator may fold it ([`read_number`]): `None`
+/// for more than 15 digits, or a power of ten beyond 10^22 (`"1e-24"`,
+/// `"1.5e23"`), which each player computes with its own `Math.pow`.
+pub fn string_to_number_folded(s: &str) -> Option<f64> {
+    let (value, everywhere) = read_number(s);
+    everywhere.then_some(value)
+}
+
+/// AS3's `Number(s)` of a string: white space around it, a sign, decimal
+/// digits with a point and an exponent, `Infinity`, or `0x` and
+/// hexadecimal digits; blank is 0, anything else NaN. Read from Ruffle's
+/// AVM2 (`string_to_f64`, then `string_to_int` for hexadecimal), and
+/// checked with the AS3 twin. The value is not the nearest double in
+/// general: with 15 digits or fewer they are summed as an integer and
+/// scaled once by a power of ten from C's `pow` (Ruffle's `powi` is `pow`
+/// on Windows), which is inexact beyond 10^22 (`"1e-24"` is not the
+/// literal `1e-24`); with more, the digits are counted exactly.
+/// `jazari.as3.Runtime.num` reads a string the same way at run time, with
+/// the player's `Math.pow` (C's `pow` in Ruffle; Flash Player 8's differs
+/// in the last bit for some exponents beyond 10^22), and sums more than
+/// 15 digits as a double. The flag says whether every player's
+/// `Runtime.num` gives this value.
+fn read_number(s: &str) -> (f64, bool) {
+    let s = s.trim_start_matches(as3_space);
+    if s.is_empty() {
+        return (0.0, true);
+    }
+    let (negative, body) = match s.as_bytes()[0] {
+        b'-' => (true, &s[1..]),
+        b'+' => (false, &s[1..]),
+        _ => (false, s),
+    };
+    let signed = |v: f64| if negative { -v } else { v };
+    let ends = |rest: &str| {
+        let rest = rest.trim_start_matches(as3_space);
+        rest.is_empty() || rest.starts_with('\0')
+    };
+    if let Some(hex) = body.strip_prefix("0x").or_else(|| body.strip_prefix("0X")) {
+        let end = hex
+            .find(|c: char| !c.is_ascii_hexdigit())
+            .unwrap_or(hex.len());
+        if end == 0 || !ends(&hex[end..]) {
+            return (f64::NAN, true);
+        }
+        let value = hex[..end]
+            .chars()
+            .filter_map(|c| c.to_digit(16))
+            .fold(0.0, |v, d| v * 16.0 + f64::from(d));
+        return (signed(value), true);
+    }
+    let bytes = body.as_bytes();
+    let mut i = 0;
+    let digits = |i: &mut usize| {
+        let start = *i;
+        while *i < bytes.len() && bytes[*i].is_ascii_digit() {
+            *i += 1;
+        }
+        *i - start
+    };
+    let mut count = digits(&mut i);
+    if bytes.get(i) == Some(&b'.') {
+        i += 1;
+        count += digits(&mut i);
+    }
+    if count == 0 {
+        let rest = body[i..].trim_start_matches(as3_space);
+        let value = match rest.strip_prefix("Infinity") {
+            Some(after) if after.is_empty() || after.starts_with(as3_space) => {
+                signed(f64::INFINITY)
+            }
+            _ => f64::NAN,
+        };
+        return (value, true);
+    }
+    let mantissa = &body[..i];
+    let mut exponent: i32 = 0;
+    if matches!(bytes.get(i), Some(b'e' | b'E')) {
+        i += 1;
+        let down = bytes.get(i) == Some(&b'-');
+        if matches!(bytes.get(i), Some(b'-' | b'+')) {
+            i += 1;
+            if down && i == bytes.len() {
+                return (f64::NAN, true);
+            }
+        }
+        while let Some(d) = bytes.get(i).filter(|b| b.is_ascii_digit()) {
+            exponent = exponent.wrapping_mul(10).wrapping_add(i32::from(d - b'0'));
+            i += 1;
+        }
+        if down {
+            exponent = exponent.wrapping_neg();
+        }
+    }
+    if !ends(&body[i..]) {
+        return (f64::NAN, true);
+    }
+    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let all = format!("{whole}{fraction}");
+    let mut exponent = exponent.saturating_sub(fraction.len() as i32);
+    let everywhere = count <= 15 && (-22..=22).contains(&exponent);
+    let mut value = if count > 15 {
+        // The digits as an exact integer, times a positive power of ten,
+        // rounded once.
+        let scaled = if exponent > 0 {
+            format!("{all}e{exponent}")
+        } else {
+            all
+        };
+        scaled.parse::<f64>().unwrap_or(f64::NAN)
+    } else {
+        let sum = all.bytes().fold(0.0, |v, d| v * 10.0 + f64::from(d - b'0'));
+        if exponent > 0 {
+            sum * pow10(exponent)
+        } else {
+            sum
+        }
+    };
+    if exponent < 0 {
+        if exponent < -307 {
+            value /= pow10(-(exponent + 307));
+            exponent = -307;
+        }
+        value /= pow10(-exponent);
+    }
+    (signed(value), everywhere)
+}
+
+/// 10 to the power `n`, as C's `pow` gives it (exact up to 10^22).
+fn pow10(n: i32) -> f64 {
+    10f64.powf(f64::from(n))
+}
+
+/// AS3's `String(n)` of a number, as Ruffle's AVM2 writes it: plain
+/// digits from 1e-6 up to 1e21, the shortest that read back the same,
+/// and an exponent outside (`1e+21`, `1.5e-7`). From 1e21 up the digits
+/// are cut to 15 significant ones (`1.23456789012345e+29`), as Flash does.
+pub fn number_to_string(n: f64) -> String {
+    if n.is_nan() {
+        return "NaN".to_owned();
+    }
+    if n.is_infinite() {
+        return if n > 0.0 { "Infinity" } else { "-Infinity" }.to_owned();
+    }
+    if n == 0.0 {
+        return "0".to_owned();
+    }
+    let sign = if n < 0.0 { "-" } else { "" };
+    let n = n.abs();
+    if (0.000_001..1e21).contains(&n) {
+        return format!("{sign}{n}");
+    }
+    let sci = format!("{n:e}");
+    let (mantissa, exponent) = sci.split_once('e').unwrap_or((&sci, "0"));
+    let exponent: i32 = exponent.parse().unwrap_or(0);
+    let mut mantissa = mantissa.to_owned();
+    if exponent > 0 {
+        // Two values next to the largest double, which Flash writes so.
+        if [0x7fe0_0000_0000_0000, 0x7fd0_0000_0000_0000].contains(&n.to_bits()) {
+            return format!("{sign}1e+308");
+        }
+        mantissa.truncate(16);
+    }
+    let exp_sign = if exponent < 0 { "-" } else { "+" };
+    format!("{sign}{mantissa}e{exp_sign}{}", exponent.abs())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn strings_read_as_as3_numbers() {
+        let cases: &[(&str, f64)] = &[
+            ("", 0.0),
+            ("  \t", 0.0),
+            (" 12 ", 12.0),
+            (" 010", 10.0),
+            ("0x1A", 26.0),
+            ("-0x10", -16.0),
+            (" 0X1a ", 26.0),
+            ("+1.5e3", 1500.0),
+            (".5", 0.5),
+            ("5.", 5.0),
+            ("2.5e-1", 0.25),
+            ("1e", 1.0),
+            ("-Infinity", f64::NEG_INFINITY),
+            ("Infinity ", f64::INFINITY),
+            ("12\0x", 12.0),
+        ];
+        for (s, want) in cases {
+            assert_eq!(read_number(s).0, *want, "{s:?}");
+        }
+        for s in [
+            "abc",
+            "12abc",
+            "0x",
+            "0xg",
+            "1e-",
+            ".",
+            "-",
+            "Infinityx",
+            "infinity",
+            "1 2",
+            "\u{a0}5",
+            "--5",
+        ] {
+            assert!(read_number(s).0.is_nan(), "{s:?}");
+        }
+    }
+
+    #[test]
+    fn strings_read_to_the_last_bit_as_the_as3_twin_reads_them() {
+        // The twin's trace of `var n:Number = v` (Ruffle's AVM2), which
+        // writes the shortest text that reads back the same. With 15
+        // digits or fewer the scaling by a power of ten is not the nearest
+        // double beyond 10^22; with more, the digits count exactly.
+        let cases: &[(&str, f64)] = &[
+            ("1e-24", 1.000_000_000_000_000_1e-24),
+            ("1e-30", 9.999_999_999_999_999e-31),
+            ("4.7e-30", 4.700_000_000_000_000_4e-30),
+            ("2.5e-300", 2.5e-300),
+            ("1e-320", 1e-320),
+            ("123456789e-40", 1.234_567_89e-32),
+            ("1.5e-7", 1.5e-7),
+            ("9e22", 9e22),
+            ("1e25", 1e25),
+            ("7e-23", 7e-23),
+            ("3.14159e-250", 3.14159e-250),
+            ("0.1e-5", 0.000_001),
+            ("12345678901234567890", 12_345_678_901_234_567_000.0),
+            ("1234567890123456789e-30", 1.234_567_890_123_456_7e-12),
+            ("2e-308", 2.000_000_000_000_000_3e-308),
+            ("1e40", 1e40),
+            ("5e-324", 5e-324),
+            ("8.25e-17", 8.25e-17),
+            ("1.15", 1.15),
+            ("1e22", 1e22),
+            ("1e-22", 1e-22),
+        ];
+        for (s, want) in cases {
+            assert_eq!(read_number(s).0.to_bits(), want.to_bits(), "{s:?}");
+        }
+        // Written as 1.00000000000000e+23; its thirtieth part shows the bits.
+        assert_eq!(read_number("1e23").0 / 1e30, 1.000_000_000_000_000_1e-7);
+    }
+
+    #[test]
+    fn only_strings_every_player_reads_alike_are_folded() {
+        for (s, want) in [
+            ("12", 12.0),
+            (" 0x1A ", 26.0),
+            (" 010", 10.0),
+            ("1.5e3", 1500.0),
+            ("1e22", 1e22),
+            ("1e-22", 1e-22),
+            ("1234.5e-21", 1.2345e-18),
+            ("123456789012345", 123_456_789_012_345.0),
+            ("-Infinity", f64::NEG_INFINITY),
+        ] {
+            assert_eq!(string_to_number_folded(s), Some(want), "{s:?}");
+        }
+        assert!(string_to_number_folded("abc").is_some_and(f64::is_nan));
+        for s in ["1e23", "1e-24", "1.5e-23", "4.7e-30", "1234567890123456"] {
+            assert_eq!(string_to_number_folded(s), None, "{s:?}");
+        }
+    }
+
+    #[test]
+    fn numbers_write_as_as3_strings() {
+        let cases: &[(f64, &str)] = &[
+            (5.0, "5"),
+            (-0.5, "-0.5"),
+            (0.1 + 0.2, "0.30000000000000004"),
+            (1e21, "1e+21"),
+            (123_456_789_012_345_680_000.0, "123456789012345680000"),
+            (1.5e-7, "1.5e-7"),
+            (0.000_001, "0.000001"),
+            (-0.0, "0"),
+            (f64::NAN, "NaN"),
+            (f64::NEG_INFINITY, "-Infinity"),
+            // From 1e21 up, 15 significant digits, cut (the AS3 twin).
+            (
+                123_456_789_012_345_678_901_234_567_890.0,
+                "1.23456789012345e+29",
+            ),
+            (read_number("1e23").0, "1.00000000000000e+23"),
+            (-1.5e300, "-1.5e+300"),
+            (f64::from_bits(0x7fe0_0000_0000_0000), "1e+308"),
+        ];
+        for (n, want) in cases {
+            assert_eq!(number_to_string(*n), *want, "{n}");
+        }
+    }
 
     #[test]
     fn int32_wraps_like_as3() {

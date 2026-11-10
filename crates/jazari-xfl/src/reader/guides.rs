@@ -2,18 +2,16 @@
 //!
 //! The publisher follows guide paths as Flash 8 does (`jazari-publish`,
 //! `tween/guide.rs`; `tests/fixtures/MANIFEST.md`, "How Flash 8 publishes
-//! motion guides"), so an ordinary guided tween is not reported. What is
-//! reported, once per tween span at its keyframe, is what the publisher
-//! cannot do as Flash does:
+//! motion guides"), curves with Flash 8's own timing along them, so an
+//! ordinary guided tween is not reported. What is reported, once per tween
+//! span at its keyframe, is what the publisher cannot do as Flash does
+//! (both warnings):
 //!
 //! - a guide with more than [`MAX_GUIDE_SEGMENTS`] segments is not followed
-//!   (a bound on hostile files): warning;
+//!   (a bound on hostile files);
 //! - a guide keyframe without any stroked line, only fills, symbols, texts
 //!   or bitmaps: the tween moves in a straight line, and what Flash does
-//!   with such a guide is untested: warning;
-//! - a guide with curved segments is followed, but Flash 8's speed along a
-//!   curve is not its arc length (an open question; up to about 1.5 % of
-//!   the curve's length): info.
+//!   with such a guide is untested.
 //!
 //! Tweens that Flash itself publishes straight (a keyframe 80 twips or more
 //! off the path, or on a branch the path does not reach) are published the
@@ -63,7 +61,6 @@ pub(crate) fn check_motion_guides(
 struct PathSummary {
     too_many: bool,
     empty: bool,
-    curved: bool,
 }
 
 fn check_timeline(ctx: &mut Ctx, timeline: &Timeline) {
@@ -75,9 +72,9 @@ fn check_timeline(ctx: &mut Ctx, timeline: &Timeline) {
             continue;
         };
         for (k, frame) in layer.frames.iter().enumerate() {
-            let Tween::Motion(tween) = &frame.tween else {
+            if !matches!(frame.tween, Tween::Motion(_)) {
                 continue;
-            };
+            }
             // Only a tween that moves: a span of two frames or more that
             // ends on a keyframe holding something.
             let moves = frame.duration >= 2
@@ -98,39 +95,18 @@ fn check_timeline(ctx: &mut Ctx, timeline: &Timeline) {
                     PathSummary {
                         too_many: path.too_many,
                         empty: path.segments.is_empty(),
-                        curved: path.is_curved(),
                     }
                 });
-            let (kind, message) = if path.too_many {
-                (
-                    WarningKind::Unsupported,
-                    format!(
-                        "the motion guide has more than {MAX_GUIDE_SEGMENTS} segments; it is \
-                         not followed and the tween moves in a straight line"
-                    ),
+            let message = if path.too_many {
+                format!(
+                    "the motion guide has more than {MAX_GUIDE_SEGMENTS} segments; it is not \
+                     followed and the tween moves in a straight line"
                 )
             } else if path.empty {
-                (
-                    WarningKind::Unsupported,
-                    "the motion guide holds no stroked line at the tween's first frame (only \
-                     fills, symbols, text or bitmaps); the tween moves in a straight line, and \
-                     whether Flash does the same is untested"
-                        .to_owned(),
-                )
-            } else if path.curved {
-                (
-                    WarningKind::Info,
-                    format!(
-                        "the motion guide has curved segments: the tween follows them{}, but its \
-                         speed along a curve can differ from Flash 8's by up to about 1.5% of \
-                         the curve's length",
-                        if tween.orient_to_path {
-                            " (and orients to them)"
-                        } else {
-                            ""
-                        }
-                    ),
-                )
+                "the motion guide holds no stroked line at the tween's first frame (only fills, \
+                 symbols, text or bitmaps); the tween moves in a straight line, and whether \
+                 Flash does the same is untested"
+                    .to_owned()
             } else {
                 continue;
             };
@@ -139,7 +115,7 @@ fn check_timeline(ctx: &mut Ctx, timeline: &Timeline) {
                 name: layer.name.clone(),
             });
             ctx.loc.frame = Some(frame.index);
-            ctx.warn(kind, message);
+            ctx.warn(WarningKind::Unsupported, message);
         }
     }
     ctx.loc.layer = None;
@@ -269,18 +245,19 @@ mod tests {
                 ],
             ),
             // 2: a folder inside the guide, holding a guided layer: its
-            // first tween is on the curve, its second span is one frame long
-            // and its third ends on a blank keyframe (neither moves).
+            // first tween is on the fill-only guide keyframe, its second span
+            // is one frame long and its third ends on a blank keyframe
+            // (neither moves).
             layer("folder", LayerKind::Folder, Some(0), Vec::new()),
             layer(
                 "nested",
                 LayerKind::Normal,
                 Some(2),
                 vec![
-                    keyframe(12, 3, motion(false), ball()),
-                    keyframe(15, 1, motion(false), ball()),
-                    keyframe(16, 2, motion(false), ball()),
-                    keyframe(18, 1, Tween::None, Vec::new()),
+                    keyframe(22, 3, motion(false), ball()),
+                    keyframe(25, 1, motion(false), ball()),
+                    keyframe(26, 2, motion(false), ball()),
+                    keyframe(28, 1, Tween::None, Vec::new()),
                 ],
             ),
             // 4: an unguided tween.
@@ -299,20 +276,20 @@ mod tests {
             .iter()
             .map(|(l, f, k, _)| (l.as_str(), *f, *k))
             .collect();
+        // The straight and the curved guide are followed as Flash follows
+        // them (orient to path included): not reported.
         assert_eq!(
             summary,
             [
-                ("ball", Some(10), WarningKind::Info),
                 ("ball", Some(20), WarningKind::Unsupported),
                 ("ball", Some(30), WarningKind::Unsupported),
-                ("nested", Some(12), WarningKind::Info),
+                ("nested", Some(22), WarningKind::Unsupported),
             ],
             "{found:?}"
         );
-        assert!(found[0].3.contains("orients to them"), "{found:?}");
-        assert!(!found[3].3.contains("orients"), "{found:?}");
-        assert!(found[1].3.contains("no stroked line"), "{found:?}");
-        assert!(found[2].3.contains("4096"), "{found:?}");
+        assert!(found[0].3.contains("no stroked line"), "{found:?}");
+        assert!(found[1].3.contains("4096"), "{found:?}");
+        assert!(found[2].3.contains("no stroked line"), "{found:?}");
     }
 
     #[test]

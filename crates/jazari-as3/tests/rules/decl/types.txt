@@ -1,5 +1,6 @@
 # Type annotations are removed: variables, parameters, return types,
-# catch clauses.
+# catch clauses. Number parameters are converted when the function starts
+# (decl/typed_params.txt).
 --- as3 root 1
 var count:Number = 3;
 var label:String = "done";
@@ -15,7 +16,7 @@ try {
 --- as2
 var count = 3;
 var label = "done";
-function sum(a, b) {
+function sum(a, b) { a = jazari.as3.Runtime.num(a); b = jazari.as3.Runtime.num(b);
 	return a + b;
 }
 function noop(e) {}

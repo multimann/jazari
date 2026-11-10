@@ -10,7 +10,7 @@
 use std::collections::HashSet;
 
 use jazari_as2::{Origin, Severity};
-use jazari_xfl::model::{SymbolKind, Timeline};
+use jazari_xfl::model::SymbolKind;
 use swf::{CharacterId, Color, FileAttributes, Tag};
 
 use crate::BuildMode;
@@ -32,15 +32,6 @@ pub struct Movie {
     pub num_frames: u16,
     /// Scene and frame of every root frame.
     pub frame_map: Vec<(usize, u32)>,
-}
-
-/// The display name of a scene.
-pub fn scene_name(scene: &Timeline, index: usize) -> String {
-    if scene.name.trim().is_empty() {
-        format!("Scene {}", index + 1)
-    } else {
-        scene.name.clone()
-    }
 }
 
 /// Builds the root timeline.
@@ -79,7 +70,7 @@ pub fn build(ctx: &mut Ctx<'_>) -> Movie {
     let mut frames: Vec<FrameOps> = Vec::new();
     let mut frame_map = Vec::new();
     for (si, scene) in doc.scenes.iter().enumerate() {
-        let scope = Scope::scene(scene_name(scene, si), si);
+        let scope = Scope::scene(ctx.scenes[si].0.clone(), si);
         let room = MAX_FRAMES - u32::try_from(frames.len()).unwrap_or(MAX_FRAMES);
         let mut count = scene.frame_count();
         if count > room {
@@ -130,7 +121,7 @@ pub fn build(ctx: &mut Ctx<'_>) -> Movie {
     }
     for (f, ops) in frames.iter().enumerate() {
         let o = match frame_map.get(f) {
-            Some((si, sf)) => Scope::new(scene_name(&doc.scenes[*si], *si)).origin(None, Some(*sf)),
+            Some((si, sf)) => Scope::new(ctx.scenes[*si].0.clone()).origin(None, Some(*sf)),
             None => Origin::default(),
         };
         encode_frame(ctx, ops, &mut DefSink::Root, &mut out, &o);

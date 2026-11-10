@@ -273,7 +273,8 @@ impl Compiler {
     /// Each module belongs in a `DoInitAction` for a sprite exported as
     /// `__Packages.<name>`, before the first frame that uses the class.
     /// Rascal's MTASC-style `X.main(this)` entry call is dropped, as Flash
-    /// has no such convention; two classes with a static `main` still fail.
+    /// has no such convention; two classes with a static `main` still fail
+    /// together (the publisher then compiles the classes one by one).
     pub fn compile_classes(&self, names: &[String]) -> Result<Vec<ClassModule>, Vec<Diagnostic>> {
         if names.is_empty() {
             return Ok(Vec::new());
@@ -289,6 +290,20 @@ impl Compiler {
                     .collect()
             })
             .map_err(|raw| raw_diagnostics(raw, &Origin::default()))
+    }
+
+    /// Compiles one AS2 class on its own, every other class served as an
+    /// empty stub, so that each class of a set can be checked once: the
+    /// errors found (in its own file, or a class it names that does not
+    /// exist) and the classes it names. A class whose check passes and
+    /// whose named classes all pass compiles with them, unless the set
+    /// fails as a whole (two classes with a static `main`).
+    pub fn check_class(&self, name: &str) -> ClassCheck {
+        let (raw, needs) = backend::check_class(&self.options, name);
+        ClassCheck {
+            errors: raw_diagnostics(raw, &Origin::default()),
+            needs,
+        }
     }
 
     /// Forgets every cached compile result.
@@ -435,6 +450,15 @@ fn raw_diagnostics(raw: Vec<RawDiagnostic>, origin: &Origin) -> Vec<Diagnostic> 
             }
         })
         .collect()
+}
+
+/// The result of [`Compiler::check_class`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClassCheck {
+    /// Errors found compiling the class on its own; empty when it compiles.
+    pub errors: Vec<Diagnostic>,
+    /// The other classes it names, fully qualified, in sorted order.
+    pub needs: Vec<String>,
 }
 
 /// A compiled AS2 class or interface.

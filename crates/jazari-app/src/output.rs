@@ -151,6 +151,29 @@ impl OutputLog {
         self.entries.push_back(entry);
     }
 
+    /// Puts `entry` in the place of the newest entry from `source` that
+    /// `matches`, so a message that changes (the translator's summary after
+    /// a build) keeps one row. Returns whether there was such an entry.
+    pub fn replace(
+        &mut self,
+        source: Source,
+        matches: impl Fn(&Entry) -> bool,
+        entry: Entry,
+    ) -> bool {
+        let found = self
+            .entries
+            .iter_mut()
+            .rev()
+            .find(|e| e.source == source && matches(e));
+        match found {
+            Some(old) => {
+                *old = entry;
+                true
+            }
+            None => false,
+        }
+    }
+
     /// Removes everything.
     pub fn clear(&mut self) {
         self.entries.clear();
@@ -369,6 +392,25 @@ mod tests {
             Some("a: tier 2")
         );
         assert!(log.find(Source::Publish, |_| true).is_none());
+    }
+
+    #[test]
+    fn an_entry_is_replaced_in_place() {
+        let mut log = OutputLog::default();
+        log.push(Entry::new(Level::Info, Source::As3, "summary: 2 of 2")); // 0
+        log.push(Entry::new(Level::Warning, Source::As3, "a warning")); // 1
+        log.push(Entry::new(Level::Info, Source::Publish, "summary: 2 of 2")); // 2
+        let new = Entry::new(Level::Error, Source::As3, "summary: 1 of 2");
+        assert!(log.replace(Source::As3, |e| e.text.starts_with("summary"), new.clone()));
+        assert_eq!(log.len(), 3);
+        assert_eq!(log.get(0), Some(&new));
+        assert_eq!(
+            log.get(2).map(|e| e.text.as_str()),
+            Some("summary: 2 of 2"),
+            "another source keeps its entry"
+        );
+        assert!(!log.replace(Source::App, |_| true, new));
+        assert_eq!(log.len(), 3);
     }
 
     #[test]

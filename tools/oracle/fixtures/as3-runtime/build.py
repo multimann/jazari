@@ -27,7 +27,7 @@ usage (python -I build.py <command> <fixture> <out> [options]):
   save     writes expected-trace.txt (Flash 8's Test Movie trace) and
            expected-click-trace.txt (Ruffle with clicks) into the fixture
   all      ruffle, flash8, host, dump and compare, in that order
-<fixture> is rt-listen, rt-import, rt-scope or all. --oracle is the
+<fixture> is rt-listen, rt-import, rt-scope, rt-convert or all. --oracle is the
 tools/oracle folder whose run-jsfl.ps1, capture-trace.ps1 and flash-lock.ps1
 take the shared Flash lock (default: this repository's). Paths must be ASCII
 (Flash 8 JSFL). Results and their reading: RESULTS.md.
@@ -91,6 +91,15 @@ FIXTURES = {
         ],
         "ruffle_frames": 4,
         "clicks": ["2:100,100", "3:250,100"],
+        "play_sec": 4,
+    },
+    "rt-convert": {
+        "symbols": {},
+        "scenes": [
+            {"name": "Scene 1", "frames": 1, "scripts": {0: "root-1.as"}, "labels": {}, "instances": []},
+        ],
+        "ruffle_frames": 2,
+        "clicks": [],
         "play_sec": 4,
     },
     "rt-scope": {

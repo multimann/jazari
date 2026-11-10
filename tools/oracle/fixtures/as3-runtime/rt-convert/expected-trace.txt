@@ -1,0 +1,28 @@
+C0 Number NaN | String  | !! false | num 0 | str []
+C1 Number NaN | String  12  | !! true | num 12 | str [ 12 ]
+C2 Number 10 | String  010 | !! true | num 10 | str [ 010]
+C3 Number 8 | String 010 | !! true | num 10 | str [010]
+C4 Number 26 | String 0x1A | !! true | num 26 | str [0x1A]
+C5 Number NaN | String -0x10 | !! true | num -16 | str [-0x10]
+C6 Number 1500 | String +1.5e3 | !! true | num 1500 | str [+1.5e3]
+C7 Number 0.5 | String .5 | !! true | num 0.5 | str [.5]
+C8 Number 5 | String 5. | !! true | num 5 | str [5.]
+C9 Number 1 | String 1e | !! true | num 1 | str [1e]
+C10 Number NaN | String -Infinity | !! true | num -Infinity | str [-Infinity]
+C11 Number NaN | String Infinity | !! true | num Infinity | str [Infinity]
+C12 Number NaN | String abc | !! true | num NaN | str [abc]
+C13 Number NaN | String 12abc | !! true | num NaN | str [12abc]
+C14 Number NaN | String 0x | !! true | num NaN | str [0x]
+C15 Number NaN | String null | !! false | num 0 | str <null>
+C16 Number NaN | String undefined | !! false | num NaN | str <null>
+C17 Number NaN | String NaN | !! false | num NaN | str [NaN]
+C18 Number 1 | String true | !! true | num 1 | str [true]
+C19 Number 0 | String false | !! false | num 0 | str [false]
+C20 Number NaN | String 7 | !! true | num 7 | str [7]
+C21 Number 0 | String 0 | !! true | num 0 | str [0]
+C22 Number 0.25 | String 0.25 | !! true | num 0.25 | str [0.25]
+C23 Number NaN | String [object Object] | !! true | num 3 | str [[object Object]]
+C24 Number NaN | String 8 | !! true | num 8 | str [8]
+C tab 7 NaN
+C clip NaN _level0 true
+C digits 3.14 1.15 -0.0025 Infinity

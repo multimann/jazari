@@ -1,0 +1,25 @@
+# Flash 8 and Rascal fold ! of a constant string with SWF 6 rules ("x"
+# reads as NaN, so !"x" is true); AS3 is false for any non-empty string.
+# The translator decides constant strings itself: in Boolean stores, in
+# Boolean() and under !.
+--- as3 root 1
+var b1:Boolean = "a" + "b";
+var b2:Boolean = "0" + "";
+var b3:Boolean = !"x";
+var b4:Boolean = !!("" + "");
+var b5 = Boolean("n" + 1);
+var b6 = !("" + null);
+var b7:Boolean = "" + "" + "";
+if (!"0") trace("never");
+var b8:Boolean = 1 + 2 + "";
+--- as2
+var b1 = true;
+var b2 = true;
+var b3 = false;
+var b4 = !true;
+var b5 = true;
+var b6 = false;
+var b7 = false;
+if (false) trace("never");
+var b8 = !!(1 + 2 + "");
+--- diagnostics

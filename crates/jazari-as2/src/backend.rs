@@ -194,6 +194,46 @@ pub(crate) fn compile_classes(
     })
 }
 
+/// Compiles class `name` on its own, every other class served as an empty
+/// stub: the errors found (in its own file, or a class it names that does
+/// not exist), and the classes it names, fully qualified.
+pub(crate) fn check_class(
+    options: &CompilerOptions,
+    name: &str,
+) -> (Vec<RawDiagnostic>, Vec<String>) {
+    let task = || {
+        let provider = Provider::new(options, "", ClassMode::Stub);
+        provider.as_is.borrow_mut().insert(name.to_owned());
+        provider.expect_classes(&[name.to_owned()]);
+        let mut builder = ProgramBuilder::new(ByRef(&provider)).with_compile_options(
+            CompileOptions::default()
+                .with_swf_version(options.swf_version)
+                .with_optimizations(OptimizationOptions::full()),
+        );
+        builder.add_class(name);
+        let errors = match builder.build() {
+            Ok(_) => Vec::new(),
+            Err(error) => provider.diagnostics(&error),
+        };
+        let needs = provider
+            .classes
+            .borrow()
+            .iter()
+            .filter(|c| c.as_str() != name)
+            .cloned()
+            .collect();
+        (errors, needs)
+    };
+    isolate(task).unwrap_or_else(|panic| {
+        (
+            vec![RawDiagnostic::without_position(format!(
+                "internal compiler error (Rascal panicked): {panic}"
+            ))],
+            Vec::new(),
+        )
+    })
+}
+
 /// The class modules of an SWF built by Rascal. Its DoAction, which only
 /// holds an MTASC-style `X.main(this)` call, is left out.
 fn modules(swf_bytes: &[u8]) -> Result<Vec<Module>, String> {
@@ -291,7 +331,8 @@ fn do_action_payload(swf_bytes: &[u8]) -> Result<Vec<u8>, String> {
 /// How class files are served.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ClassMode {
-    /// As `class a.b.C {}` / `interface a.b.C {}` stubs.
+    /// As `class a.b.C {}` / `interface a.b.C {}` stubs, except the classes
+    /// in [`Provider::as_is`].
     Stub,
     /// As they are.
     Real,
@@ -319,6 +360,8 @@ pub(crate) struct Provider<'a> {
     missing: RefCell<Vec<Dependency>>,
     /// Classes requested while compiling, fully qualified.
     pub(crate) classes: RefCell<BTreeSet<String>>,
+    /// Classes served as they are in [`ClassMode::Stub`], fully qualified.
+    as_is: RefCell<BTreeSet<String>>,
 }
 
 impl<'a> Provider<'a> {
@@ -331,6 +374,7 @@ impl<'a> Provider<'a> {
             class_files: RefCell::new(BTreeSet::new()),
             missing: RefCell::new(Vec::new()),
             classes: RefCell::new(BTreeSet::new()),
+            as_is: RefCell::new(BTreeSet::new()),
         }
     }
 
@@ -565,8 +609,10 @@ impl SourceProvider for ByRef<'_, '_> {
         let fqn = path.trim_end_matches(".as").replace(['/', '\\'], ".");
         provider.classes.borrow_mut().insert(fqn.clone());
         match provider.mode {
-            ClassMode::Stub => Ok(class_stub(&text, &fqn).unwrap_or(text)),
-            ClassMode::Real => Ok(text),
+            ClassMode::Stub if !provider.as_is.borrow().contains(&fqn) => {
+                Ok(class_stub(&text, &fqn).unwrap_or(text))
+            }
+            ClassMode::Stub | ClassMode::Real => Ok(text),
         }
     }
 

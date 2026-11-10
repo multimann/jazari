@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DOMDocument xmlns="http://ns.adobe.com/xfl/2008/" width="400" height="300" frameRate="12" backgroundColor="#FFFFFF" xflVersion="2.0">
+  <timelines>
+    <DOMTimeline name="Scene 1">
+      <layers>
+        <DOMLayer name="actions">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[// Values reach the typed variables untyped (*), as strict mode allows.
+var raw:Array = ["", " 12 ", " 010", "0x1A", "-0x10", "+1.5e3", ".5", "5.", "-Infinity",
+	"abc", "12abc", "0x", null, undefined, NaN, true, false, [7], "0", 0.25];
+
+function asNumber(v:*):Number {
+	var n:Number = v;
+	return n;
+}
+function asString(v:*):String {
+	var s:String;
+	s = v;
+	return s === null ? "<null>" : "[" + s + "]";
+}
+function asBoolean(v:*):Boolean {
+	var b:Boolean = v;
+	return b;
+}
+for (var i:int = 0; i < raw.length; i++) {
+	trace(i, asNumber(raw[i]), asString(raw[i]), asBoolean(raw[i]));
+}
+
+function viaParams(n:Number, s:String, b:Boolean):String {
+	return n + " " + (s === null ? "<null>" : s) + " " + b;
+}
+trace("params", viaParams(raw[1], raw[15], raw[0]));
+trace("params", viaParams(raw[12], raw[12], raw[12]));
+
+var total:Number = 1;
+var word:String = "n";
+var on:Boolean = false;
+var five:* = "5";
+total += five;
+word += 3;
+total -= 1;
+on = five;
+trace("compound", total, total + 1, word, on);
+
+function setTotal(v:*):void {
+	total = v;
+}
+setTotal("  2.5e1  ");
+trace("from a function", total, total * 2);
+
+// A unary plus and the value of v++ are numbers in AS3.
+var pv:* = "5";
+var up:Number = +pv;
+var post:Number = pv++;
+trace("plus", up + 1, post + 1, pv, +pv + 1);
+
+// A comparison with NaN or undefined is false, <= and >= included.
+var nan:Number = raw[14];
+var lt:Boolean = nan < 1;
+var le:Boolean = nan <= 1;
+var ge:Boolean = nan >= 1;
+var gate:int = 0;
+if (nan <= 1) gate++;
+if (raw[13] >= 0) gate++;
+trace("compare", lt, le, ge, gate, 2 <= 2, nan >= nan);
+
+// Any non-empty constant string is true.
+var c1:Boolean = "a" + "b";
+var c2:Boolean = "0" + "";
+var c3:Boolean = !"x";
+trace("constants", c1, c2, c3, Boolean("n" + 1), !("" + ""));
+stop();]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+      </layers>
+    </DOMTimeline>
+  </timelines>
+</DOMDocument>

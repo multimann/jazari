@@ -30,16 +30,25 @@ A vertical slice through every layer of the tool:
 Out of scope for M1 (warn, never crash): editing tools, saving XFL, motion
 guides (added after M1, below), sounds, video, camera/layer depth, IK,
 Arabic in dynamic/input text, AS2
-classes from external `.as` files (best effort), ActionScript 3 (scripts of
-an AS3 document that happen to parse as AS2 are compiled, the others are
-skipped under one summary diagnostic). Scene gotos are resolved at compile
-time as Flash 8 does (section 6, Scenes); computed frames
-(`gotoAndPlay(expr)`) carry the scene bias, which is unverified against Flash.
+classes from external `.as` files (best effort), and ActionScript 3 as a
+language. Scene gotos are resolved at compile time as Flash 8 does (section
+6, Scenes); computed frames (`gotoAndPlay(expr)`) carry the scene bias, and
+Flash 8 compiles the same bytes (`tools/oracle/fixtures/as3-runtime/RESULTS.md`,
+answer 4).
 
 Added after M1: shape tweens, published as Flash 8 publishes them (section 6,
 Shape tweens), the reading of real Flash CC and Animate files (section 5,
-Real Flash CC and Animate files), and classic tweens along motion guides
-(section 6, Motion guides).
+Real Flash CC and Animate files), classic tweens along motion guides
+(section 6, Motion guides), and the translation of ActionScript 3 frame
+scripts (section 14). AS3 is still not a supported language: an Animate
+document whose `ActionScriptVersion` is 3 has its snippet-style frame
+scripts translated to AS2 when it is published (the CLI) or opened (the
+app), and is published as SWF 8 with no ActionScript 3 in it; class code
+and anything else the translator does not know is reported, and AS3 is
+never edited.
+`jazari-publish` on its own does not translate: given an AS3 document, it
+compiles the frame scripts that parse as AS2 and skips the others under one
+summary diagnostic.
 
 ## 2. Hard constraints
 
@@ -288,9 +297,10 @@ are decoded per JPEXS's format, including the versioned lossless header (see
   each shape's matrix applied, in twips, at most `MAX_GUIDE_SEGMENTS`
   (4096). `reader/guides.rs` reports, once per guided tween, only what the
   publisher cannot do as Flash does: a guide over that bound (warning, not
-  followed), a guide keyframe with no stroked line (warning: fills, symbols
-  or text only, untested in Flash), and curved guides (Info: Flash 8's
-  speed along a curve is not known).
+  followed) and a guide keyframe with no stroked line (warning: fills,
+  symbols or text only, untested in Flash). Curved guides are followed with
+  Flash 8's own timing and are not reported (they were, as Info, until
+  2026-11-10).
 - **3D.** The "3D transforms are ignored" warning needs a non-zero
   `rotationX/Y/Z`, `z` or `centerPoint3DZ`, or a `matrix3D`.
   `centerPoint3DX/Y`, which Flash CC writes on ordinary 2D instances, do not
@@ -386,7 +396,8 @@ Rules (details and citations in `docs/research/swf-writer.md`):
   where each one lands. Nothing in the SWF names a scene. Scene gotos are
   resolved when compiling (`tests/fixtures/scenes`): frame scripts of a scene
   and button handlers on a scene timeline are compiled with a
-  `jazari_as2::SceneContext` (every scene's name and first root frame), so
+  `jazari_as2::SceneContext` (every scene's name and first root frame, from
+  `Document::scene_table()`, which also names the scene scopes), so
   `nextScene()`/`prevScene()` become a bare `GotoFrame` to the first frame of
   the next/previous scene (which stops the playhead, as in Flash), a bare
   `gotoAndPlay(n)` counts from the current scene's first frame,
@@ -447,17 +458,22 @@ Rules (details and citations in `docs/research/swf-writer.md`):
   keyframe's other elements are hidden for the span. When either bottom
   element is not an instance, or the next keyframe is blank, nothing moves.
   The end keyframe is then placed from its own elements under the identity
-  rules above. Interpolate in `f64`, decomposing into scale, skew, rotation and
-  translation with the rotate mode and times, and round once to twips and
-  Fixed16. Colour effects and matching filter lists interpolate too. Calibrate
+  rules above. Decompose into scale, skew and rotation with the rotate mode
+  and times, and build each in-between in Flash's own units (Fixed16 and
+  twips). Colour effects and matching filter lists interpolate too. Calibrate
   the ease curve and the decomposition against the matrices in the Flash 8
   reference SWFs of the `tweens` fixture: they must agree to within 1 twip.
   As calibrated (`src/tween/`, `tests/fixtures/tween-probes`): progress is
   the 16.16 value `round(k*65536/n)` and drives matrix, colour and filters;
+  keyframe angles are the arctangent of a 16.16-rounded component ratio;
   rotation uses Flash 8's quarter-degree sine table; the transformation point
-  moves on a straight line; rotate *none* does not rotate; colour keyframes
-  are rounded to SWF units before interpolating; filter lists are aligned
-  like a diff by kind. The XFL-to-ease sign mapping lives in one place,
+  moves on a straight line; the in-between matrix is the start keyframe's
+  matrix concatenated, with Flash's rounded fixed-point products, with a
+  delta about the start keyframe's transformation point (undo its linear
+  part, scale, turn, move), which is what puts an off-centre or turned
+  tween where Flash 8 does to the twip (`tween/matrix.rs`); rotate *none*
+  does not rotate; colour keyframes are rounded to SWF units before
+  interpolating; filter lists are aligned like a diff by kind. The XFL-to-ease sign mapping lives in one place,
   `jazari_xfl::model::ide_ease()`, which `tween::ide_ease()` calls (JPEXS
   writes the sign flipped).
 - **Motion guides** (`src/tween/guide.rs`, `tests/fixtures/guides` and
@@ -474,20 +490,29 @@ Rules (details and citations in `docs/research/swf-writer.md`):
   without odd vertices is one loop, travelled the shorter way. The guide
   is used only when both keyframes' transformation points are under 80
   twips from the path and the edge nearest each is on the walk; otherwise
-  the tween is published straight, exactly as without a guide. In-between
-  frame k puts the transformation point at arc length `s0 + (s1 − s0)·q`
-  (s0, s1: the keyframes' nearest points on the walk; q: the eased 16.16
-  progress), and the translation is made from it as in `tween/matrix.rs`.
-  Orient to path interpolates the keyframes' rotations relative to the
-  travel direction (τ0 leaving s0, τ1 arriving at s1) with the rotate mode
-  and adds the direction at the frame's point. Scale, skew, colour and
-  filters interpolate as without a guide. The tweens that follow one guide
-  keyframe share its path and its walks (one per start vertex): a walk at
-  the segment bound is quadratic and its chords take megabytes, so they are
-  never computed per tween. Polylines match Flash 8 within 1
-  twip (2 with an off-centre transformation point and rotation); curves
-  are measured by arc length, which Flash 8 does not quite do (section
-  13).
+  the tween is published straight, exactly as without a guide. The way
+  runs along the walk from the start keyframe's nearest point to the end
+  keyframe's (on a loop the shorter way), its edges turned to face the
+  travel and the last one cut at the end keyframe's point. The timing is
+  Flash 8's own, not arc length: what is left of the way is measured by a
+  line's length and a quadratic's left Riemann sum of its speed over 16
+  cells; in-between frame k (eased 16.16 progress q) aims at
+  `total·(1 − q)` left, and a walker that keeps its place from frame to
+  frame walks the difference off cell by cell, starting again from the
+  start keyframe when the progress went back. On lines that is arc length;
+  on curves the instance runs ahead or lags by up to ~5 % of the curve.
+  Since a frame depends on the one before, a plan walks its frames in order
+  once and remembers them (`GuidePlan::pose`), so `gotoAndStop` order and
+  graphic playback do not matter. The translation is made from the point
+  as in `tween/matrix.rs`. Orient to path interpolates the keyframes'
+  rotations relative to the travel direction (τ0 leaving the start point,
+  τ1 arriving at the end point) with the rotate mode and adds the
+  direction where the walker stands. Scale, skew, colour and filters
+  interpolate as without a guide. The tweens that follow one guide keyframe
+  share its path and its walks (one per start vertex): a walk at the
+  segment bound is quadratic and its chords take megabytes, so they are
+  never computed per tween. Polylines and curves match Flash 8 within 1
+  twip; `tools/oracle/guide-check.py` is the same model in Python.
 - **Shape tweens** (`src/morph/`, `tests/fixtures/shapetweens` and
   `shapetween-probes`, MANIFEST "How Flash 8 publishes shape tweens"):
   - One DefineMorphShape per tween span, or DefineMorphShape2 when a
@@ -574,7 +599,13 @@ Rules (details and citations in `docs/research/swf-writer.md`):
   `filter::adjust_color_matrix`), equal to Flash 8's to f32 precision.
 - **Frame scripts and handlers** are compiled through `jazari-as2`.
   Diagnostics carry the location (scene/symbol, layer, frame or instance).
-  A failed script is skipped and the publish continues. An error in a
+  A failed script is skipped and the publish continues. AS2 classes go
+  into `__Packages` modules; a class that fails to compile is left out with
+  the classes that need it and the others are published, as Flash 8 does
+  (`script::class_tags`: when the joint compile fails, each class is checked
+  once on its own, the others served as stubs, with
+  `jazari_as2::Compiler::check_class`, so the fallback stays linear in the
+  number of classes). An error in a
   linkage class's file is located at the symbol that links it. For an
   ActionScript 3 document one summary diagnostic comes before the script
   errors: an error with the count of failed scripts in a release build
@@ -788,10 +819,10 @@ jazari-cli compare <doc> <reference.swf> <outdir>   # publish, render both, per-
   when it is unset (`jazari-xfl` `tests/samples.rs` and the cubics survey,
   `jazari-cli` `tests/sample_morphs.rs`, `jazari-publish`
   `tests/sample_parity.rs`, which compares our SWF with the one Animate
-  published from the same file: root clip and button census per frame, and
-  clip matrices inside sprites to 1 twip). The samples may be private: the
-  tests never name a file, print counts only, and their output goes under
-  `target/`.
+  published from the same file: root clip and button census per frame,
+  root clip positions and clip matrices inside sprites to 1 twip). The
+  samples may be private: the tests never name a file, print counts only,
+  and their output goes under `target/`.
 - **Unit tests** in each crate run without Ruffle.
 
 ## 12. Acceptance for M1
@@ -872,16 +903,20 @@ change behaviour, and are accepted:
   numbers (`getDepth()`) are smaller than Flash 8's; stacking order and
   identity are Flash's (`continuity`). After a classic tween's span Flash 8
   sometimes moves shapes to other depths (`tween-probes/swap` frame 11); we
-  keep theirs (same pixels). Motion guides (after M1): on curved guide
-  edges we move at uniform arc length, Flash 8 does not (its rule is
-  unknown): the instance stays on the curve but can be up to ~1.5 % of the
-  curve's length ahead or behind (19-51 twips in `guides`, 101 on a
-  hairpin in `guide-probes/curves`), so those golden rows stay reported. A
-  guide with more than 4096 segments is not followed (a bound against
-  hostile files; Flash would follow it). Extrapolated, not probed: a guided
-  tween toward another symbol follows the guide like any other; loops with
-  equal ways round go forwards; distances are measured in the guided
-  timeline's own coordinates, whatever the parent clip's scale.
+  keep theirs (same pixels). Motion guides (after M1): curves follow Flash
+  8's timing since 2026-11-10 (they moved at uniform arc length before, up
+  to 101 twips off), within 1 twip; about 2 % of the frames on curves round
+  to the other twip next to a half twip, where Flash 8's rounding is not
+  pinned down, and straight tweens whose guide Flash ignores are a twip off
+  on a few frames next to a half twip (`guides` `snap_*`), so the `guides`
+  trace stays reported. A guide with more than 4096 segments is not
+  followed (a bound against hostile files; Flash would follow it).
+  Extrapolated, not probed: a guided tween toward another symbol follows
+  the guide like any other; loops with equal ways round go forwards (and
+  choose by arc length, not by Flash 8's measure); a keyframe off a curve
+  in the middle of the way sits at its nearest point; distances are
+  measured in the guided timeline's own coordinates, whatever the parent
+  clip's scale.
 - **jazari-app.** `--frame N` is a root frame of the movie and opens the
   scene that holds it. Hidden developer flags (`--test-movie`, `--test-swf`,
   `--stage-swf`, `--select-layer`, `--open-menu`, `--show-about`,
@@ -961,8 +996,11 @@ XFL ── jazari_xfl::open ──► Document (publish.actionscript_version >= 
   listener lists per target and event type and dispatches them from the AS2
   slots (`onRelease`, `onPress`, `onRollOver`, …) with `fn.call(owner,
   evt)`; it also keeps AS3's `enabled` apart from AS2's and gives computed
-  goto frames for `_root`'s method form (`rootFrame`). It is published as a `__Packages` class module only when a script
-  uses it. Its behaviour was checked against Flash 8's compiler and Flash
+  goto frames for `_root`'s method form (`rootFrame`), and converts values
+  stored into `Number` and `String` variables as AS3 does (`num`, `str`).
+  It is published as a `__Packages` class module only when a script
+  uses it, and stays when a user class fails to compile. Its behaviour was
+  checked against Flash 8's compiler and Flash
   Player 8 (`tools/oracle/fixtures/as3-runtime/RESULTS.md`).
 - **Linter** (`lint`). `lint_flash8` finds, in generated text, AS2 that
   Rascal accepts and Flash 8 rejects or compiles differently; `as3_idioms`
@@ -981,9 +1019,10 @@ jazari-as2 `backend.rs`, jazari-cli `docdump.rs`, `commands.rs` and
   `as3_config_const` and `library_path`; `Linkage` gains `base_class`.
   `Document::scene_table()` gives each scene's display name (a blank name
   reads `Scene N`) and its 0-based first root frame, the shape of
-  `SceneContext::scenes`. `jazari-publish` still computes its own
-  `script::scene_context`; `jazari-publish/tests/scene_table_agreement.rs`
-  asserts that both agree until the publisher switches.
+  `SceneContext::scenes`. `jazari-publish` takes its scene names and
+  starts from it (`Ctx::scenes`, for scene scopes and scene gotos);
+  `jazari-publish/tests/scene_table_agreement.rs` checks the table against
+  the published root layout and Flash's naming rule.
 - **jazari-as2.** `CompilerOptions::virtual_classes` (fully qualified name
   → AS2 source) is consulted before the disk class paths and takes part in
   the cache key; `shadowed_classes()` lists the class files a virtual class
@@ -1009,7 +1048,9 @@ jazari-as2 `backend.rs`, jazari-cli `docdump.rs`, `commands.rs` and
   (`OpenDoc::as3`); every build (stage, Test Movie, File > Publish)
   publishes the lowered copy with the runtime class and remaps its
   diagnostics. Output gets the translator's rows once, under the source
-  "AS3". The Actions panel shows [AS3] [AS2 (generated)] [Side by side]
+  "AS3"; after each build its summary row counts a script the compiler
+  rejected as not published, as the CLI's summary does, and changes in
+  place. The Actions panel shows [AS3] [AS2 (generated)] [Side by side]
   with one gutter of line marks, underlined diagnostics and a banner over
   unpublished scripts; Properties shows "n of m" scripts translated and the
   document class; the Timeline marks keyframes whose translation has an
@@ -1031,8 +1072,16 @@ jazari-as2 `backend.rs`, jazari-cli `docdump.rs`, `commands.rs` and
   mouse events; the trace must equal `expected-trace.txt` apart from the
   row's pinned known gaps. It also checks diagnostics (`unsupported`), the
   `getURL` targets (`links`), the AS2 behaviour of the same lines
-  (`as2-silent`) and the `jazari-cli` binary end to end. These fixtures have
+  (`as2-silent`) and the `jazari-cli` binary end to end, and publishes
+  `listeners` with a broken AS2 class on its class path (the runtime class
+  stays, the listeners run). These fixtures have
   no `flash8.swf`, so `golden.rs` (unchanged) does not pick them up.
+- `jazari-publish/tests/classes.rs`: a class that fails to compile leaves
+  out only itself and the classes that need it, a virtual class stays, and
+  two classes with a static `main` are both published, as Flash 8 does
+  (the oracle run of `docs/research/as3-to-as2.md`, section 9.3);
+  `hostile.rs` bounds the time of a chain of 1000 classes with a broken
+  end.
 - Opt-in, with `JAZARI_SAMPLES`: `jazari-as3` `tests/parser_samples.rs`,
   `tests/lowering_samples.rs` and `tests/samples.rs` (the last publishes the
   lowered sample and compares its root frame, frame by frame, with the

@@ -21,10 +21,12 @@
 //! - **Progress** ([`ease`]): step `k` of `n` is `round(k·65536/n)/65536`,
 //!   eased by the classic quadratic ease (or a custom ease curve), in 16.16.
 //!   The same progress drives the matrix, the colour and the filters.
-//! - **Matrix** ([`matrix`]): decomposed into scales and two angles,
-//!   interpolated with the rotate mode, rebuilt with Flash's quarter-degree
-//!   sine table ([`trig`]); the transformation point moves on a straight
-//!   line. Rotate "none" keeps the start angle.
+//! - **Matrix** ([`matrix`]): decomposed into scales and two angles (each
+//!   from a 16.16-rounded component ratio), interpolated with the rotate
+//!   mode, rebuilt with Flash's quarter-degree sine table ([`trig`]) and
+//!   fixed-point matrix products about the start keyframe's transformation
+//!   point, which moves on a straight line. Rotate "none" keeps the start
+//!   angle.
 //! - **Colour**: both keyframes' colour transforms are first rounded to what
 //!   the SWF stores (multipliers in 1/256, offsets in whole units); each of
 //!   the eight numbers then moves linearly and is rounded half up.
@@ -35,11 +37,13 @@
 //!   the `tween-probes/graphics` probe confirms it, "sync" included, since
 //!   the IDE already stores the synchronised first frame at each keyframe).
 //! - **Motion guides** ([`guide`]): on a guided layer the transformation
-//!   point follows the guide's path at the arc length the progress gives,
-//!   and orient to path turns the instance with the path; everything else
-//!   interpolates as without a guide (`guides`, `guide-probes`). When Flash
-//!   ignores the guide (a keyframe 80 twips or more off it, or on a branch
-//!   the path does not reach), so do we.
+//!   point follows the guide's path, as far along it as the progress asks
+//!   by Flash 8's own measure (arc length on lines, Riemann cells on
+//!   curves, walked from frame to frame), and orient to path turns the
+//!   instance with the path; everything else interpolates as without a
+//!   guide (`guides`, `guide-probes`). When Flash ignores the guide (a
+//!   keyframe 80 twips or more off it, or on a branch the path does not
+//!   reach), so do we.
 
 mod ease;
 mod filters;
@@ -88,7 +92,7 @@ pub fn tweened_state(
     }
     let q = ease::progress(tween, step, steps);
     let guided = guide.map(|g| {
-        let pose = g.pose(q);
+        let pose = g.pose(step, |k| ease::progress(tween, k, steps));
         matrix::Guided {
             point: Pt::new(pose.point.x / 20.0, pose.point.y / 20.0),
             orient: tween.orient_to_path.then_some(matrix::Orient {

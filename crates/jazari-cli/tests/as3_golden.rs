@@ -121,6 +121,12 @@ const TABLE: &[Row] = &[
         gaps: &[],
     },
     Row {
+        name: "typed-stores",
+        frames: 2,
+        not_published: 0,
+        gaps: &[],
+    },
+    Row {
         name: "unsupported",
         frames: 3,
         not_published: 2,
@@ -466,6 +472,100 @@ fn as3_lines_compile_silently_as_as2() {
         "hidden in the translation"
     );
     assert_eq!(centre(&swf), [0xCC, 0, 0], "still drawn in plain AS2");
+}
+
+/// Copies the folder `from` into `to`, recursively.
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).expect("create folder");
+    for entry in std::fs::read_dir(from).expect("read folder").flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            copy_dir(&path, &to.join(entry.file_name()));
+        } else {
+            std::fs::copy(&path, to.join(entry.file_name())).expect("copy file");
+        }
+    }
+}
+
+/// A user AS2 class that does not compile, on the class path of a
+/// translated document, leaves the runtime class in the SWF: the listeners
+/// of `listeners` still run, and the class's error is reported. (Before,
+/// one failing class left every class out, so every listener did nothing.)
+/// Translated scripts name no user class, so a plain AS2 layer added to the
+/// lowered copy pulls the broken class in, inside a function that never
+/// runs, and the trace stays the fixture's.
+#[test]
+fn a_broken_class_on_the_class_path_keeps_the_runtime() {
+    let row = TABLE
+        .iter()
+        .find(|r| r.name == "listeners")
+        .expect("listeners");
+    let fixture = fixture_dir(row.name);
+    let work = output_dir("broken-class");
+    let _ = std::fs::remove_dir_all(work.join("xfl"));
+    copy_dir(&fixture.join("xfl"), &work.join("xfl"));
+    let broken = work.join("xfl/probe/Broken.as");
+    std::fs::create_dir_all(broken.parent().expect("a folder")).expect("create folder");
+    std::fs::write(
+        &broken,
+        "class probe.Broken {\n\tstatic function oops():String {\n\t\treturn \"x\" + ;\n\t}\n}\n",
+    )
+    .expect("write class");
+
+    let doc = open(&work);
+    let mut lowered = publishing::lower(&doc).expect("lowered");
+    let root = &mut lowered.doc.scenes[0];
+    let frames = root.frame_count();
+    root.layers.push(jazari_xfl::model::Layer {
+        name: "user".to_owned(),
+        frames: vec![jazari_xfl::model::Frame {
+            index: 0,
+            duration: frames,
+            script: Some("function never() {\n\treturn probe.Broken.oops();\n}\n".to_owned()),
+            ..jazari_xfl::model::Frame::default()
+        }],
+        ..jazari_xfl::model::Layer::default()
+    });
+    let mut options = publishing::compiler_options(&doc);
+    assert!(jazari_as3::add_runtime(&mut options).is_empty());
+    let out = jazari_publish::publish(
+        &lowered.doc,
+        &jazari_publish::PublishOptions {
+            mode: BuildMode::Release,
+            compress: true,
+        },
+        &jazari_text::FontLibrary::embedded_only(),
+        &jazari_as2::Compiler::new(options),
+    );
+    let diagnostics = lowered.remap(out.diagnostics);
+    let errors: Vec<String> = diagnostics
+        .iter()
+        .filter(|d| d.severity == Severity::Error)
+        .map(ToString::to_string)
+        .collect();
+    assert!(
+        !errors.is_empty() && errors.iter().all(|e| e.contains("probe/Broken.as")),
+        "{errors:?}"
+    );
+    let swf = out.swf.expect("published");
+    std::fs::write(work.join("ours.swf"), &swf).expect("write SWF");
+    let dump = swfdump::dump(&swf, "broken-class", SwfDumpOptions::default()).expect("dumps");
+    assert!(
+        dump.contains("__Packages.jazari.as3.Runtime"),
+        "no runtime class"
+    );
+    assert!(!dump.contains("__Packages.probe.Broken"));
+
+    let run = run_headless_with(
+        &swf,
+        row.frames,
+        &RunInput {
+            clicks: clicks(&fixture),
+        },
+    )
+    .expect("runs");
+    let expected = read_lines(&fixture.join("expected-trace.txt"));
+    assert_eq!(traces(&run.log), with_gaps(&expected, row.gaps));
 }
 
 /// The link targets in the disassembly: the AS3 default window is a new

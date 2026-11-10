@@ -3,7 +3,7 @@
 //! the instances on it. Lines with right-to-left text are shaped. Only the
 //! visible rows are laid out, so long scripts stay fast. The scripts of an
 //! ActionScript 3 document are shown with their translation
-//! ([`actions_as3`](super::actions_as3)).
+//! ([`actions_as3`]).
 
 use eframe::egui::{self, CornerRadius, RichText, ScrollArea, Shape, Ui};
 use jazari_xfl::model::{Element, Frame};

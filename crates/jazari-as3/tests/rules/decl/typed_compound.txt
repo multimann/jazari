@@ -1,0 +1,38 @@
+# Compound stores convert only a result that may not be of the type: n +=
+# v for a Number when v may be no number (1 + "5" is "15", stored as 15),
+# any operator but += for a String, any operator for a Boolean.
+--- as3 root 1
+var data = [7];
+var raw = data[0];
+var n:Number = 1;
+var s:String = "x";
+var b:Boolean = false;
+n += raw;
+n += 2 * raw;
+n += n;
+n -= raw;
+n *= raw;
+n++;
+s += raw;
+s -= 1;
+s *= raw + 1;
+b |= raw;
+b += 1;
+--- as2
+var data = [7];
+var raw = data[0];
+var n = 1;
+var s = "x";
+var b = false;
+n = jazari.as3.Runtime.num(n + raw);
+n += 2 * raw;
+n += n;
+n -= raw;
+n *= raw;
+n++;
+s += raw;
+s = jazari.as3.Runtime.str(s - 1);
+s = jazari.as3.Runtime.str(s * (raw + 1));
+b = !!(b | raw);
+b = !!(b + 1);
+--- diagnostics

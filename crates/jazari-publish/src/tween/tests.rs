@@ -90,23 +90,145 @@ fn the_transformation_point_moves_in_a_straight_line() {
     let b = Matrix::new(0.0, 1.0, -1.0, 0.0, 220.0, 185.0);
     let q = (15.0f64 * 65536.0 / 30.0).round() / 65536.0;
     let m = interpolate(&t, &a, &b, tp, tp, q);
-    assert!((tw(m.tx) - 2347).abs() <= 1, "{m:?}");
-    assert!((tw(m.ty) - 3163).abs() <= 1, "{m:?}");
+    assert_eq!((tw(m.tx), tw(m.ty)), (2347, 3163));
     // With the point at the registration point, tx and ty simply lerp.
     let m = interpolate(&t, &a, &b, O, O, 0.5);
     assert_eq!((tw(m.tx), tw(m.ty)), (2450, 3350));
 }
 
 #[test]
+fn products_are_rounded_one_by_one() {
+    // tween-probes/tpoint, layer tp_corner_scale: Corner at (25, 250)
+    // scaled to (2, 0.5) at (140, 315). The exact ty of frame 2 is 5043.34
+    // twips; Flash 8 wrote 5044, because d·5200 and d·5000 (the start
+    // keyframe's transformation point and registration point) are each
+    // rounded to a whole twip.
+    let t = tween(RotateMode::Auto, 0);
+    let tp = Pt { x: 35.0, y: 10.0 };
+    let a = Matrix::new(1.0, 0.0, 0.0, 1.0, 25.0, 250.0);
+    let b = Matrix::new(2.0, 0.0, 0.0, 0.5, 140.0, 315.0);
+    let q = 2185.0 / 65536.0;
+    let m = interpolate(&t, &a, &b, tp, tp, q);
+    assert_eq!(
+        (fx(m.a), fx(m.b), fx(m.c), fx(m.d), tw(m.tx), tw(m.ty)),
+        (67721, 0, 0, 64444, 577, 5044)
+    );
+    // tween-probes/ease, layer ease_all: (60, 210) -> turned 90 degrees and
+    // doubled at (460, 210), the transformation point at the registration
+    // point, ease 60 (frame 10's eased progress is 39223/65536). Scaling
+    // and turning are two steps, so even here ty leaves 4200 on some frames
+    // (frame 10: 4199).
+    let t = tween(RotateMode::Auto, 0);
+    let a = Matrix::new(1.0, 0.0, 0.0, 1.0, 60.0, 210.0);
+    let b = Matrix::new(0.0, 2.0, -2.0, 0.0, 460.0, 210.0);
+    let m = interpolate(&t, &a, &b, O, O, 39223.0 / 65536.0);
+    assert_eq!(
+        (fx(m.a), fx(m.b), fx(m.c), fx(m.d), tw(m.tx), tw(m.ty)),
+        (61625, 84512, -84512, 61625, 5988, 4199)
+    );
+}
+
+#[test]
+fn a_turned_start_keyframe_is_undone_first() {
+    // tween-probes/matrices, layer r42_48: 42 -> 48 degrees (matrices set
+    // through JSFL, so truncated to 16.16), the transformation point staying
+    // at (160, 50). Flash 8's frame 61 is exactly 45 degrees, but with
+    // 46339 rather than the table's 46341: undoing the start keyframe's
+    // rotation in 16.16 shrinks the in-betweens.
+    let t = tween(RotateMode::Auto, 0);
+    let a = Matrix::new(
+        48702.0 / 65536.0,
+        43852.0 / 65536.0,
+        -43852.0 / 65536.0,
+        48702.0 / 65536.0,
+        160.0,
+        50.0,
+    );
+    let b = Matrix::new(
+        43852.0 / 65536.0,
+        48702.0 / 65536.0,
+        -48702.0 / 65536.0,
+        43852.0 / 65536.0,
+        180.0,
+        60.0,
+    );
+    let tp1 = Pt {
+        x: -20.81431373981075,
+        y: 8.17154765475379,
+    };
+    let m = interpolate(&t, &a, &b, O, tp1, 0.5);
+    assert_eq!(
+        (fx(m.a), fx(m.b), fx(m.c), fx(m.d), tw(m.tx), tw(m.ty)),
+        (46339, 46339, -46339, 46339, 3200, 1000)
+    );
+    // Frame 2: just past 42.05 degrees.
+    let m = interpolate(&t, &a, &b, O, tp1, 546.0 / 65536.0);
+    assert_eq!(
+        (fx(m.a), fx(m.b), tw(m.tx), tw(m.ty)),
+        (48547, 43861, 3200, 1000)
+    );
+}
+
+#[test]
+fn angles_come_from_a_16_16_ratio() {
+    // A 6 degree rotation truncated to 16.16 (65176, 6850): atan2 gives
+    // 5.99976 degrees, Flash 8 5.99990 (atan of 6850/65176 rounded to
+    // 16.16). tween-probes/matrices, layer r0_6, frame 21 (1/6 of the way)
+    // lands on the 1 degree table entry in Flash 8: b = 1144, not 929.
+    let (c, s) = (65176.0 / 65536.0, 6850.0 / 65536.0);
+    let six = Matrix::new(c, s, -s, c, 0.0, 0.0);
+    let p = decompose(&six);
+    assert!((p.ry - 5.999904).abs() < 1e-6, "{}", p.ry);
+    let t = tween(RotateMode::Auto, 0);
+    let m = interpolate(&t, &Matrix::IDENTITY, &six, O, O, 10923.0 / 65536.0);
+    assert_eq!((fx(m.a), fx(m.b)), (65522, 1144));
+    // Every quadrant.
+    for (x, y, deg) in [
+        (-1.0, 0.0, 180.0),
+        (0.0, -1.0, -90.0),
+        (-1.0, -1.0, -135.0),
+        (1.0, -2.0, -63.434949),
+        (-1.0, 2.0, 116.565051),
+    ] {
+        let p = decompose(&Matrix::new(x, y, 0.0, 1.0, 0.0, 0.0));
+        assert!((p.ry - deg).abs() < 1e-5, "({x}, {y}): {}", p.ry);
+    }
+}
+
+#[test]
 fn scale_off_keeps_the_start_scale() {
+    // tween-probes/matrices, layer no_scale: 1.5 at 30 degrees -> 0.5 at
+    // 120 degrees with "scale" off. Flash 8's frame 61: still 1.5 (shrunk
+    // by the 16.16 undo of the start keyframe), turned to 75 degrees.
     let t = MotionTween {
         scale: false,
         ..tween(RotateMode::Auto, 0)
     };
-    let a = Matrix::scale(1.5, 1.5);
-    let b = Matrix::scale(0.5, 0.5);
-    let m = interpolate(&t, &a, &b, O, O, 0.5);
-    assert_eq!((fx(m.a), fx(m.d)), (98304, 98304));
+    let a = Matrix::new(
+        1.2990264892578125,
+        0.7499847412109375,
+        -0.7499847412109375,
+        1.2990264892578125,
+        560.0,
+        200.0,
+    );
+    let b = Matrix::new(
+        -0.2499847412109375,
+        0.4329986572265625,
+        -0.4329986572265625,
+        -0.2499847412109375,
+        580.0,
+        210.0,
+    );
+    let tp1 = Pt {
+        x: 2.6790451024733306,
+        y: 44.64281650936249,
+    };
+    let m = interpolate(&t, &a, &b, O, tp1, 0.5);
+    assert_eq!(
+        (fx(m.a), fx(m.b), fx(m.c), fx(m.d), tw(m.tx), tw(m.ty)),
+        (25443, 94868, -94868, 25443, 11201, 4002)
+    );
 }
 
 #[test]
