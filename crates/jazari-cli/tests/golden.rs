@@ -211,6 +211,15 @@ const TABLE: &[Row] = &[
         ..EXACT
     },
     Row {
+        name: "tween-probes/halves2",
+        frames: &[1, 10, 20],
+        max_share: 0.0001,
+        note: "more moves onto half twips (MANIFEST): every layer 1 twip off on 1 to 21 frames; \
+               up to 82 pixels (0.009%, frame 10); frames 10 and 20 hold steps 9 and 19, where \
+               Flash 8 rounds a_y500m's half twips down; tween_oracle.rs compares every frame",
+        ..EXACT
+    },
+    Row {
         name: "tween-probes/ease",
         frames: &[1, 4, 8, 12, 16, 21],
         ..EXACT

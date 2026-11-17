@@ -683,6 +683,38 @@ pub struct Diagnostic { pub severity: Severity, pub message: String, pub origin:
   Keep each patch small and upstreamable, and record it in
   `vendor/rascal/PATCHES.md`.
 - **Caching.** Cache compiled output by a hash of the source and its includes.
+- **Class prologue and Ruffle's `Avm1::pop: Stack underflow`.** Not a bug
+  of ours, and not patched. A class module opens, in Rascal's output as in
+  Flash 8's compiler's, with one step per package segment
+  (`create_if_not_exists` in `vendor/rascal/src/internal/as2_codegen.rs`):
+
+  ```
+  Push '_global'; GetVariable; Push 'p'; GetMember; Not; Not; If L1
+  Push '_global'; GetVariable; Push 'p' 0 'Object'; NewObject; SetMember
+  L1: Pop
+  ```
+
+  The step's `Pop` runs on an empty stack on both paths; the class step's
+  `Pop` takes the result of `ASSetPropFlags` (balanced when the class is
+  defined). Flash Player 8 runs it silently
+  (`tools/oracle/fixtures/as3-runtime/RESULTS.md`, answer 1). Ruffle logs
+  the warning and goes on with `undefined`; it pushes one `undefined`
+  before every `DoInitAction`, which the first step's `Pop` takes, so a
+  class in k packages logs k − 1 lines when its module runs on an empty
+  stack. Ruffle clears the stack only between frames
+  (`context.avm1.clear()` at the end of `run_frame`), so what one init
+  action leaves there is taken by the package steps of the next one in
+  the same frame: a class with no package leaves its `undefined`. The
+  count therefore depends on the frame's other modules and their order
+  (here by name, as Rascal wrote them): `A` then `p1.p2.B` log none,
+  `p1.p2.B` then `zz` one, `p1.p2.B` then `p1.p2.C` two. The runtime
+  class `jazari.as3.Runtime` logs one, on tick 1, from its second
+  `Pop`, for Flash 8's build of it as for ours; that is the one line the
+  AS3 fixtures that use the runtime show (it is their only class module).
+  Plain AS2 movies log none (every fixture with a `flash8.swf`, ours and
+  Flash 8's, over 30 frames). `jazari-cli/tests/stack_underflow.rs` pins
+  these counts, and shows the line gone when that `Pop` is replaced, so a
+  change in Rascal's prologue or in Ruffle shows up there.
 
 ## 8. Text (`jazari-text`)
 

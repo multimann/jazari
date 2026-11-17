@@ -758,8 +758,8 @@ Small Flash 8 probes that pin down how the IDE bakes classic motion tweens, wher
 `xfl/`; no trace, the probes have no scripts) and are **not** picked up by the all-fixtures tests
 (`tween-probes/` itself has no `xfl/`). `crates/jazari-publish/tests/tween_oracle.rs` compares our
 output with each `flash8.swf` frame by frame. Built on 2026-10-28 (`decompose`, `undo` and `halves` on 2026-11-10,
-the three `heldout` probes and `halfturns` on 2026-11-17) with the same Flash 8 IDE and JPEXS FLA Convert 3.0.0 as the
-other fixtures.
+the three `heldout` probes, `halfturns` and `halves2` on 2026-11-17) with the same Flash 8 IDE and JPEXS FLA Convert
+3.0.0 as the other fixtures.
 
 - **Builders:** `tests/fixtures/tween-probes/builders/NAME.jsfl`, run by
   `powershell -NoProfile -ExecutionPolicy Bypass -File tests\fixtures\tween-probes\builders\build.ps1 -Names NAME`
@@ -785,6 +785,7 @@ other fixtures.
 | `decompose` | 800x500, 24, 61 | How a keyframe's lengths and angles come from its matrix: an identity start keyframe (no undo step) tweened to an end matrix set raw in 16.16 units, its x axis `(a, b)` and y axis `(d, −c)` truncated and rounded cos/sin of 6, 10, 15, 23, 30, 40, 42, 45, 55, 63, 72, 84, 140 and 190°, 65536 ± 1-2 on an axis, a doubled 30° one, longer, shorter and arbitrary ones (30 layers). |
 | `undo` | 800x650, 24, 61 | How a start keyframe is undone: turns by 6, 10, 17, 23, 30, 37, 42, 45, 48, 55, 63, 72, 84, 96, 110, 135, 150, 170, 190, 215, 240, 265, 290, 315, 340 and 355° set with `element.matrix` (`ut*`, truncated) and made with `rotateSelection` (`ur*`), turns rounded to 16.16 set raw (`un*`), axis-aligned scales (`us*`), scaled, skewed and mirrored matrices and `scaleSelection` + `rotateSelection` (`uc*`), each tweened back to the identity (73 layers). |
 | `halves` | 860x895, 24, 41 | Translations next to a half twip: a `Dot` moved by whole twips over 40, 2, 3, 6, 10 or 12 frames (500 up, down, left, right; the moves of `guides`' `snap_off` and `guide-probes/offpath`'s `s_on_15` and `e_on_5`; 0.5 and 1.5 twips a frame; eased), each plain (`p_*`), on a guided layer whose guide Flash ignores (`g_*`) and along a straight guide (`f_*`, 8 of them). |
+| `halves2` | 1000x960, 24, 81 | More plain moves onto exact half twips, a `Dot` per layer, no guide, no ease: axis moves of −100, −300, −500, −700, −900, −1100, −1500, −2500, +700 and +2500 twips over 40 frames (`a_*`); dy = −500 with dx = 100, 400, 800, 1600, 3200 and −1600, (1600, +500) and the axes swapped, (−500, 1600) (`b_*`); (0, −250) and (800, −250) over 20 frames, (0, −1000) and (3200, −1000) over 80 (`c_*`) (22 layers). |
 | `heldout` | 900x620, 24, 61 | Held out, random matrices set raw in 16.16 units: pure turns with uniform scales at both keyframes, some CW/CCW and some with "scale" off (`ra*`); anisotropic and skewed keyframes (`kb*`); the identity to a random turn (`ia*`); a random start to the identity (`ui*`); the identity to end axes `(65536, 1024·i − k)`, `k` from 20 to 300 (`ne*`) (56 layers). |
 | `heldout2` | 900x620, 24, 61 | Held out: axis-aligned scaled start keyframes, every fourth mirrored, tweened to a random turn or to the identity (`ax*`); the identity to end axes `(65536, 1024·i − k)`, `k` from 1 to 60 (`nf*`); skewed keyframes turning 180° ± 8° (`sk*`) (32 layers). |
 | `heldout3` | 900x620, 24, 61 | Held out, built after the near-entry window was fitted: the identity to a turn with two random scales (`la*`); to end axes `(M, n)`, `M` random and `n/M` 1 to 60 under a table entry, steeper than 45° on odd layers (`nm*`); random starts to the identity (`ui*`); random pure turns (`ra*`) (56 layers). |
@@ -861,6 +862,16 @@ other fixtures.
   `uc15_30` 277), translations within 1 twip (2 on `undo` `ur30` and `uc08_50`). `no_scale` is pinned as a regression:
   4 such frames instead of 2 (worst 316 → 321/65536) and one more at 2/65536 and 1 twip, 5 frames off where it had 2;
   `skew_xy` went from 78 frames off to 15 and `aniso` from 58 to 6.
+  Fitting each end keyframe's angle (our lengths kept) on the identity-start layers of `decompose`, the three
+  `heldout` probes, `halfturns` and `matrices` gives 190 intervals, none in conflict, all a function of the 16.16
+  ratio `r`: Flash 8's angle less `atan(r)` is about 0 to +2 (1/65536 degree) for `r` under 0.7, −4 at 0.73-0.77,
+  −8 to −9 from 0.78 to 0.84, −4 at 0.886, +2 at 0.900, +8 to +16 at 0.937-0.960 and 0 at 1. Tried on 2026-11-17
+  without a match: `atan` tables uniform in `r` (steps 1/32 to 1/4096, entries and interpolation rounded or
+  truncated); the angle in radians quantised to 2^−14..2^−30 with eight degree factors (16.16, float32, 3.14159, …);
+  CORDIC (14-29 steps, angle tables in 16.16 degrees, 2^−20..2^−30 radians or binary angles, shifts floored, rounded
+  or truncated); `asin`/`acos` of a component over the table length or `|v|`; a truncated ratio; Taylor steps from
+  table nodes (1/2 to 1/64, orders 1-3). An odd polynomial needs degree 13 to fit them all (11/65536 from `atan` at
+  worst) and is no known approximation.
 - **Lengths are approximate.** The table gives Flash 8's length for 84 of the 85 vectors fitted on `decompose` and
   `undo`, for `(69512, 69511)` (`tpoint`, `guides`) and for 27 of the 36 fitted on `heldout` and `heldout2`; the others
   are 1-2 units off (`(65536, 18282)`: 68039 in Flash 8, 68038 here; `(93461, 6335)`: 93678 and 93676). Further under
@@ -887,7 +898,23 @@ other fixtures.
   way than `P0 + (P1 − P0)·q` rounded half up, exactly the same frames with a guide it ignores, so it is not a guide
   matter; which frames depends on both coordinates of the move (`p_diag` and `p_y500m` move by the same `dy`), and no
   formula tried (exact `k/n`, float32 or double lerps in twips or pixels, travel by length) reproduces it. Along a
-  straight guide the guide model is exact on 5 of 8 moves.
+  straight guide the guide model is exact on 5 of 8 moves. `halves2` (22 more plain moves, every one landing on
+  half twips) narrows it. Here a step `k` counts from the tween's first keyframe (`k` = 0, of `n`), so step `k` is
+  the root's frame `k + 1`, the number `tween_oracle.rs` and the golden rows print. With the exact `k/n`, rounded
+  half up, Flash 8 differs only on exact half twips, each time by rounding the half twip down (to the smaller stage
+  coordinate, whatever the direction of the move; an error the other way would round up as half up does, so it
+  cannot show). That leaves 20 frames of `halves`' plain tweens (`p_y500m` and `p_x500m` steps 9 and 19, 16 of
+  `p_diag`'s 20 half-twip steps), but 177 frames of `halves2` where the 16.16 progress leaves 155 (both pinned in
+  `tween_oracle.rs`), so exact `k/n` is no better. The steps depend on the move alone, not on where it starts
+  (`b_1600` from 509.95 px and `p_diag` from 125 px; `b_m1600`, dx = −1600, too; `b_swap` the same steps in x), and
+  on both of its coordinates: over 40 frames −500 twips gives steps 9 and 19 (root frames 10 and 20), −700 steps 7,
+  19, 29 and 39, −2500 seven steps, +700 nine (step 5 among them, where `k/n` = 1/8 is exact), −100 and −300 none;
+  with dy = −500, dx = 100 gives step 9 only, 400 seven steps, 800 thirteen, 1600 sixteen and 3200 fifteen,
+  (1600, +500) none; (0, −250) and (800, −250) over 20 frames none, (0, −1000) over 80 thirteen and (3200, −1000)
+  thirty-five. Also tried on 2026-11-17 without a match: `k/n`, `k·(1/n)` or `(k/24)/(n/24)` and the product `d·q`
+  rounded to 10 to 64 mantissa bits (float32, double, x87 extended) in twips or pixels; `(q·L)·(d/L)`, `d·(q·L)/L`
+  and the guide walker's `d − (d/L)·L·(1 − q)` in float32, double and extended; the length table and the sine table
+  (polar).
 - **A private Animate lesson** (against Animate's own SWF, counts only; the root and the one sprite timeline these rules
   change): small matrix differences went from 32 at 0c91446 (19 root, worst 4/65536; 13 in the sprite) to 26 with the
   near-entry window of 128 (21 root, worst 5/65536; 5) and 21 with the window of 8 (16 root, worst 5/65536; 5),

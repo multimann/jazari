@@ -669,6 +669,123 @@ fn halves_probe_matches_flash_8() {
     check("halves", &r, &bounds);
 }
 
+/// More plain moves onto exact half twips (MANIFEST, tween-probes/halves2):
+/// axis moves of -100 to -2500 twips and of +700 and +2500, moves with
+/// dy = -500 and dx from 100 to 3200 twips, and the same moves per frame
+/// over 20 and 80 frames. Every layer is 1 twip off on some of its
+/// half-twip frames (the residual of `src/tween/matrix.rs`); the frames
+/// off are pinned, so that a rule for them shows here, better or worse.
+#[test]
+fn halves2_probe_scores_the_rounding() {
+    let (doc, ours, flash) = load(&probes_dir().join("halves2"));
+    let r = compare("halves2", &doc, &ours, &flash);
+    let bounds: Vec<(&str, i64, i64)> = r.iter().map(|(n, _)| (n.as_str(), 0, 1)).collect();
+    check("halves2", &r, &bounds);
+    assert_eq!(
+        frames_off(&r),
+        (0, 155),
+        "halves2: frames off (a..d, tx/ty)"
+    );
+}
+
+/// What `halves2` shows of Flash 8's own rounding, read from `flash8.swf`
+/// alone (MANIFEST, "Translations next to a half twip"; numbers there are
+/// these steps). A layer moves by `d` twips over `n` frames; its step `k`
+/// is the root's frame `k + 1`. Against `P0 + d·k/n` rounded half up,
+/// Flash 8 differs only where `d·k/n` is an exact half twip, and then by
+/// rounding it down; the steps depend on the move, so they are pinned.
+#[test]
+fn halves2_flash_8_rounds_some_half_twips_down() {
+    let (doc, _, flash) = load(&probes_dir().join("halves2"));
+    let layers = clip_layers(&doc);
+    let scene = doc.scenes.first().expect("a scene");
+    let at = |f: usize, i: usize| -> (i64, i64) {
+        let s = flash.frames[f]
+            .values()
+            .filter(|s| flash.sprites.contains(&s.char))
+            .nth(i)
+            .expect("the layer's clip");
+        (i64::from(s.matrix.tx.get()), i64::from(s.matrix.ty.get()))
+    };
+    let mut steps: BTreeMap<&str, Vec<i64>> = BTreeMap::new();
+    let mut values = 0;
+    for (i, layer) in layers.iter().enumerate() {
+        let tween = scene
+            .layers
+            .iter()
+            .find(|l| &l.name == layer)
+            .expect("the layer");
+        let n = i64::from(tween.frames[1].index);
+        let p0 = at(0, i);
+        let p1 = at(usize::try_from(n).expect("a frame"), i);
+        let mut off = Vec::new();
+        for k in 1..n {
+            let f = at(usize::try_from(k).expect("a frame"), i);
+            let axes = [(p0.0, p1.0, f.0), (p0.1, p1.1, f.1)];
+            for (a0, a1, got) in axes {
+                let dk = (a1 - a0) * k;
+                let exact = a0 + (2 * dk + n).div_euclid(2 * n);
+                if got != exact {
+                    assert_eq!(
+                        (2 * dk).rem_euclid(2 * n),
+                        n,
+                        "{layer} step {k}: off where d·k/n is not a half twip"
+                    );
+                    assert_eq!(
+                        got,
+                        exact - 1,
+                        "{layer} step {k}: a half twip not rounded down"
+                    );
+                    values += 1;
+                    if off.last() != Some(&k) {
+                        off.push(k);
+                    }
+                }
+            }
+        }
+        steps.insert(layer.as_str(), off);
+    }
+    eprintln!("halves2: Flash 8 against exact k/n: {values} values; steps {steps:?}");
+    let count = |l: &str| steps[l].len();
+    assert_eq!(
+        steps["a_y500m"],
+        [9, 19],
+        "a_y500m: steps (root frames 10, 20)"
+    );
+    assert_eq!(steps["a_y700m"], [7, 19, 29, 39], "a_y700m: steps");
+    assert_eq!(steps["b_100"], [9], "b_100: steps");
+    assert!(
+        steps["a_y700"].contains(&5),
+        "a_y700: step 5, where k/n = 1/8"
+    );
+    let counts = [
+        ("a_y100m", 0),
+        ("a_y300m", 0),
+        ("a_y2500m", 7),
+        ("a_y700", 9),
+        ("b_400", 7),
+        ("b_800", 13),
+        ("b_1600", 16),
+        ("b_3200", 15),
+        ("b_1600p", 0),
+        ("c_n20", 0),
+        ("c_n20d", 0),
+        ("c_n80", 13),
+        ("c_n80d", 35),
+    ];
+    for (layer, expected) in counts {
+        assert_eq!(count(layer), expected, "{layer}: steps off");
+    }
+    assert_eq!(steps["b_m1600"], steps["b_1600"], "b_m1600: as b_1600");
+    assert_eq!(steps["b_swap"], steps["b_1600"], "b_swap: as b_1600");
+    let frames: usize = steps.values().map(Vec::len).sum();
+    assert_eq!(
+        (frames, values),
+        (177, 177),
+        "halves2: frames and values off"
+    );
+}
+
 /// Classic ease at ±30/±70/±100 on moves, ±50/±100 on scales, ease 60 on
 /// a turning, growing and fading clip, and custom ease curves: exact
 /// (`scaleSelection` nudged the transformation point of the scaled clips
