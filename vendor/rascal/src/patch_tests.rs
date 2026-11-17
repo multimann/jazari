@@ -271,7 +271,9 @@ fn special_property_delete_call_new_do_not_panic() {
 
 #[test]
 fn diagnostics_carry_path_message_and_span() {
-    let error = build("var a = 1;\n\"abc\" = 5;").err().expect("error");
+    let Err(error) = build("var a = 1;\n\"abc\" = 5;") else {
+        panic!("expected an error");
+    };
     let diagnostics = error.diagnostics();
     assert_eq!(diagnostics.len(), 1);
     assert_eq!(diagnostics[0].path.as_deref(), Some("main.as"));
@@ -286,7 +288,9 @@ fn diagnostics_carry_path_message_and_span() {
 fn diagnostics_for_missing_files_have_no_span() {
     let mut builder = ProgramBuilder::new(OneScript(""));
     builder.add_script("missing.as");
-    let error = builder.build().err().expect("error");
+    let Err(error) = builder.build() else {
+        panic!("expected an error");
+    };
     let diagnostics = error.diagnostics();
     assert_eq!(diagnostics.len(), 1);
     assert_eq!(diagnostics[0].path.as_deref(), Some("missing.as"));
@@ -324,8 +328,7 @@ fn pcode_in_scene(source: &'static str, current: usize) -> String {
 
 /// `text` without a leading empty constant pool.
 fn without_empty_pool(text: &str) -> String {
-    text.strip_prefix("ConstantPool 
-")
+    text.strip_prefix("ConstantPool \n")
         .unwrap_or(text)
         .to_owned()
 }
@@ -383,4 +386,74 @@ fn scenes_without_scene_information_are_unchanged() {
         without_empty_pool(&pcode("gotoAndPlay(\"Main\", 4);")),
         "GotoFrame 3\nPlay\n"
     );
+}
+
+// ---- 7. qualified type annotations
+
+/// Serves `main.as` and the class file `p1/p2/B.as`.
+struct WithClass(&'static str);
+
+impl SourceProvider for WithClass {
+    fn load(&self, path: &str) -> Result<String, std::io::Error> {
+        match path {
+            "main.as" => Ok(self.0.to_owned()),
+            "p1/p2/B.as" => Ok("class p1.p2.B { }".to_owned()),
+            _ => Err(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "File not found",
+            )),
+        }
+    }
+
+    fn is_file(&self, path: &str) -> bool {
+        path == "main.as" || path == "p1/p2/B.as"
+    }
+}
+
+fn build_with_class(source: &'static str) -> Result<crate::Program, crate::Error> {
+    let mut builder = ProgramBuilder::new(WithClass(source))
+        .with_compile_options(CompileOptions::default().with_swf_version(8));
+    builder.add_script("main.as");
+    builder.build()
+}
+
+#[test]
+fn qualified_type_annotations_name_the_class() {
+    // Flash 8 accepts `p1.p2.B` wherever a type goes and publishes the class
+    // (tools/oracle/fixtures/class-refs). The annotation adds no code.
+    let qualified = "var b:p1.p2.B = null;\n\
+                     function f(x:p1.p2.B, y:Number):p1.p2.B { return null; }\n\
+                     var g = function (z:p1 . p2 . B):p1.p2.B { return null; };\n\
+                     trace(f(b));";
+    let program = build_with_class(qualified).unwrap_or_else(|e| panic!("{}", e.to_string_plain()));
+    assert_eq!(program.classes.len(), 1);
+    assert_eq!(program.classes[0].name, "p1.p2.B");
+    let plain = "var b = null;\n\
+                 function f(x, y:Number) { return null; }\n\
+                 var g = function (z) { return null; };\n\
+                 trace(f(b));";
+    let code = |program: crate::Program| program.compile().initializer.map(|a| a.to_string());
+    assert_eq!(
+        code(program),
+        code(build_with_class(plain).unwrap_or_else(|e| panic!("{}", e.to_string_plain())))
+    );
+}
+
+#[test]
+fn qualified_type_annotations_need_the_class() {
+    // Flash 8: "The class or interface 'p1.p2.Missing' could not be loaded."
+    let messages = match build_with_class("var m:p1.p2.Missing;") {
+        Ok(_) => panic!("expected a missing class"),
+        Err(e) => e
+            .diagnostics()
+            .into_iter()
+            .map(|d| d.message)
+            .collect::<Vec<_>>(),
+    };
+    assert_eq!(
+        messages,
+        ["The class or interface `p1.p2.Missing` could not be loaded."]
+    );
+    // A dot must be followed by a name.
+    assert!(build_with_class("var m:p1.;").is_err());
 }

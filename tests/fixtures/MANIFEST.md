@@ -1637,3 +1637,79 @@ AVM2 on an AVM2 copy of Al-Jazari's SWF) on 2026-10-31:
   through `Runtime.less`, `greater`, `lessEq` and `greaterEq`: each of the four, changed to AS2's
   reading of an unordered pair, fails this row. The facts behind the rules are the runtime fixture
   `rt-operands` (`tools/oracle/fixtures/as3-runtime/RESULTS.md`).
+
+## class-refs
+
+**Covers:** which AS2 classes Flash 8's compiler publishes for a frame script, by the way the script
+names them (built 2026-11-17 with `tools/oracle/fixtures/class-refs/build.ps1`, which copies
+`frame1.as` and `classes/` into `target\oracle\class-refs\`, builds the document there with
+`builder.jsfl` and plays it with `capture-trace.ps1`; Flash 8's default class path `"."` is the
+folder of the FLA). A rebuild gave a SWF byte-identical to `flash8.swf` after decompression and the
+same trace.
+
+| file | content |
+|---|---|
+| `frame1.as` | the script of frame 1 (the document has one layer and one frame, 200 x 100, 12 fps) |
+| `classes/` | the class path: `S*.as` in no package, `p1/p2/Q*.as` in `p1.p2` (empty classes, or a static `hello()`, `v` or instance `k`) |
+| `flash8.swf` | `doc.exportSWF` of the reopened FLA (1060 bytes, CWS, SWF 8); no compiler message |
+| `flash8-trace.txt` | Test Movie's Output panel (UTF-8 with BOM, CRLF), 20 lines from `start` to `end` |
+
+No `cls.fla` or `xfl/` is kept: `crates/jazari-cli/tests/class_refs.rs` publishes a one-frame
+document holding `frame1.as` with `classes/` as its class path, and compares its class modules (as a
+set) and its headless trace with these.
+
+**What Flash 8 publishes** (an `ExportAssets` `__Packages.<name>` and a `DoInitAction` each):
+
+| the script names the class | example | published |
+|---|---|---|
+| static call by a bare name | `SStatic.hello()` | yes |
+| static property read | `SProp.v` | yes |
+| the class as a value | `var f = SValue` | yes |
+| `instanceof` | `o instanceof SInst` | yes |
+| `new` | `new SNew()` | yes |
+| cast | `SCast(o)` | yes |
+| type annotation | `var t:SType` | yes |
+| qualified type annotation, parameter and return types | `var b:p1.p2.QType`, `function h(x:p1.p2.QParam):p1.p2.QRet` | yes (all three) |
+| dotted call | `p1.p2.QCall.hello()` | yes |
+| imported, then used by its bare name | `import p1.p2.QImpUsed; QImpUsed.v` | yes |
+| only from another published class's method | `SFromClass.v` in `SStatic.hello()` | yes |
+| at frame level, while a function has a local variable of that name | `function sm() { var SScope = 1; return SScope; }`, then `SScope.v` | yes |
+| at frame level, while a function has a parameter of that name | `function sk(SScope2) { return SScope2; }`, then `SScope2.v` | yes |
+| a local variable of the same name | `function g() { var SLocal = 3; trace(SLocal); }` | no |
+| a parameter of the same name, inside its function only | `function sp(SParam) { return SParam; }` | no |
+| a member name | `o.SMember` | no |
+| imported, never used | `import p1.p2.QImp;` | no |
+| not named at all | `SUnused` | no |
+
+Flash 8 orders the modules its own way (`SStatic`, `SFromClass`, `p1.p2.QType`, `SCast`, ...); ours
+follow Rascal's order. Flash 8 also type-checks: the first build returned a `p1.p2.QParam` from a
+function typed `:p1.p2.QRet` and failed with "The expression returned must match the function's
+return type." (the script now returns `null`). Not probed: a class named only in a class file's
+unused `import`.
+
+**Expected trace:** `start`, `static from`, `prop`, `function`, `false`, `new`, `type undefined`, `3`,
+`undefined`, `null`, `q undefined`, `null`, `qcall`, `impused`, `1`, `scope`, `2`, `scope2`, `3`, `end`.
+
+The `SScope`, `SScope2` and `SParam` lines were added on 2026-11-17 after the review probe below
+(the 931-byte SWF and 15-line trace before them lacked these rows).
+
+**Review probe** (2026-11-17): four one-frame documents built in Flash 8 with the oracle lock and
+kept outside the repository; the traces are Flash 8's SWFs played by `jazari-cli render`. The
+scoping rows are now part of this fixture too (`SScope`, `SScope2`, `SParam`) and are pinned by
+`declarations_hide_classes_only_in_their_function` in `crates/jazari-as2`; the others are recorded
+here as they stand.
+
+| the script | Flash 8 | Al-Jazari |
+|---|---|---|
+| `function m() { var RScope = 1; return RScope; } trace(RScope.v);` | publishes `RScope`, traces `2` | same (was: nothing, `undefined`) |
+| `function k2(RScope2) { return RScope2; } trace(RScope2.v);` | publishes `RScope2`, traces `3` | same (was: nothing, `undefined`) |
+| `function k(RParam) { return RParam; }`, no other use | publishes nothing | same |
+| a class named only in a string or a comment | publishes nothing | same |
+| `var RVar = 5; trace(RVar);` at frame level | publishes nothing, no message | same |
+| `import p1.p2.*; trace(WWild.hello());` | publishes `p1.p2.WWild`, traces `wild` | "Syntax error." at line 1, column 13 (Rascal's `import` takes no `*`) |
+| `trace(RInit.v);` with `class RInit { static var v = RFromInit.w; }` | publishes `RInit` and `RFromInit`, traces `w` | "Variables may only be initialized with constants." in `RInit.as` (Rascal's resolver) |
+| `RFrame = 7; trace(RFrame);`, `RFrame` a class | "Type mismatch in assignment statement: found Number where RFrame is required.", a 1-byte `DoAction`, still publishes `RFrame` | publishes `RFrame` too, keeps the frame's code, no message |
+| `dvar = 3; trace(dvar);` with a `dvar.as` on the class path that holds a `trace`, no class | "ActionScript 2.0 class scripts may only define class or interface constructs." | same message, same frame actions |
+
+With an `import p1.p2.QI;` used by `new QI()`, a parameter `QI` in another function no longer
+drops the import (it did while declared names hid a class in the whole text).

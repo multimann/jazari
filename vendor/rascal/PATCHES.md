@@ -27,7 +27,7 @@ the same terms as Rascal.
 
 ## How the patches were checked
 
-- **Tests:** `src/patch_tests.rs` (27 tests, run with the patches applied).
+- **Tests:** `src/patch_tests.rs` (29 tests, run with the patches applied).
   The vendored package has no `samples/`, so Rascal's own suite was run in a
   copy of the upstream repository at the same commit with `src/` replaced by
   this one: `INSTA_UPDATE=no cargo test -p rascal -- --test-threads=1`.
@@ -167,6 +167,41 @@ applies to scripts only, not classes. With it:
 - Tests: `scenes_*` in `src/patch_tests.rs` (27 patch tests in all, run in a
   standalone copy of this directory).
 
+### 7. Qualified type annotations
+
+`var b:p1.p2.B`, a parameter `x:p1.p2.B` and a return type `):p1.p2.B`
+failed with a syntax error, because a type was a single identifier. Flash 8
+accepts a class's full path wherever a type goes, and publishes the class
+(`tests/fixtures/class-refs`). `type_name` now reads `name(.name)*`; the
+dotted name goes through the same `resolve_type_name` as a plain one, so
+the class becomes a required dependency (a missing one gives "The class or
+interface `p1.p2.Missing` could not be loaded.", Flash 8's message) and the
+annotation adds no code.
+
+- The AST holds a type as `Spanned<Cow<str>>` instead of `Spanned<&str>`: a
+  plain name stays borrowed, a dotted one is joined (with any space or line
+  break between its parts dropped). The upstream parser tests that build
+  typed arguments by hand now write `"Number".into()`; their snapshots are
+  unchanged (`Cow<str>` prints and serialises as `&str` does).
+- Not checked against Flash 8: a qualified type in `catch (e:p1.p2.E)`,
+  which uses the same rule.
+- Ruffle's `playerglobal_avm1.swf` is byte-identical (SHA-256 `e88de60f…`);
+  `globals.as` has no qualified type, which failed to parse before.
+- Files: `src/internal/as2/ast.rs`, `parser/expression.rs` (`type_name`),
+  `parser/statement.rs`, `resolver.rs` (`resolve_type_name`).
+- Tests: `qualified_type_annotations_*` in `src/patch_tests.rs` (29 patch
+  tests in all, run with `cargo test --offline --manifest-path
+  vendor/rascal/Cargo.toml --target-dir target/rascal-test --lib`: 290 pass,
+  and the 6 `test_all_samples`/`test_fail_samples` tests fail because the
+  package has no `samples/`, as before).
+- With it, our own code was made clean under `cargo fmt --check` and
+  `cargo clippy --lib --tests -- -D warnings` (same command line): rustfmt
+  on patch 6's `Scenes::find` chain in `src/program.rs` and on
+  `without_empty_pool` (its literal now writes the line break as `\n`),
+  and patch 5's two `.err().expect(..)` written as
+  `let Err(error) = .. else { panic!(..) }` (`Program` has no `Debug`). No
+  behaviour changes.
+
 ## Known upstream problems not patched
 
 - `substring(s, i, n)` and `mbsubstring(...)` resolve `i` from the first
@@ -179,3 +214,11 @@ applies to scripts only, not classes. With it:
   the default span when the error offset is past the last token).
 - `a\n++b` is read as `a++; b` (postfix across a line break).
 - `if (true)` keeps its test where Flash 8 drops it (same behaviour).
+- `import a.b.*;` is a syntax error (the `import` rule reads
+  `separated(1.., identifier, Period)`). Flash 8 accepts it, resolves bare
+  names against the package and publishes the classes the code names
+  (`tests/fixtures/MANIFEST.md`, `class-refs`, review probe).
+- A static variable initialised from another class
+  (`static var v = RFromInit.w;`) fails with "Variables may only be
+  initialized with constants." (`resolver.rs`). Flash 8 compiles it and
+  publishes both classes (same probe).

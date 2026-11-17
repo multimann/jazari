@@ -282,11 +282,20 @@ fn array_definition<'i>(i: &mut Tokens<'i>) -> ModalResult<Vec<Expr<'i>>> {
     separated(0.., expression, TokenKind::Comma).parse_next(i)
 }
 
-pub(crate) fn type_name<'i>(i: &mut Tokens<'i>) -> ModalResult<Spanned<&'i str>> {
+pub(crate) fn type_name<'i>(i: &mut Tokens<'i>) -> ModalResult<Spanned<Cow<'i, str>>> {
     TokenKind::Colon.parse_next(i)?;
     alt((
-        identifier,
-        TokenKind::Keyword(Keyword::Void).map(|t| Spanned::new(t.span, "Void")), // It's a valid identifier here
+        // A class may be named by its full path (`p1.p2.B`), as Flash accepts
+        separated(1.., identifier, TokenKind::Period).map(|path: Vec<Spanned<&'i str>>| {
+            let span = Span::encompassing(path[0].span, path[path.len() - 1].span);
+            if let [single] = path.as_slice() {
+                Spanned::new(span, Cow::Borrowed(single.value))
+            } else {
+                let joined = path.iter().map(|s| s.value).collect::<Vec<_>>().join(".");
+                Spanned::new(span, Cow::Owned(joined))
+            }
+        }),
+        TokenKind::Keyword(Keyword::Void).map(|t| Spanned::new(t.span, Cow::Borrowed("Void"))), // It's a valid identifier here
     ))
     .parse_next(i)
 }
@@ -1637,7 +1646,7 @@ mod tests {
                         },
                         FunctionArgument {
                             name: "b",
-                            type_name: Some(Spanned::new(Span::default(), "Number"))
+                            type_name: Some(Spanned::new(Span::default(), "Number".into()))
                         }
                     ],
                     return_type: None,
@@ -1686,7 +1695,7 @@ mod tests {
                         },
                         FunctionArgument {
                             name: "b",
-                            type_name: Some(Spanned::new(Span::default(), "Number"))
+                            type_name: Some(Spanned::new(Span::default(), "Number".into()))
                         }
                     ],
                     return_type: None,
@@ -1735,7 +1744,7 @@ mod tests {
                         },
                         FunctionArgument {
                             name: "b",
-                            type_name: Some(Spanned::new(Span::default(), "Number"))
+                            type_name: Some(Spanned::new(Span::default(), "Number".into()))
                         }
                     ],
                     return_type: None,

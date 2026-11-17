@@ -678,11 +678,38 @@ pub struct Diagnostic { pub severity: Severity, pub message: String, pub origin:
   5. structured diagnostics (`Error::diagnostics`);
   6. scenes: `CompileOptions::with_scenes(Scenes)` resolves scene gotos in
      scripts through a new HIR variant, so builds without scenes are
-     unchanged and Ruffle's `playerglobal_avm1.swf` stays byte-identical.
+     unchanged and Ruffle's `playerglobal_avm1.swf` stays byte-identical;
+  7. qualified type annotations (`var b:p1.p2.B`, parameter and return
+     types), which name the class as a plain annotation does.
 
   Keep each patch small and upstreamable, and record it in
   `vendor/rascal/PATCHES.md`.
 - **Caching.** Cache compiled output by a hash of the source and its includes.
+- **Which classes are published.** Flash 8 publishes every class the code
+  names and only those (`tests/fixtures/class-refs`, MANIFEST): by a bare
+  name too (`A.hello()`, `A.v`, `f = A`, `instanceof A`), in `new`, a cast,
+  a type annotation (qualified or not), a dotted path, an imported name the
+  code uses, or from a class it publishes. A local variable of the same
+  name, a member name (`o.A`), an unused `import` and an unused class on the
+  class path publish nothing. Rascal loads a class only for `new`, types,
+  casts, imports and dotted paths, so `refs.rs` reads the bare names off the
+  tokens of the script and its `#include` files (a name declared with
+  `var`, `function`, a parameter or `catch` hides the class in its function
+  and the functions inside it, or in the whole text when declared outside
+  every function, as Flash 8 does where probed; the file must have the
+  name's exact case) and adds the classes they name, after the cache, so a
+  class file added later counts. A dotted path is kept whole, once, so a
+  long chain costs linear time and memory. A script's unused imports are
+  left out; a class file's are still compiled (not probed).
+  `compile_classes` compiles again with the classes that compiled classes
+  name by a bare name until none is missing, and `check_class` lists them
+  among a class's needs. Where Rascal still differs from Flash 8 here
+  (MANIFEST `class-refs`, "Review probe"): `import a.b.*` is a syntax error
+  (Flash 8 accepts it and publishes the classes of the package the code
+  names), a static variable initialised from another class is an error
+  (Flash 8 accepts it and publishes both classes), and assigning a number
+  to a class's name at frame level compiles (Flash 8 reports a type
+  mismatch and leaves the frame's code out).
 - **Class prologue and Ruffle's `Avm1::pop: Stack underflow`.** Not a bug
   of ours, and not patched. A class module opens, in Rascal's output as in
   Flash 8's compiler's, with one step per package segment

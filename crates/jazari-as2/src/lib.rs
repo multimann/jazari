@@ -18,6 +18,7 @@ pub mod disasm;
 mod handlers;
 #[cfg(test)]
 mod oracle_tests;
+mod refs;
 mod scan;
 mod source;
 mod stage;
@@ -256,6 +257,10 @@ impl Compiler {
     /// compiler has compiled so far, in sorted order. Scripts compile
     /// against empty stubs of these classes; the classes themselves still
     /// have to be compiled into DoInitAction modules.
+    ///
+    /// As in Flash 8, a class counts when the code names it, by a bare name
+    /// too (`A.hello()`, `x instanceof A`), and an `import` the code never
+    /// uses does not count.
     pub fn referenced_classes(&self) -> Vec<String> {
         self.classes
             .lock()
@@ -387,10 +392,14 @@ impl Compiler {
             }
         };
         if let Ok(output) = &compiled.result {
+            // Read after the cache, so that a class file added or removed
+            // since is seen.
+            let mut classes = output.classes.clone();
+            output.names.adjust(&mut classes, &self.options);
             self.classes
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
-                .extend(output.classes.iter().cloned());
+                .extend(classes);
         }
         compiled.result
     }

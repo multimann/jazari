@@ -6,6 +6,7 @@
 //! large stack inside `catch_unwind`, so neither a Rascal panic nor deep
 //! recursion can take the application down.
 
+use crate::refs::{References, class_exists};
 use crate::source::{LineIndex, prepare_for_rascal, strip_bom};
 use crate::{CompilerOptions, SceneContext, handlers, scan};
 use rascal::{CompileOptions, OptimizationOptions, ProgramBuilder, SourceProvider, SwfOptions};
@@ -52,8 +53,12 @@ pub(crate) struct Output {
     /// The DoAction payload (ending with `ActionEnd`), empty when the script
     /// has no code.
     pub(crate) actions: Vec<u8>,
-    /// AS2 classes the script refers to (fully qualified names).
+    /// AS2 classes the script refers to (fully qualified names), as Rascal
+    /// loaded them.
     pub(crate) classes: BTreeSet<String>,
+    /// The names the script and its `#include` files use, which
+    /// [`References::adjust`] turns into the classes Flash 8 counts.
+    pub(crate) names: References,
 }
 
 /// A compiler message before it is given its origin.
@@ -122,6 +127,7 @@ pub(crate) fn compile_script(
                 .map(|actions| Output {
                     actions,
                     classes: provider.classes.borrow().clone(),
+                    names: provider.names(&script),
                 }),
             Err(error) => Err(provider.diagnostics(&error)),
         };
@@ -161,10 +167,35 @@ pub(crate) struct Module {
 
 /// Compiles AS2 classes (with the classes they need) into modules, in the
 /// order Rascal emits them, which is the order they must run in.
+///
+/// Rascal does not load a class that a compiled class names only by a bare
+/// name (`B.hello()` in a method), which Flash 8 publishes; such classes are
+/// added to `names` and the set is compiled again until none is missing.
 pub(crate) fn compile_classes(
     options: &CompilerOptions,
     names: &[String],
 ) -> Result<Vec<Module>, Vec<RawDiagnostic>> {
+    let mut names = names.to_vec();
+    loop {
+        let (modules, texts) = compile_class_set(options, &names)?;
+        let missing: BTreeSet<String> = texts
+            .iter()
+            .flat_map(|text| References::scan(text).bare_classes(|fqn| class_exists(options, fqn)))
+            .filter(|fqn| !names.contains(fqn) && !modules.iter().any(|m| &m.name == fqn))
+            .collect();
+        if missing.is_empty() {
+            return Ok(modules);
+        }
+        names.extend(missing);
+    }
+}
+
+/// One Rascal build of [`compile_classes`]: the modules, and the text of
+/// every class file it read.
+fn compile_class_set(
+    options: &CompilerOptions,
+    names: &[String],
+) -> Result<(Vec<Module>, Vec<String>), Vec<RawDiagnostic>> {
     let task = || {
         let provider = Provider::new(options, "", ClassMode::Real);
         provider.expect_classes(names);
@@ -176,7 +207,7 @@ pub(crate) fn compile_classes(
         for name in names {
             builder.add_class(name);
         }
-        match builder.build() {
+        let modules = match builder.build() {
             Ok(program) => program
                 .compile()
                 .to_swf(&SwfOptions::default())
@@ -185,7 +216,14 @@ pub(crate) fn compile_classes(
                     modules(&swf).map_err(|m| vec![RawDiagnostic::without_position(m)])
                 }),
             Err(error) => Err(provider.diagnostics(&error)),
-        }
+        }?;
+        let texts = provider
+            .loaded
+            .borrow()
+            .values()
+            .map(|loaded| loaded.text.clone())
+            .collect();
+        Ok((modules, texts))
     };
     isolate(task).unwrap_or_else(|panic| {
         Err(vec![RawDiagnostic::without_position(format!(
@@ -215,14 +253,15 @@ pub(crate) fn check_class(
             Ok(_) => Vec::new(),
             Err(error) => provider.diagnostics(&error),
         };
-        let needs = provider
-            .classes
-            .borrow()
-            .iter()
-            .filter(|c| c.as_str() != name)
-            .cloned()
-            .collect();
-        (errors, needs)
+        let mut needs = provider.classes.borrow().clone();
+        let own = format!("{}.as", name.replace('.', "/"));
+        if let Some(loaded) = provider.loaded.borrow().get(&own) {
+            needs.extend(
+                References::scan(&loaded.text).bare_classes(|fqn| class_exists(options, fqn)),
+            );
+        }
+        needs.remove(name);
+        (errors, needs.into_iter().collect())
     };
     isolate(task).unwrap_or_else(|panic| {
         (
@@ -436,6 +475,18 @@ impl<'a> Provider<'a> {
             hash: Some(sha256(&bytes)),
         };
         Ok((decode(&bytes, self.options), dependency))
+    }
+
+    /// The names `script` and the `#include` files read use.
+    fn names(&self, script: &str) -> References {
+        let mut names = References::scan(script);
+        let class_files = self.class_files.borrow();
+        for (path, loaded) in self.loaded.borrow().iter() {
+            if path != SCRIPT_PATH && !class_files.contains(path) {
+                names.merge(References::scan(&loaded.text));
+            }
+        }
+        names
     }
 
     /// The files read, for the cache.

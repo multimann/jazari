@@ -70,9 +70,9 @@ fn hello(class: &str) -> String {
 /// Publishes a one-frame AS2 document whose script makes one of each of
 /// `classes` (full names: `p1.p2.K` is the class `K` in `p1.p2`, `K` has no
 /// package) and traces its static `hello()` ([`hello`]), with the classes
-/// on its class path. The `new` pulls a class in at every depth: a bare
-/// `K.hello()` alone does not (Rascal reads `K` as a variable there), and
-/// Rascal rejects a qualified type annotation.
+/// on its class path. The `new` pulls a class in at every depth (so do a
+/// bare `K.hello()` and a qualified type annotation, as in Flash 8: see
+/// `class_refs.rs`).
 fn publish_class_users(classes: &[&str]) -> Vec<u8> {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("stack-underflow")

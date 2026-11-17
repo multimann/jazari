@@ -241,7 +241,7 @@ pub struct Function<'a> {
 pub struct FunctionSignature<'a> {
     pub name: Option<Spanned<&'a str>>,
     pub args: Vec<FunctionArgument<'a>>,
-    pub return_type: Option<Spanned<&'a str>>,
+    pub return_type: Option<Spanned<Cow<'a, str>>>,
     pub function_type: FunctionType,
 }
 
@@ -255,20 +255,20 @@ pub enum FunctionType {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct FunctionArgument<'a> {
     pub name: &'a str,
-    pub type_name: Option<Spanned<&'a str>>,
+    pub type_name: Option<Spanned<Cow<'a, str>>>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Declaration<'a> {
     pub name: Spanned<&'a str>,
     pub value: Option<Expr<'a>>,
-    pub type_name: Option<Spanned<&'a str>>,
+    pub type_name: Option<Spanned<Cow<'a, str>>>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct TryCatch<'a> {
     pub try_body: Vec<Statement<'a>>,
-    pub typed_catches: Vec<(Spanned<&'a str>, Catch<'a>)>,
+    pub typed_catches: Vec<(Spanned<Cow<'a, str>>, Catch<'a>)>,
     pub catch_all: Option<Catch<'a>>,
     pub finally: Vec<Statement<'a>>,
 }

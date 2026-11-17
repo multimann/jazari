@@ -110,7 +110,11 @@ impl Scenes {
         self.scenes
             .iter()
             .find(|(n, _)| n == name)
-            .or_else(|| self.scenes.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)))
+            .or_else(|| {
+                self.scenes
+                    .iter()
+                    .find(|(n, _)| n.eq_ignore_ascii_case(name))
+            })
             .map(|(_, first)| *first)
     }
 }

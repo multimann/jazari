@@ -43,17 +43,17 @@ fn frame_errors(src: &str) -> Vec<(u32, u32, String)> {
 }
 
 /// A fresh directory under the system temp dir, removed on drop.
-struct TempDir(PathBuf);
+pub(crate) struct TempDir(PathBuf);
 
 impl TempDir {
-    fn new(name: &str) -> Self {
+    pub(crate) fn new(name: &str) -> Self {
         let path = std::env::temp_dir().join(format!("jazari-as2-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).expect("create temp dir");
         Self(path)
     }
 
-    fn write(&self, relative: &str, contents: impl AsRef<[u8]>) {
+    pub(crate) fn write(&self, relative: &str, contents: impl AsRef<[u8]>) {
         let path = self.0.join(relative);
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).expect("create dirs");
@@ -61,7 +61,7 @@ impl TempDir {
         std::fs::write(path, contents).expect("write file");
     }
 
-    fn path(&self) -> &Path {
+    pub(crate) fn path(&self) -> &Path {
         &self.0
     }
 }
@@ -334,6 +334,206 @@ fn classes_compile_against_stubs_then_into_modules() {
         .compile_classes(&["com.x.Missing".to_owned()])
         .expect_err("missing class");
     assert!(missing[0].message.contains("File not found"), "{missing:?}");
+}
+
+/// The classes Flash 8 publishes for a script (Flash 8 oracle,
+/// `tools/oracle/fixtures/class-refs`): every class the code names, by a
+/// bare name too, and those classes name; not a member name, a name a
+/// local variable hides, an import the code never uses or an unused class.
+#[test]
+fn bare_class_names_are_references_as_in_flash_8() {
+    let dir = TempDir::new("bare-classes");
+    for name in [
+        "SValue", "SInst", "SType", "SLocal", "SMember", "SUnused", "SCast",
+    ] {
+        dir.write(&format!("{name}.as"), format!("class {name} {{ }}\n"));
+    }
+    dir.write(
+        "SStatic.as",
+        "class SStatic { static function hello() { return \"static \" + SFromClass.v; } }\n",
+    );
+    dir.write(
+        "SFromClass.as",
+        "class SFromClass { static var v = \"from\"; }\n",
+    );
+    dir.write("SProp.as", "class SProp { static var v = \"prop\"; }\n");
+    dir.write("SNew.as", "class SNew { var k = \"new\"; }\n");
+    dir.write("p1/p2/QImp.as", "class p1.p2.QImp { }\n");
+    dir.write(
+        "p1/p2/QImpUsed.as",
+        "class p1.p2.QImpUsed { static var v = 1; }\n",
+    );
+    let compiler = Compiler::new(CompilerOptions {
+        class_paths: vec![dir.path().to_owned()],
+        ..CompilerOptions::default()
+    });
+    let script = "import p1.p2.QImp;\nimport p1.p2.QImpUsed;\n\
+        trace(SStatic.hello());\ntrace(SProp.v);\nvar f = SValue;\n\
+        var o = new Object(); trace(o instanceof SInst);\nvar n = new SNew();\n\
+        var t:SType;\nfunction g():Void { var SLocal = 3; trace(SLocal); }\n\
+        trace(o.SMember);\ntrace(SCast(o));\ntrace(QImpUsed.v);\n\
+        trace(\"SUnused\"); // SUnused\n";
+    compiler.compile_frame(script, &origin()).expect("compiles");
+    assert_eq!(
+        compiler.referenced_classes(),
+        [
+            "SCast",
+            "SInst",
+            "SNew",
+            "SProp",
+            "SStatic",
+            "SType",
+            "SValue",
+            "p1.p2.QImpUsed"
+        ]
+    );
+    // `SFromClass` is named only by `SStatic`'s method, by its bare name.
+    let modules = compiler
+        .compile_classes(&compiler.referenced_classes())
+        .expect("classes compile");
+    let mut names: Vec<&str> = modules.iter().map(|m| m.name.as_str()).collect();
+    names.sort_unstable();
+    assert_eq!(
+        names,
+        [
+            "SCast",
+            "SFromClass",
+            "SInst",
+            "SNew",
+            "SProp",
+            "SStatic",
+            "SType",
+            "SValue",
+            "p1.p2.QImpUsed"
+        ]
+    );
+    let check = compiler.check_class("SStatic");
+    assert!(check.errors.is_empty(), "{:?}", check.errors);
+    assert_eq!(check.needs, ["SFromClass"]);
+}
+
+/// The names an `#include` file uses count as the script's: an import of
+/// the script that only the included code uses is not dropped.
+#[test]
+fn included_code_names_classes_too() {
+    let dir = TempDir::new("include-classes");
+    dir.write("SStatic.as", "class SStatic { static var v = 1; }\n");
+    dir.write(
+        "p1/p2/QImpUsed.as",
+        "class p1.p2.QImpUsed { static var v = 1; }\n",
+    );
+    dir.write("inc.as", "trace(SStatic.v);\ntrace(QImpUsed.v);\n");
+    let compiler = Compiler::new(CompilerOptions {
+        class_paths: vec![dir.path().to_owned()],
+        include_base: Some(dir.path().to_owned()),
+        ..CompilerOptions::default()
+    });
+    compiler
+        .compile_frame("import p1.p2.QImpUsed;\n#include \"inc.as\"\n", &origin())
+        .expect("compiles");
+    assert_eq!(compiler.referenced_classes(), ["SStatic", "p1.p2.QImpUsed"]);
+}
+
+/// A local variable or a parameter hides a class of the same name only in
+/// its own function: Flash 8 publishes `RScope` and `RScope2`, named at
+/// frame level although a function declares the same name, and not
+/// `RParam`, named only inside the function whose parameter it is (Flash 8
+/// oracle, `SScope`, `SScope2` and `SParam` in
+/// `tools/oracle/fixtures/class-refs`; MANIFEST `class-refs`). An import the
+/// code uses with `new` stays when another function has a parameter of
+/// that name.
+#[test]
+fn declarations_hide_classes_only_in_their_function() {
+    let dir = TempDir::new("scoped-classes");
+    for name in ["RScope", "RScope2", "RParam"] {
+        dir.write(
+            &format!("{name}.as"),
+            format!("class {name} {{ static var v = 1; }}\n"),
+        );
+    }
+    dir.write("p1/p2/QI.as", "class p1.p2.QI { var k = \"made\"; }\n");
+    let compiler = Compiler::new(CompilerOptions {
+        class_paths: vec![dir.path().to_owned()],
+        ..CompilerOptions::default()
+    });
+    let script = "import p1.p2.QI;\nvar q = new QI();\ntrace(q.k);\n\
+        function f(QI) { return QI; }\n\
+        function k(RParam) { return RParam; }\ntrace(k(1));\n\
+        function m() { var RScope = 1; return RScope; }\ntrace(RScope.v);\n\
+        function k2(RScope2) { return RScope2; }\ntrace(RScope2.v);\n";
+    compiler.compile_frame(script, &origin()).expect("compiles");
+    assert_eq!(
+        compiler.referenced_classes(),
+        ["RScope", "RScope2", "p1.p2.QI"]
+    );
+}
+
+/// The classes a script names by a bare name are worked out after the
+/// cache: a class file added after the first compile counts when the same
+/// script is compiled again from the cache (a class file that did not
+/// exist is not a dependency of the cached entry).
+#[test]
+fn bare_class_names_are_read_after_the_cache() {
+    let dir = TempDir::new("late-class");
+    let compiler = Compiler::new(CompilerOptions {
+        class_paths: vec![dir.path().to_owned()],
+        ..CompilerOptions::default()
+    });
+    let script = "trace(Late.v);\n";
+    compiler.compile_frame(script, &origin()).expect("compiles");
+    assert!(compiler.referenced_classes().is_empty());
+    dir.write("Late.as", "class Late { static var v = 1; }\n");
+    compiler.compile_frame(script, &origin()).expect("compiles");
+    assert_eq!(compiler.cached_results(), 1);
+    assert_eq!(compiler.referenced_classes(), ["Late"]);
+}
+
+/// Flash 8 accepts a class's full path as a type (`var b:p1.p2.B`, a
+/// parameter or return type) and publishes the class (Rascal patch 7).
+#[test]
+fn qualified_type_annotations_name_their_classes() {
+    let dir = TempDir::new("qualified-types");
+    for name in ["QType", "QParam", "QRet"] {
+        dir.write(
+            &format!("p1/p2/{name}.as"),
+            format!("class p1.p2.{name} {{ }}\n"),
+        );
+    }
+    let compiler = Compiler::new(CompilerOptions {
+        class_paths: vec![dir.path().to_owned()],
+        ..CompilerOptions::default()
+    });
+    let annotated = compile_with(
+        &compiler,
+        "var b:p1.p2.QType;\nfunction h(x:p1.p2.QParam):p1.p2.QRet { return null; }\ntrace(h(b));",
+    );
+    assert_eq!(
+        compiler.referenced_classes(),
+        ["p1.p2.QParam", "p1.p2.QRet", "p1.p2.QType"]
+    );
+    let plain = compile_with(
+        &compiler,
+        "var b;\nfunction h(x) { return null; }\ntrace(h(b));",
+    );
+    assert_eq!(annotated, plain, "the annotations add no code");
+    let errors = positions(
+        &compiler
+            .compile_frame("var m:p1.p2.Missing;", &origin())
+            .expect_err("missing class"),
+    );
+    assert_eq!(
+        errors,
+        [(
+            1,
+            7,
+            "The class or interface `p1.p2.Missing` could not be loaded.".to_owned()
+        )]
+    );
+}
+
+/// The disassembly of `src` compiled by `compiler`.
+fn compile_with(compiler: &Compiler, src: &str) -> String {
+    code(&compiler.compile_frame(src, &origin()).expect("compiles"))
 }
 
 /// A compiler with one virtual class, `jazari.test.Helper`, and `dir` (if

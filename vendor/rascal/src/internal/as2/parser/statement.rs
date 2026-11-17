@@ -603,7 +603,7 @@ pub(crate) fn function_signature<'i>(
         .parse_next(i)?
         .span;
     let return_type = opt(type_name).parse_next(i)?;
-    let end = return_type.map(|t| t.span).unwrap_or(paren_end);
+    let end = return_type.as_ref().map(|t| t.span).unwrap_or(paren_end);
 
     Ok(Spanned::new(
         Span::encompassing(start, end),
@@ -683,7 +683,7 @@ mod stmt_tests {
                     Declaration {
                         name: Spanned::new(Span::default(), "x"),
                         value: None,
-                        type_name: Some(Spanned::new(Span::default(), "String")),
+                        type_name: Some(Spanned::new(Span::default(), "String".into())),
                     }
                 )])
             ))
@@ -733,7 +733,7 @@ mod stmt_tests {
                     Declaration {
                         name: Spanned::new(Span::default(), "x"),
                         value: Some(s("hi")),
-                        type_name: Some(Spanned::new(Span::default(), "String")),
+                        type_name: Some(Spanned::new(Span::default(), "String".into())),
                     }
                 )])
             ))

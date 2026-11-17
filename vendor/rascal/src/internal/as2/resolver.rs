@@ -1072,15 +1072,18 @@ fn resolve_function(
     }
 }
 
-fn resolve_type_name(context: &mut ModuleContext, type_name: &Spanned<&str>) -> Spanned<String> {
-    let expanded = context.expand_typename(type_name.value);
+fn resolve_type_name(
+    context: &mut ModuleContext,
+    type_name: &Spanned<Cow<str>>,
+) -> Spanned<String> {
+    let expanded = context.expand_typename(&type_name.value);
     context.add_dependency(type_name.span, &expanded, true);
     Spanned::new(type_name.span, expanded)
 }
 
 fn resolve_opt_type_name(
     context: &mut ModuleContext,
-    type_name: &Option<Spanned<&str>>,
+    type_name: &Option<Spanned<Cow<str>>>,
 ) -> Option<Spanned<String>> {
     type_name
         .as_ref()
