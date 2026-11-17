@@ -172,10 +172,10 @@ const TABLE: &[Row] = &[
     Row {
         name: "tween-probes/matrices",
         frames: &[1, 15, 30, 45, 60, 75, 90, 105, 121],
-        max_share: 0.00025,
-        note: "anti-aliasing pixels (up to 114, 0.024%, frame 30) from the residuals of skewed, \
-               anisotropic and some turned keyframes: a frame next to a sine table entry, \
-               1-2/65536 and 1-2 twips (tween_oracle.rs, src/tween/matrix.rs)",
+        note: "identical on these frames (114 pixels, 0.024%, on frame 30 before keyframe angles \
+               and lengths were taken Flash 8's way); the skewed, anisotropic and \"scale off\" \
+               layers still put a few other frames on the other side of a sine table entry \
+               (tween_oracle.rs, src/tween/matrix.rs)",
         ..EXACT
     },
     Row {
@@ -183,6 +183,31 @@ const TABLE: &[Row] = &[
         frames: &[1, 8, 16, 24, 31],
         note: "identical: the off-centre transformation point is placed with Flash's fixed-point \
                matrix products (src/tween/matrix.rs)",
+        ..EXACT
+    },
+    Row {
+        name: "tween-probes/decompose",
+        frames: &[1, 30],
+        note: "keyframe lengths and angles (MANIFEST): identical on these frames; d30, d40 and \
+               d2x30 put other frames on the other side of a sine table entry (d30's length is \
+               one unit off); tween_oracle.rs compares every frame",
+        ..EXACT
+    },
+    Row {
+        name: "tween-probes/undo",
+        frames: &[1, 50],
+        max_share: 0.0001,
+        note: "undoing turned and scaled start keyframes (MANIFEST): up to 48 pixels (0.009%, \
+               frame 50) where a layer turning by 30 or 50 degrees puts a frame on the other side \
+               of a sine table entry (Flash 8's arctangent, src/tween/matrix.rs)",
+        ..EXACT
+    },
+    Row {
+        name: "tween-probes/halves",
+        frames: &[1, 6],
+        max_share: 0.0001,
+        note: "translations next to a half twip (MANIFEST): Flash 8 rounds some the other way, 1 \
+               twip on up to 16 frames per layer; up to 61 pixels (0.008%, frame 6)",
         ..EXACT
     },
     Row {
@@ -286,10 +311,10 @@ const TABLE: &[Row] = &[
     Row {
         name: "guide-probes/orient",
         frames: &[1, 11, 21, 31, 41],
-        max_share: 0.00003,
         note: "orient to path on polylines (rotate modes, offsets, spiral, ease, scale) and a \
-               curve: within 1 twip and the sine table's quarter degree (up to 13 pixels, \
-               0.003%, on the dots' edges)",
+               curve: identical on these frames (13 pixels, 0.003%, before keyframe angles were \
+               taken in 1/65536 degree); within 1 twip and 2/65536 on every frame \
+               (guide_oracle.rs)",
         ..EXACT
     },
     Row {
@@ -299,6 +324,50 @@ const TABLE: &[Row] = &[
         note: "curved guides (single quadratics of every shape, a cubic, an S, backwards, a line \
                then a curve): Flash 8's timing along a curve, within 1 twip on every frame; up to \
                7 pixels (0.002%, frame 11) from 1-twip rounding next to a half twip",
+        ..EXACT
+    },
+    // The probes of Flash 8's timing along curves (`g6a` to `g6g`): one or
+    // two frames each, to keep the suite fast; guide_oracle.rs compares every
+    // instance's matrix on every frame.
+    Row {
+        name: "guide-probes/g6a",
+        frames: &[81],
+        max_share: 0.00001,
+        note: "quadratics over 10-160 frames, halfway through the 160-frame ones: 5 pixels \
+               (0.001%) where left_n160 is a twip off, rounding next to a half twip",
+        ..EXACT
+    },
+    Row {
+        name: "guide-probes/g6b",
+        frames: &[21],
+        note: "quadratics scaled 0.5-3 times and turned (a 1600x1200 stage, so one frame)",
+        ..EXACT
+    },
+    Row {
+        name: "guide-probes/g6c",
+        frames: &[81],
+        note: "straight quadratics, the control point at 1/16 to 15/16 of the chord",
+        ..EXACT
+    },
+    Row {
+        name: "guide-probes/g6d",
+        frames: &[21, 81],
+        note: "classic eases, keyframes in the middle of a curve, backwards, a quadratic then a \
+               line, a scaled and turned end keyframe, a cubic and an S over 160 frames",
+        ..EXACT
+    },
+    Row {
+        name: "guide-probes/g6f",
+        frames: &[21, 31],
+        note: "custom eases whose progress goes back (the walker starts again), end keyframes in \
+               the middle of a cubic and of an S",
+        ..EXACT
+    },
+    Row {
+        name: "guide-probes/g6g",
+        frames: &[16, 17],
+        note: "custom eases with a plateau: on frames 16 and 17 hair_plateau swings between two \
+               points 29 twips apart, as in Flash 8",
         ..EXACT
     },
     // Instance continuity (MANIFEST "continuity"): which elements of a keyframe

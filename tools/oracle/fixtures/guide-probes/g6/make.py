@@ -7,7 +7,9 @@ as motion guides, with a clip tweened along each (MANIFEST.md, "How Flash 8
 publishes motion guides", the timing). Each builder is a modified copy of
 ../_helpers.jsfl (frame count per probe, per-case end keyframe `n`, custom
 ease) plus its cases, written to OUT_DIR (default target/oracle/g6 in the
-repository). build.ps1 runs them in Flash 8. The outputs are not committed.
+repository). build.ps1 runs them in Flash 8; the fixtures
+tests/fixtures/guide-probes/g6a to g6g are copies of its outputs
+(MANIFEST.md, "guide-probes").
 """
 import math
 import os

@@ -1128,4 +1128,46 @@ mod tests {
                 .starts_with("internal translation error")
         );
     }
+
+    /// Pitfall 7 of the design note: a member or variable named with an
+    /// AS2 reserved word breaks a whole script in Flash 8 (`add`, `lt`,
+    /// `gt`, `le` and `ge` are Flash 4 operators). Every name the runtime
+    /// declares is checked.
+    #[test]
+    fn the_runtime_declares_no_as2_keyword() {
+        let mut names = Vec::new();
+        for line in RUNTIME_SOURCE.lines() {
+            let line = line.trim_start();
+            if line.starts_with('*') || line.starts_with("/*") || line.starts_with("//") {
+                continue;
+            }
+            for keyword in ["function ", "var "] {
+                for (i, _) in line.match_indices(keyword) {
+                    let name: String = line[i + keyword.len()..]
+                        .chars()
+                        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                        .collect();
+                    if !name.is_empty() {
+                        names.push(name);
+                    }
+                }
+            }
+        }
+        for name in [
+            "plus",
+            "equals",
+            "less",
+            "greater",
+            "lessEq",
+            "greaterEq",
+            "num",
+        ] {
+            assert!(names.iter().any(|n| n == name), "{name} not found");
+        }
+        let reserved: Vec<&String> = names
+            .iter()
+            .filter(|n| crate::api::is_as2_reserved(n))
+            .collect();
+        assert!(reserved.is_empty(), "{reserved:?}");
+    }
 }

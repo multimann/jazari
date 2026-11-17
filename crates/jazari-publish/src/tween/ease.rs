@@ -18,8 +18,8 @@
 //!   a whole 1/65536 is the evaluation's rounding noise and counts as that
 //!   whole: on a flat stretch at 0.5 the curve gives 0.49999999999999994 on
 //!   some frames, where Flash 8's guided positions show 32768 on every one
-//!   (the `g6g` probe of the motion guide timing, MANIFEST "How Flash 8
-//!   publishes motion guides").
+//!   (`tests/fixtures/guide-probes/g6g`, a probe of the motion guide
+//!   timing, MANIFEST "How Flash 8 publishes motion guides").
 //!
 //! The progress applies to every property: matrix, colour and filters.
 
@@ -184,10 +184,11 @@ mod tests {
 
     #[test]
     fn rounding_noise_under_a_whole_step_is_not_truncated_away() {
-        // A curve flat at 0.5 from x = 0.3 to 0.6 (a Flash 8 probe of the
-        // motion guide timing, 40 frames): evaluated in doubles, frames 13,
-        // 14 and 16 give 0.4999999999999999 or 0.49999999999999994. Flash 8
-        // holds the instance still there, at 32768.
+        // A curve flat at 0.5 from x = 0.3 to 0.6 (`guide-probes/g6g`, 40
+        // frames): evaluated in doubles, frames 13, 14 and 16 give
+        // 0.4999999999999999 or 0.49999999999999994. Flash 8 holds the
+        // instance still there, at 32768 (`guide_oracle.rs` checks every
+        // frame).
         let curve = vec![
             [0.0, 0.0],
             [0.1, 0.17],

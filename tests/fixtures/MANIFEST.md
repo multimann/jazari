@@ -757,13 +757,23 @@ Small Flash 8 probes that pin down how the IDE bakes classic motion tweens, wher
 `smoke` fixtures do not. They live in `tests/fixtures/tween-probes/NAME/` (`NAME.fla`, `flash8.swf`,
 `xfl/`; no trace, the probes have no scripts) and are **not** picked up by the all-fixtures tests
 (`tween-probes/` itself has no `xfl/`). `crates/jazari-publish/tests/tween_oracle.rs` compares our
-output with each `flash8.swf` frame by frame. Built on 2026-10-28 with the same Flash 8 IDE and
-JPEXS FLA Convert 3.0.0 as the other fixtures.
+output with each `flash8.swf` frame by frame. Built on 2026-10-28 (`decompose`, `undo` and `halves` on 2026-11-10,
+the three `heldout` probes and `halfturns` on 2026-11-17) with the same Flash 8 IDE and JPEXS FLA Convert 3.0.0 as the
+other fixtures.
 
 - **Builders:** `tests/fixtures/tween-probes/builders/NAME.jsfl`, run by
   `powershell -NoProfile -ExecutionPolicy Bypass -File tests\fixtures\tween-probes\builders\build.ps1 -Names NAME`
   (prelude + `tools/oracle/run-jsfl.ps1`, which takes the Flash lock; then JPEXS). Like the other builders
   they save, reopen and publish from the reopened FLA.
+- **Held-out probes:** `heldout`, `heldout2` and `heldout3` hold random keyframe matrices (a fixed-seed generator in
+  the builder), so that the rules below are scored on keyframes they were not fitted on. `heldout` and `heldout2`
+  were built for a review of 2026-11-10 from the builders committed here (only their header comments differ); the
+  rebuilds of 2026-11-17 give a `flash8.swf` byte-identical to the review's after decompression. `heldout2` hung twice
+  in `addItem` (J29) before a rerun built it. `heldout3` was built afterwards, to choose the length table's near-entry
+  window (below). `tween_oracle.rs` holds each layer's measured worst and pins the frames off per probe (a..d and
+  tx/ty: `heldout` 649 and 242, `heldout2` 183 and 59, `heldout3` 417 and 149), so that a change of the rules shows
+  there, better or worse. They (and `halfturns`) have no golden row of their own, only the default frame 1:
+  `tween_oracle.rs` already compares every frame.
 
 | probe | stage / fps / frames | covers |
 |---|---|---|
@@ -772,6 +782,13 @@ JPEXS FLA Convert 3.0.0 as the other fixtures.
 | `ease` | 550x600, 24, 21 | Classic ease −100, −70, −30, 30, 70, 100 on a 400 px move; −50, 50, −100, 100 on a x3 scale (precise 16.16 data); ease 60 on a clip that turns 90°, doubles and fades to 20 %; custom ease curves: one segment overshooting (Flash clamps y to 1), two segments with a dip, a steep start, and a curve with a classic ease also set. |
 | `color` | 600x400, 24, 21 | Colour effects: none → tint, tint → tint, brightness −50 → 70, alpha → tint, advanced → advanced, tint → none, alpha 100 → 7. Filters: drop shadow (all fields), glow, blur with quality low → high, bevel, drop shadow → drop shadow + blur, none → glow, glow → none, [blur, glow] → [glow, blur], Adjust Color 0 → (50, 30, −40, 60), drop shadow flags off → on. |
 | `graphics` | 550x400, 12, 41 | The 10-frame `Counter` graphic (as in `tweens`) tweened 0 → 15: loop, loop with first frame 3, play once, single frame (6 → 2 at the end keyframe), loop → play once, sync on and off; two static layers with a second keyframe. |
+| `decompose` | 800x500, 24, 61 | How a keyframe's lengths and angles come from its matrix: an identity start keyframe (no undo step) tweened to an end matrix set raw in 16.16 units, its x axis `(a, b)` and y axis `(d, −c)` truncated and rounded cos/sin of 6, 10, 15, 23, 30, 40, 42, 45, 55, 63, 72, 84, 140 and 190°, 65536 ± 1-2 on an axis, a doubled 30° one, longer, shorter and arbitrary ones (30 layers). |
+| `undo` | 800x650, 24, 61 | How a start keyframe is undone: turns by 6, 10, 17, 23, 30, 37, 42, 45, 48, 55, 63, 72, 84, 96, 110, 135, 150, 170, 190, 215, 240, 265, 290, 315, 340 and 355° set with `element.matrix` (`ut*`, truncated) and made with `rotateSelection` (`ur*`), turns rounded to 16.16 set raw (`un*`), axis-aligned scales (`us*`), scaled, skewed and mirrored matrices and `scaleSelection` + `rotateSelection` (`uc*`), each tweened back to the identity (73 layers). |
+| `halves` | 860x895, 24, 41 | Translations next to a half twip: a `Dot` moved by whole twips over 40, 2, 3, 6, 10 or 12 frames (500 up, down, left, right; the moves of `guides`' `snap_off` and `guide-probes/offpath`'s `s_on_15` and `e_on_5`; 0.5 and 1.5 twips a frame; eased), each plain (`p_*`), on a guided layer whose guide Flash ignores (`g_*`) and along a straight guide (`f_*`, 8 of them). |
+| `heldout` | 900x620, 24, 61 | Held out, random matrices set raw in 16.16 units: pure turns with uniform scales at both keyframes, some CW/CCW and some with "scale" off (`ra*`); anisotropic and skewed keyframes (`kb*`); the identity to a random turn (`ia*`); a random start to the identity (`ui*`); the identity to end axes `(65536, 1024·i − k)`, `k` from 20 to 300 (`ne*`) (56 layers). |
+| `heldout2` | 900x620, 24, 61 | Held out: axis-aligned scaled start keyframes, every fourth mirrored, tweened to a random turn or to the identity (`ax*`); the identity to end axes `(65536, 1024·i − k)`, `k` from 1 to 60 (`nf*`); skewed keyframes turning 180° ± 8° (`sk*`) (32 layers). |
+| `heldout3` | 900x620, 24, 61 | Held out, built after the near-entry window was fitted: the identity to a turn with two random scales (`la*`); to end axes `(M, n)`, `M` random and `n/M` 1 to 60 under a table entry, steeper than 45° on odd layers (`nm*`); random starts to the identity (`ui*`); random pure turns (`ra*`) (56 layers). |
+| `halfturns` | 900x620, 24, 61 | How each axis turns: exact half turns (0 → 180° auto, CW and CCW; 180 → 0°, 10 → −170°, −170 → 10° and 90 → −90° auto, `p*`); mirrored start keyframes (x or y flipped, one scaled) to the identity or a turn, auto, CW and CCW (`ms*`); the identity to a mirrored end keyframe (`me*`); mirrored at both keyframes (`mb_a`); skewed keyframes turning 180° + d (d = −8, −2, 0, 2, 8) with a skew change of ±12°, auto (`sa*`), and d = ±4, CW and CCW (`sc*`); a 20° turn with a skew change of ±170° (`kz*`); CW and CCW tweens whose y axis turns 3° or 5° against the x axis, once with one whole turn (`cs*`) (43 layers). |
 
 **What Flash 8 does (all reproduced by `crates/jazari-publish/src/tween/`):**
 
@@ -783,26 +800,40 @@ JPEXS FLA Convert 3.0.0 as the other fixtures.
   `(T[i+1] − T[i]) · (x − i/4)` with the distance in degrees, so within each 0.25° cell the sine climbs at a
   quarter of the right rate and jumps at the next entry (0.05° → 14/65536, 0.25° → 286). `cos x = sin(90° − x)`.
   Each sine/cosine is rounded to 16.16.
-- **Decomposition:** `sx = |(a,b)|`, `sy = |(c,d)|`; the rotation is the angle of `(a,b)`, the skew angle that of
-  `(d,−c)`, each taken as the arctangent of the smaller component over the larger one with that ratio **rounded to
-  16.16** first (a truncated 6° matrix, 65176/6850, is 5.99990°, not `atan2`'s 5.99976°: `r0_6` frame 21 lands on
-  the 1° table entry only this way). Scales are always positive (a mirrored keyframe is 180° apart). The rotation
-  turns by the rotate mode (auto = short way; CW/CCW = that direction plus whole turns); the skew angle turns by the
-  same amount plus the short-way skew change. **Rotate "none" does not rotate at all**: the angle stays at the start
-  keyframe's until the end keyframe. Scales move in 16.16 (both keyframe scales rounded, the difference scaled by
-  the 16.16 progress); "scale" off keeps the start scales.
+- **Decomposition** (`decompose`, `undo`), in Flash's units: a keyframe's **angles** (the rotation, of `(a,b)`; the
+  skew angle, of `(d,−c)`) are the arctangent of `|y/x|` **rounded to 16.16** first, or, when that ratio is above 1,
+  90° less the arctangent of its rounded reciprocal, then rounded to 1/65536 degree (a truncated 6° matrix,
+  65176/6850, is 5.99990°, not `atan2`'s 5.99976°: `r0_6` frame 21 lands on the 1° table entry only this way; a 55°
+  vector is 38/65536° away from the smaller-over-larger ratio). A **length** is, approximately (see the residuals),
+  the larger component times `√(1 + r²)`, `r` the smaller over the larger component rounded to 16.16, the root from a
+  65-entry table (`r` in steps of 1/64, entries truncated to 16.16) interpolated from the entry below and rounded, or
+  within 8 units of `r` under the next entry from that entry down, truncated; the product rounded. Like Flash 8's own
+  lengths it is up to 2.5/65536 off `|v|`: a truncated 6° matrix (`|v|` = 0.9999844) has length exactly 1, a
+  truncated 10° one 65537/65536. Scales are always positive (a mirrored keyframe is 180° apart). **Each axis turns
+  its own way** between its keyframe angles, by the rotate mode (auto = short way; CW/CCW = that direction plus whole
+  turns): the rotation from `ry0` to `ry1`, the y axis from `rx0` to `rx1` (`halfturns`: in a CW tween a y axis
+  turning 3° back turns 357° forward, as the probe predicted; the rotation plus the short-way skew change, the rule
+  before, left 20 of its 43 layers off on every in-between). In auto mode an **exact half turn keeps its sign** (180°
+  → 0° is −180°, 0° → 180° is +180°), so a mirrored keyframe tweened to the identity turns its x axis by −180°. Each
+  turn is scaled by the 16.16 progress **in 1/65536 degree and rounded** (`r0_6` frame 36 lands on the 1.75° entry only
+  this way). **Rotate "none" does not rotate at all**: the angle stays at the start keyframe's until the end keyframe,
+  and the y axis only follows the skew change. Scales move in 16.16 (the difference scaled by the 16.16 progress);
+  "scale" off keeps the start scales.
 - **The transformation point moves on a straight line** between its two keyframe positions (Flash 8 stores it as
   a stage point in whole twips; with `Corner` a plain lerp of `tx, ty` was up to 82 px off).
 - **The in-between matrix is built in Flash's own units**, by fixed-point concatenation (each product of a 16.16
   factor rounded to a whole unit, halves up) of the start keyframe's matrix with a delta about the start keyframe's
-  transformation point `P0`: `M0 · T(−P0) · L0⁻¹ · S · K · T(P)`, where `L0⁻¹` undoes the start keyframe's linear
-  part (the exact inverse, each entry truncated to 16.16; left out for the identity), `S` is the scale step, `K` the
-  axes from the sine table and `P` the frame's transformation point rounded to twips. The roundings are what Flash 8
-  publishes: `tp_corner_scale`'s ty runs on even twips only (5044 where the exact value is 5043.34, because
-  `d·5200` and `d·5000` are rounded separately), `ease_all` leaves its constant ty of 4200 on 3 frames (scale and
-  turn are two steps), the still `scale_ease` clip of `tweens` moves by 1 twip on frame 36, and `r42_48` (a turned
-  start keyframe) comes out 2-3/65536 smaller than the table values. With the identity start keyframe and the point
-  at the registration point it reduces to a lerp of `tx, ty`.
+  transformation point `P0`: `M0 · (L0⁻¹ about P0) · S · K · T(P)`, where `L0⁻¹` undoes the start keyframe's linear
+  part (`undo`: an axis-aligned one by the reciprocals of `a` and `d` **rounded** to 16.16, 1/1.5 → 43691; any other by
+  the exact inverse, each entry **truncated** to 16.16; each of the 73 layers fits one matrix only, and it is this
+  one), carrying `−P0` as Flash's inverse does (the products for `P0` rounded, then negated, so a product ending in
+  exactly half a twip rounds away from zero: `us2_05` is 2 twips off on every frame otherwise; left out for the
+  identity), `S` is the scale step, `K` the axes from the sine table and `P` the frame's transformation point rounded
+  to twips. The roundings are what Flash 8 publishes: `tp_corner_scale`'s ty runs on even twips only (5044 where the
+  exact value is 5043.34, because `d·5200` and `d·5000` are rounded separately), `ease_all` leaves its constant ty of
+  4200 on 3 frames (scale and turn are two steps), the still `scale_ease` clip of `tweens` moves by 1 twip on frame 36,
+  and `r42_48` (a turned start keyframe) comes out 2-3/65536 smaller than the table values. With the identity start
+  keyframe and the point at the registration point it reduces to a lerp of `tx, ty`.
 - **Colour:** both keyframes are first rounded to SWF units (multipliers ×256, offsets); each of the eight numbers
   then moves linearly with halves rounded up. Tint, brightness, alpha and advanced all behave the same; a change of
   mode (alpha → tint) is just the same interpolation.
@@ -817,26 +848,54 @@ JPEXS FLA Convert 3.0.0 as the other fixtures.
 
 **Known residuals** (bounds asserted per layer in `tween_oracle.rs`):
 
-- `tweens`, `ease` (but `custom_and_classic`, 1 twip on two frames), `tpoint` (but `tp_corner_cw`) and 9 of the 19
-  `matrices` layers are exact. The undo step is not right for every turned start keyframe: truncating the exact
-  inverse is right for `r42_48`, `no_scale` and a private Animate lesson, but Flash 8 rounds some entries up for
-  10° and 170° (`r10_100`, `r170_m170`, `ccw_long`: 1-2/65536, translations within 2 twips). Flash 8 takes the
-  scale of a truncated 6° matrix (65176/6850, `|v|` = 0.9999844) as 1, which no rule found here reproduces (`r0_6`,
-  `r84_90`: 1/65536 on most frames, 7/65536 on one, 1 twip on a few). Any turned keyframe, not only a skewed or
-  anisotropic one, can put a frame on the other side of a table entry now and then: about 200/65536 at scale 1
-  (`skew_x`, `skew_y`, `ccw_long`), more at larger scales (`no_scale` 316, `aniso` 340). Bounds per layer in
-  `tween_oracle.rs`.
-- **Two translations got worse with the fixed-point products** (the rule of `e8586bc` was better there): `r0_6`
-  was exact and is 1 twip off on 2 frames, `r10_100` was within 1 twip and is 2 off on 1 frame, while the frames
-  with tx/ty off on the rotating, scaling and off-centre probe layers fell from 931 to 127. `tween_oracle.rs` pins
-  both values as known regressions (they come from the scale-near-1 and undo questions above). Two a..d worsts rose
-  too: `no_scale` 299 → 316/65536 and `guide-probes/orient` `line_rot` 199 → 205, each on one frame next to a table
-  entry.
-- **A held-out Flash 8 probe** (17 layers of turned or scaled start keyframes over 61 frames, built for a review
-  and kept outside the repository) confirms the rule as a gain (frames with a..d off 715 → 377, tx/ty off 693 →
-  128 against the rule before) and the residuals above: plainly turned keyframes at scale 1 still cross a table
-  entry (up to 214/65536), an even scale of 2 reaches 404/65536, and one layer is 2 twips off. A probe of identity
-  start keyframes at odd twips, turning by up to 120° over 2 frames, is exact on all 9 in-betweens.
+- Exact: `tweens`, `smoke`, `ease` (but `custom_and_classic`, 1 twip on two frames), `tpoint`, `color`, `graphics`,
+  and 14 of the 19 `matrices` layers, every plainly turned one included (`r0_6`, `r84_90`, `r10_100`, `r170_m170`,
+  `ccw_long` were 1-7/65536 and up to 2 twips off before the lengths, angles and undo above; the frames with a..d off
+  on the probe went from 624 to 46, those with tx/ty off from 126 to 16). `decompose` is exact on 23 of 30 layers and
+  `undo` on 60 of 73.
+- **Flash 8's arctangent is a few 1/65536 degree off** the arctangent of the rounded ratio (40°: −9, 30°: +2, 42°:
+  +2; no table, CORDIC or 16.16-radian model tried reproduces it). It only shows where an in-between lands next to a
+  sine table entry, which then lands on the entry's other side: about 200/65536 at scale 1 (`skew_x`, `skew_y`,
+  `decompose` `d30`/`d40*`, `undo` `ut30`/`ur30`/`ut37`/`ur240`: a 30° turn over 60 frames lands next to an entry on
+  every frame), more at larger scales (`aniso` 314, `no_scale` 321, `skew_xy` 272, `decompose` `d2x30` 369, `undo`
+  `uc15_30` 277), translations within 1 twip (2 on `undo` `ur30` and `uc08_50`). `no_scale` is pinned as a regression:
+  4 such frames instead of 2 (worst 316 → 321/65536) and one more at 2/65536 and 1 twip, 5 frames off where it had 2;
+  `skew_xy` went from 78 frames off to 15 and `aniso` from 58 to 6.
+- **Lengths are approximate.** The table gives Flash 8's length for 84 of the 85 vectors fitted on `decompose` and
+  `undo`, for `(69512, 69511)` (`tpoint`, `guides`) and for 27 of the 36 fitted on `heldout` and `heldout2`; the others
+  are 1-2 units off (`(65536, 18282)`: 68039 in Flash 8, 68038 here; `(93461, 6335)`: 93678 and 93676). Further under
+  an entry than the window, Flash 8 takes the root from that entry down for some vectors and not for others at the
+  same distance: of four vectors 50 under, `decompose` `d30`'s `(56755, 32768)` and `(65536, 26574)` take it (65536 and
+  70719), `(65536, 54222)` and `(65536, 14286)` do not. No 65-entry table in 16.16 (entries within 3 of
+  `√(1 + (i/64)²)`) with linear interpolation gives all 121 fitted lengths, however `r`, the interpolation and the
+  product are rounded (the best misses 4), and a search of 1,320 variants (table steps of 1/16 to 1/256, entries of 16
+  to 52 bits, each rounding) found none above plain interpolation's 110 of 121. The window is fitted, not shown to be
+  Flash 8's rule: the data bound it to 8..11 (`heldout2` `nf3`, 8 under, takes the entry; `nf4`, 12 under, does
+  not). It replaced a window of 128 fitted on `decompose` and `undo` alone, which gave 20 of the 36 held-out lengths
+  and left 834, 240 and 512 frames with a..d off on the three held-out probes where 8 leaves 649, 183 and 417
+  (with the y axis rule above; `heldout3` was built afterwards to choose; plain interpolation gives the same there,
+  29 more frames on `heldout2` and 21 on `tpoint`).
+  Pinned regressions of that choice, both on `(56755, 32768)`: `decompose` `d30` has a..d off on 32 frames instead of 7
+  (worst 196 both) and 1 twip on one frame; `undo` `ut240` on 29 instead of 1 (24/65536 against 23), 1 twip on 4.
+- `halfturns` is exact but the arctangent residual above (`msx_s_a`, `mb_a`, `sa1p`, `sa4p`, `kzp`: about 200/65536
+  on 1-30 frames) and 1-3/65536 on five skewed layers (`sa3p`, `sc1*`). Before each axis turned its own way
+  (2026-11-17), turns of about 180° with a skew and mirrored keyframes were off on every in-between, up to
+  223700/65536, at 0c91446 as well: `heldout` `kb6`, `heldout2` `ax3`, `ax7`, `ax11` and `sk*`, and 20 `halfturns`
+  layers. A review had found them and tried the auto-mode half of the rule; `halfturns` was built for it, with CW,
+  CCW and mirrored end keyframes.
+- **Translations next to a half twip** (`halves`): Flash 8 rounds 101 of 930 tx/ty values of the plain tweens the other
+  way than `P0 + (P1 − P0)·q` rounded half up, exactly the same frames with a guide it ignores, so it is not a guide
+  matter; which frames depends on both coordinates of the move (`p_diag` and `p_y500m` move by the same `dy`), and no
+  formula tried (exact `k/n`, float32 or double lerps in twips or pixels, travel by length) reproduces it. Along a
+  straight guide the guide model is exact on 5 of 8 moves.
+- **A private Animate lesson** (against Animate's own SWF, counts only; the root and the one sprite timeline these rules
+  change): small matrix differences went from 32 at 0c91446 (19 root, worst 4/65536; 13 in the sprite) to 26 with the
+  near-entry window of 128 (21 root, worst 5/65536; 5) and 21 with the window of 8 (16 root, worst 5/65536; 5),
+  translations within 1 twip throughout; 8 large differences in that sprite are pairing artefacts, the same in every
+  build. `sample_parity.rs` pins the root count and worst. Animate takes a keyframe's length as `|v|`, not Flash 8's
+  table: with `|v|` the window-128 build differed on 18 root matrices.
+- **A held-out Flash 8 probe** (17 layers of turned or scaled start keyframes over 61 frames, built for a review and
+  kept outside the repository) confirmed the fixed-point products when they came; it was not rerun for these rules.
 - Per-property custom ease curves (`useSingleEaseCurve = false`) are not probed: Flash 8 hung on
   `setCustomEase("position", …)` with a single curve off. JPEXS writes the five per-property curves (linear) plus
   `all` for single-curve tweens; the reader uses `all`.
@@ -847,6 +906,7 @@ JPEXS FLA Convert 3.0.0 as the other fixtures.
 |---|---|---|---|
 | J20 | `element.getTransformationPoint` / `setTransformationPoint` | Not defined in Flash 8 (CS3+). | A symbol whose registration point is a corner (`Corner`): `addItem` puts the transformation point at the bounds centre. |
 | J21 | Setting `element.matrix` | The transformation point stays where it was **on the stage** (its local position changes), so a tween between such keyframes does not move. The matrix is stored truncated to 16.16 (cos 6° → 65176/65536). | `matrices` accepts it (rotation data only); `tpoint` and `ease` move with `moveSelectionBy`, `rotateSelection`, `scaleSelection`. |
+| J21b | Setting `element.matrix` to a pure turn (`a = d`, `b = −c`) rounded to 16.16, and `rotateSelection` | Flash 8 stores some turns one unit off what was asked: `(64541, 11380)` (10° rounded) is stored as `(64540, 11380)`, as `rotateSelection(10)` stores it; 42° and 48° likewise; 6° and 135° are kept. Matrices that are not pure turns are stored as given (`decompose`). | `undo` reads every start keyframe back (`un*` match `ur*` there); the XFL holds what Flash stored. |
 | J22 | `doc.getFilters()` on an instance without filters | Flash hung (killed after the timeout). | Only call it on instances known to have filters. |
 | J23 | `frame.setCustomEase("position", …)` with `useSingleEaseCurve = false` | Flash hung. | Per-property curves left out. |
 
@@ -1244,7 +1304,8 @@ written out and checked against `flash8.swf`.
 ## guide-probes
 
 Probes that pin down the guide rules where `guides` does not, in `tests/fixtures/guide-probes/NAME/` (`NAME.fla`,
-`flash8.swf`, `xfl/`; no trace, no scripts). Built on 2026-10-31 like `guides`. The builders
+`flash8.swf`, `xfl/`; no trace, no scripts). Built on 2026-10-31 like `guides` (the timing probes `g6a` to `g6g` on
+2026-11-10, below). The builders
 `tools/oracle/fixtures/guide-probes/NAME.jsfl` are generated by `make-builders.py` (case lists) from `_helpers.jsfl`
 (shared helpers); `build.ps1 -Names a,b [-OutRoot DIR]` builds and converts them. Every probe: 41 frames at 24 fps,
 one centred `Dot` (r=6) per case tweened over frames 0-40, positions set with `moveSelectionBy` and read back from the
@@ -1259,6 +1320,34 @@ reopened FLA into the log.
 | `graph` | 800x600 | self-crossing polylines (one, two crossings, drawn reversed), T to the far end and into the branch, two separate strokes, closed squares (short way each way, drawn reversed, from mid-side), circles (each way, past the half), a lasso, two crossing strokes, a fork |
 | `orient` | 800x600 | orient to path on a 3-segment polyline: unrotated, 30 -> -20 degrees, rotate CW x1, none, reversed, a spiral turning 540 degrees, scaled end, ease -100, `Corner`, a line with 10 -> 110 degrees (with and without orient), a line drawn right to left, 170 -> -170 degrees, a curve |
 | `curves` | 800x450 | single quadratics (symmetric, shallow, control near either end, almost straight, hairpin), a cubic (Flash splits it into 4 quadratics), an S of two quadratics, a quadratic drawn reversed, travelled backwards, a line then a quadratic, keyframes 6 px off |
+| `g6a` | 1000x600, 161 frames | the same quadratics (symmetric, flat, hairpin, lopsided, straight with the control point at 1/4 or 1/8 of the chord) over 10, 20, 40, 80 and 160 frames (14 cases) |
+| `g6b` | 1600x1200, 41 frames | a symmetric quadratic scaled 0.5, 2 and 3 times; a lopsided one turned by 0, 30, 45, 90, 135, 180, 225, 270 and 315 degrees; symmetric, flat and hairpin ones turned by 45 or 90 (16) |
+| `g6c` | 1000x800, 161 frames | straight quadratics (the control point on the chord) at 1/16 to 15/16 of the chord, two of them travelled backwards, 320 and 640 px long, over 10, 20, 40 and 80 frames, one upright (17) |
+| `g6d` | 1000x750, 161 frames | classic eases (-100, -50, 50 and 100 on the symmetric quadratic, -100 and 100 on the lopsided one, 100 on the hairpin); keyframes in the middle of a curve (start, end, both); backwards; a start keyframe 3.6 px off the path; a quadratic then a line; 3- and 5-frame tweens; an end keyframe scaled x2 and turned 90 on a line (40 frames) and on a quadratic (160); a cubic and an S over 160 frames (20) |
+| `g6f` | 1000x450, 41 frames | custom eases: a small and a large dip (the progress goes back) on three curves, a steep start; backwards across an S of two quadratics; end keyframes in the middle of a cubic and of an S (8) |
+| `g6g` | 1000x300, 41 frames | a custom ease flat at 0.5 from 0.3 to 0.6 of the tween on five curves (straight quadratics with the control point at 1/4 and 3/4 of the chord, the hairpin, lopsided either way); the large dip from a start keyframe in the middle of a curve, on two (7) |
+
+**The timing probes** `g6a` to `g6g` (there is no `g6e`; 82 cases) were built for Flash 8's timing along curves (open
+item G6, "How Flash 8 publishes motion guides" below). `tools/oracle/fixtures/guide-probes/g6/make.py` writes their
+builders into `target/oracle/g6`, each a copy of `_helpers.jsfl` with the probe's frame count, an end keyframe `n` per
+case (tweens over frames 0 to `n`, every layer as long as the probe) and custom eases (`setCustomEase("all", ...)`
+with a single curve); `g6/build.ps1 -Names a,b` builds them through `run-jsfl.ps1` and JPEXS into
+`target/oracle/g6/out/NAME`, from where `NAME.fla`, `flash8.swf` and `xfl/` are copied here. They were first built on
+2026-11-10 outside the repository; the committed files are a rebuild from the committed generator the same day, and
+each `flash8.swf` is byte-identical to the first build's after decompression (all 9482 named instance frames have the
+same matrices). Two builds needed a rerun: `g6b` hung in `addItem` (J29; Flash was killed after its log stood still
+for 78 s) and `g6g` placed no `Dot` on `right_plateau` in four tries (J10, `FAILED STEPS: 1`). Every committed probe's
+log ends with `FAILED STEPS: 0`; JPEXS reported only the routine notes. Flash placed some keyframes 0.05 px off what
+was asked (819.95 for 820, already in the log before saving, the same in both builds); the XFL holds those.
+
+| probe | FLA bytes | SWF bytes | stage | fps | frames | PlaceObject2 | xfl/DOMDocument.xml |
+|---|---|---|---|---|---|---|---|
+| `g6a` | 44032 | 5964 | 1000x600 | 24 | 161 | 1265 | 89697 B |
+| `g6b` | 46592 | 3778 | 1600x1200 | 24 | 41 | 657 | 97912 B |
+| `g6c` | 48128 | 7523 | 1000x800 | 24 | 161 | 2248 | 101849 B |
+| `g6d` | 53248 | 7947 | 1000x750 | 24 | 161 | 1109 | 115094 B |
+| `g6f` | 38400 | 1914 | 1000x450 | 24 | 41 | 326 | 79159 B |
+| `g6g` | 38912 | 1381 | 1000x300 | 24 | 41 | 243 | 80968 B |
 
 **JSFL problems found (guides, guide-probes):**
 
@@ -1320,12 +1409,11 @@ rotation) change.
   Flash's own units" above (`tween/matrix.rs`), with P rounded to twips.
 
   The rule was found with six Flash 8 probes built for it on 2026-11-10 (82 cases, 5726 in-between frames). They
-  are synthetic, our own geometry, and nothing in them is private, but their outputs (about 1 MB) are not committed:
-  `tools/oracle/fixtures/guide-probes/g6/make.py` writes their builders (`g6a` to `g6g`, without `g6e`) and `build.ps1`
-  beside it builds them in Flash 8 into `target/oracle/g6/out`; the unit tests in `tween/guide.rs` and
-  `tween/ease.rs` that quote Flash 8's numbers from them can be checked that way. They cover symmetric, flat,
-  hairpin and lopsided quadratics over 10-160
-  frames; scaled 0.5-3 times and turned in steps of 45 degrees (the effect scales with size and does not depend on
+  are synthetic, our own geometry, and nothing in them is private; they are committed as `guide-probes/g6a` to `g6g`
+  (see "guide-probes" above for how they are built), and `guide_oracle.rs` checks the walker's cases on them frame by
+  frame (the progress going back, a plateau, an end keyframe in the middle of the guide; "Publisher coverage of the
+  motion guide fixtures" below). They cover symmetric, flat, hairpin and lopsided quadratics over 10-160 frames;
+  scaled 0.5-3 times and turned by 30 degrees and in steps of 45 (the effect scales with size and does not depend on
   direction); straight quadratics whose control point sits at 1/16 to 15/16 of the chord (the effect follows the
   parameterisation, not the shape); travelled backwards (it depends on the way of travel, not the drawing
   direction); keyframes in the middle of a curve (cutting the way at the end keyframe changes every frame); classic
@@ -1361,7 +1449,7 @@ rotation) change.
   | `orient` | 14 | 546 | 70.7 % | 2.03 (polylines: turned instances, see below); 0.61 on `curve_orient` |
   | `guides` | 19 | 681 | 92.7 % | 0.66 on straight and polyline cases, 0.70 on the 7 curved cases of unturned instances, 1.64 / 1.85 on `combo` / `combo_orient` (turned and scaled) |
   | `curves` | 12 | 468 | 96.6 % | 0.69 |
-  | six timing probes (`g6`) | 82 | 5726 | 96.6 % | 0.70; 2.05 on a turned and scaled case (1.43 on its straight twin) |
+  | the six timing probes (`g6a` to `g6g`) | 82 | 5726 | 96.6 % | 0.70; 2.05 on a turned and scaled case (1.43 on its straight twin) |
 
   "Exact" rounds the model's point halves up, as the publisher does (the table before 2026-11-10 rounded halves to
   even and timed curves by arc length: 10.5 % exact and 100.9 twips worst on `curves`, 55.8 % and 52.4 on `guides`,
@@ -1408,24 +1496,42 @@ in twips):
 | `guide-probes/offset` | **Pass**, exact pixels | 1 twip, a..d exact |
 | `guide-probes/attach` | **Pass**, exact pixels | 1 twip, a..d exact |
 | `guide-probes/graph` | **Pass**, exact pixels (0.002 % before 2026-11-10) | 1 twip, a..d exact; the 3 circles too (2 twips before the curve timing) |
-| `guide-probes/orient` | **Pass**, at most 0.003 % of the pixels (0.015 % before 2026-11-10; the `curve_orient` cell is no longer left out) | polylines 1 twip and 2/65536 (2 twips before the fixed-point matrix products of 2026-11-10); `line_rot`, `line_rot_plain` 205/65536 on one frame (the `tween-probes/matrices` residual of turned keyframes, with or without orient); `curve_orient` 1 twip and 1/65536 (37 twips and 3107/65536 before the curve timing) |
+| `guide-probes/orient` | **Pass**, exact pixels (0.003 % before the 16.16 keyframe angles of 2026-11-10, 0.015 % before the curve timing) | polylines 1 twip and 2/65536; `line_rot` and `line_rot_plain` exact (205/65536 on one frame before the 16.16 keyframe angles); `curve_orient` 1 twip and 1/65536 (37 twips and 3107/65536 before the curve timing) |
 | `guides` | **Pass** for pixels, at most 0.016 % (0.29 % before); trace reported | every case 1 twip, curves included (19-51 twips before); `orient` 216/65536 on one frame (a sine table step: 89 against 89.19 degrees at frame 16), `combo_orient` 2/65536 |
 | `guide-probes/curves` | **Pass**, at most 0.002 % of the pixels (0.25 % before) | 1 twip, a..d exact (8-101 twips before) |
+| `guide-probes/g6a` | **Pass** on frame 81, 5 pixels (0.001 %: `left_n160` a twip off) | 1 twip, a..d exact; 23 of 2254 instance frames a twip off |
+| `guide-probes/g6b` | **Pass** on frame 21, exact pixels | 1 twip, a..d exact; 19 of 656 |
+| `guide-probes/g6c` | **Pass** on frame 81, exact pixels | 1 twip, a..d exact; 22 of 2737 |
+| `guide-probes/g6d` | **Pass** on frames 21 and 81, exact pixels | 1 twip, a..d exact; 24 of 3220; `left_mid_end` and `left_mid_both` exact but on frame 30 |
+| `guide-probes/g6f` | **Pass** on frames 21 and 31, exact pixels | 1 twip, a..d exact; 9 of 328; `left_dip` and `left_bigdip` exact; `cubic_to_mid` and `s_mid_mid` exact but on one frame |
+| `guide-probes/g6g` | **Pass** on frames 16 and 17, exact pixels | 1 twip, a..d exact; 6 of 287; the four plateaus of `hair_plateau`, `c7500_plateau`, `c2500_plateau` and `left_plateau` exact |
 
 The curve timing (2026-11-10: `tween/guide.rs`, rule 5; "How Flash 8 publishes motion guides" above) closed the
 open question. The `guides` trace still differs on 31 of 738 lines: `snap_off` and `snap_on` on 10 frames each (20
 lines), 4 one-twip x or y values on curves where the model lies next to a half twip, `combo_orient`'s displayed
 rotation or scale on 7 lines, and the sine table step of `orient`. `snap_*` are straight tweens whose guide Flash
 ignores (keyframes 15 and 10 px off it); Flash 8 puts them one twip off a plain interpolation on 10 frames, each
-within 0.004 twip of a half twip, and the same shows on `offpath` `s_on_15` and `e_on_5` (8 frames each): not
-explained (it was there before the curve timing). The pixels of those twips are most of the 0.016 % of the `guides`
+within 0.004 twip of a half twip, and the same shows on `offpath` `s_on_15` and `e_on_5` (8 frames each).
+`tween-probes/halves` shows the same frames on plain tweens without a guide: it is the straight tween's rounding, not
+explained yet (see "tween-probes", known residuals). The pixels of those twips are most of the 0.016 % of the `guides`
 row.
 
 Our SWFs of the six timing probes against Flash 8's (9482 instance frames, every frame of every case): every
-instance within 1 twip and a..d exact (up to 170 twips with arc length); custom eases included, once the custom ease
+instance within 1 twip and a..d exact (up to 170 twips with arc length; 103 instance frames a twip off, counted
+after the 16.16 keyframe angles and lengths of `tween/matrix.rs`); custom eases included, once the custom ease
 truncation counted its rounding noise as a whole step (`tween/ease.rs`; before that, a plateau of 32768 read as 32767
-on some frames sent the walker back to the start, 69 twips off). `guide-check.py` against our own SWFs agrees with
-the publisher to the twip on every frame of unturned instances (fixtures and probes), and the private Animate sample
+on some frames sent the walker back to the start, 69 twips off). `guide_oracle.rs` holds each probe to its count of
+frames a twip off and checks the walker's cases frame by frame: where a custom ease's progress goes back (`g6f`
+`left_dip` and `left_bigdip`; Flash 8's instance moves back along the guide on 4 and 13 frames, and the walker starts
+again), on a plateau of the progress (`g6g`: over the hairpin Flash 8 swings between two points 29 twips apart on
+frames 15-25, over the straight quadratic with its control point at 3/4 the instance jumps 21 twips on the plateau's
+second frame and rests there), and with an end keyframe in the middle of a curve (`g6d` `left_mid_end` and
+`left_mid_both`, `g6f` `cubic_to_mid` and `s_mid_mid`, the frames a twip off pinned one by one). A walker that never
+starts again fails the first two and a custom ease truncation without the rounding noise fails the plateau, while
+every earlier guide fixture still passes; a way not cut at the end keyframe fails the last (and `offpath` and
+`graph`). The golden rows render one or two frames per probe (10.8 s together in a full run); the matrices of every
+frame are checked here, in a fraction of a second. `guide-check.py` against our own SWFs agrees with the publisher to
+the twip on every frame of unturned instances (fixtures and probes), and the private Animate sample
 publishes byte for byte as before (it has no curved guide).
 
 `crates/jazari-cli/tests/guide_goto.rs`: the `guides` fixture (scripts and the nested clip emptied) shows the same
@@ -1442,8 +1548,8 @@ back and forth every four frames (the walker starts again each time) publishes i
 These fixtures test the translation of snippet-style ActionScript 3 frame scripts to ActionScript 2
 (`docs/research/as3-to-as2.md`, section 6.5). Unlike the fixtures above, they were not built by Flash
 8 (it has no ActionScript 3): each `xfl/` was written by hand, with `PublishSettings.xml` saying
-`ActionScriptVersion` 3 and `AS3Strict` 2, and every script, name and string is our own. Each folder
-holds:
+`ActionScriptVersion` 3 and `AS3Strict` 2 (`operands`: 0, since strict mode rejects its typed operands),
+and every script, name and string is our own. Each folder holds:
 
 | file | content |
 |---|---|
@@ -1468,6 +1574,7 @@ and compares the trace; its table holds the frame counts and the known gaps of t
 | `unsupported` | diagnostics: codes, lines and columns (`expected-diagnostics.txt`); the publish continues | 3 | 1 | - |
 | `as2-silent` | the three AS3 lines that compile silently as AS2; the same document as AS2 (`expected-as2-trace.txt`) and its `as3-idiom` notes | 8 | 2 | - |
 | `typed-stores` | stores to `Number`, `String` and `Boolean` variables (initialisers, `=`, compound stores, typed parameters, a store from a function), a unary plus, the value of `v++`, comparisons with NaN and undefined, constant strings in a `Boolean` | 2 | 0 | - |
+| `operands` | operators whose operands AS2 reads differently: arithmetic, bitwise, `+`, comparisons and `==` with `String` variables, string literals and `null`; `""` against other strings; compound stores; `++` on a `String` and a `Boolean`; strings stored into an `int`; comparisons with NaN used as values; a sum stored into a `String` | 2 | 0 | `NaN == NaN` between numbers, untyped operands |
 
 **How the expected traces were checked.** Each `expected-trace.txt` was written from the AS3 rules in
 its `NOTES.md`, then run through the AS3 twin (`tools/as3-oracle/twin.py --expect --compare`, Ruffle's
@@ -1493,3 +1600,13 @@ AVM2 on an AVM2 copy of Al-Jazari's SWF) on 2026-10-31:
 - `typed-stores` (added 2026-11-10): the twin prints exactly the expected lines (27), and
   `twin.py --compare` finds the translation's run identical. Before the translator converted typed
   stores, the translation differed on almost every line.
+- `operands` (added 2026-11-10, strict mode off, so the twin runs with `--no-strict`): the twin prints
+  exactly the expected lines (13), and `twin.py --compare` finds the translation's run identical on
+  every line but 11, which is pinned as a known gap: `NaN == NaN` between two `Number` variables (true
+  in AS2; numbers are never converted) and an untyped `""` read by `-` and `==`. Before the
+  translator knew AS2's operand conversions, the translation differed on all of the first 11 lines
+  (its trace is in the fixture's `NOTES.md`). Its translated SWF, played in Flash Player 8, prints the
+  same 13 lines as in Ruffle. Line 13 (added 2026-11-17) compares a null `String` with `"abc"`
+  through `Runtime.less`, `greater`, `lessEq` and `greaterEq`: each of the four, changed to AS2's
+  reading of an unordered pair, fails this row. The facts behind the rules are the runtime fixture
+  `rt-operands` (`tools/oracle/fixtures/as3-runtime/RESULTS.md`).

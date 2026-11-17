@@ -21,9 +21,10 @@
 //! - **Progress** ([`ease`]): step `k` of `n` is `round(k·65536/n)/65536`,
 //!   eased by the classic quadratic ease (or a custom ease curve), in 16.16.
 //!   The same progress drives the matrix, the colour and the filters.
-//! - **Matrix** ([`matrix`]): decomposed into scales and two angles (each
-//!   from a 16.16-rounded component ratio), interpolated with the rotate
-//!   mode, rebuilt with Flash's quarter-degree sine table ([`trig`]) and
+//! - **Matrix** ([`matrix`]): decomposed into scales (from a table of
+//!   `√(1 + r²)`) and two angles (each from a 16.16-rounded component
+//!   ratio, in 1/65536 degree), interpolated with the rotate mode, rebuilt
+//!   with Flash's quarter-degree sine table ([`trig`]) and
 //!   fixed-point matrix products about the start keyframe's transformation
 //!   point, which moves on a straight line. Rotate "none" keeps the start
 //!   angle.

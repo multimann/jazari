@@ -1,0 +1,41 @@
+# AS3's + joins strings when a side is one and adds numbers otherwise,
+# reading null as 0; AS2 adds null as NaN. With a String variable (maybe
+# null) or null on one side and, on the other, anything but a string that
+# is never null or undefined, the sum goes through Runtime.plus; null
+# among numbers and booleans is written 0. A literal or a concatenation
+# with one on either side joins strings in both and stays. Such a sum
+# stored into a String is converted (s + 1 is 1 when s is null, stored as
+# "1"), unless a side is a string that is never null.
+--- as3 root 1
+var data = [null];
+var raw = data[0];
+var s:String = data[0];
+var t:String = "b";
+var n:Number = 1;
+var k:int = 2;
+var flag:Boolean = true;
+trace(s + 1, s + n, k + s, s + t, s + flag, s + raw, raw + s);
+trace(null + 1, n + null, null + flag, null + null, null + raw);
+trace(s + "x", "x" + s, s + ("y" + n), "n=" + s + n, s + undefined);
+trace(n + k, raw + 1, raw + raw, flag + 1);
+trace(s + n + "!", (s + 1) * 2);
+var joined:String = s + 1;
+var named:String = s + "!";
+var zero:String = null + 1;
+--- as2
+var data = [null];
+var raw = data[0];
+var s = jazari.as3.Runtime.str(data[0]);
+var t = "b";
+var n = 1;
+var k = 2;
+var flag = true;
+trace(jazari.as3.Runtime.plus(s, 1) + " " + (jazari.as3.Runtime.plus(s, n)) + " " + (jazari.as3.Runtime.plus(k, s)) + " " + (jazari.as3.Runtime.plus(s, t)) + " " + (jazari.as3.Runtime.plus(s, flag)) + " " + (jazari.as3.Runtime.plus(s, raw)) + " " + (jazari.as3.Runtime.plus(raw, s)));
+trace(0 + 1 + " " + (n + 0) + " " + (0 + flag) + " " + (0 + 0) + " " + (jazari.as3.Runtime.plus(null, raw)));
+trace(s + "x" + " " + ("x" + s) + " " + (s + ("y" + n)) + " " + ("n=" + s + n) + " " + (s + undefined));
+trace(n + k + " " + (raw + 1) + " " + (raw + raw) + " " + (flag + 1));
+trace(jazari.as3.Runtime.plus(s, n) + "!" + " " + (jazari.as3.Runtime.plus(s, 1)) * 2);
+var joined = jazari.as3.Runtime.str(jazari.as3.Runtime.plus(s, 1));
+var named = s + "!";
+var zero = jazari.as3.Runtime.str(0 + 1);
+--- diagnostics

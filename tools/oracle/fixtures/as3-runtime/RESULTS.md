@@ -310,3 +310,74 @@ virtual class) and `cf6`; `jazari-cli/tests/as3_golden.rs` publishes the
 `listeners` fixture with a broken class on its class path and runs its
 clicks. Al-Jazari reports the class's error, not Flash's frame-script
 warnings.
+
+## Operand conversions (2026-11-10, third rerun)
+
+The runtime gained `plus`, `equals`, `less`, `greater`, `lessEq` and
+`greaterEq`, which the translator calls where AS2's operators read their
+operands otherwise than AS3's (`docs/research/as3-to-as2.md`, sections 2.1
+and 2.8), and the fixture `rt-operands`: every binary operator (`+ - * / %
+< > <= >= == != === !== & | ^ << >> >>> && ||`) applied to every pair of 13
+values (`0`, `12`, NaN, `""`, `"12"`, `" 12 "`, `"012"`, `"abc"`, null,
+undefined, true, false, `[12]`), every unary operator (`-`, `+`, `!`, `~`,
+`++` and `--` before and after) to each, and 13 pairs of strings through
+`<`, `>`, `<=` and `>=`. These are AS2's own results (`B`, `U` and `S`
+lines); the `R` lines give the same through the runtime, as the
+translation writes an operator whose operands it knows. `as3-1.as` is the
+same program in ActionScript 3; `build.py twin` runs it in the AS3 twin
+(Ruffle's AVM2), whose trace is `expected-as3-trace.txt`. The values are
+printed the same way in both (strings quoted, numbers rounded to three
+decimals, `u` for undefined, `T` and `F`), so the lines compare cell by
+cell. All five fixtures were rebuilt with `build.py all all` (this
+checkout's oracle scripts, a `jazari-cli` built from the working tree):
+
+| fixture | lines | Ruffle, our SWF | Flash Player 8, Flash 8's SWF | Flash Player 8, our SWF | expected | Ruffle with clicks against expected |
+|---|---|---|---|---|---|---|
+| `rt-listen` | 80 | reference | identical | identical | identical | identical (92 lines) |
+| `rt-import` | 6 | reference | identical | identical | identical | identical (8 lines) |
+| `rt-scope` | 27 | reference | identical | identical | identical | — |
+| `rt-convert` | 28 | reference | identical | identical | identical | — |
+| `rt-operands` | 533 | reference | identical but 23 pinned lines | identical but 23 pinned lines | new (Flash 8's trace, saved) | — |
+
+Flash 8 compiled the new runtime without an error or a warning, and Flash
+Player 8 gives identical traces for Flash 8's SWF and ours of every
+fixture. The 234 `R` lines of `rt-operands` equal the twin's AS3 lines in
+Ruffle and in Flash Player 8 with both SWFs (`compare` checks them). The
+23 pinned lines are the one difference between the players:
+
+**Flash Player 8 sorts `""` after every other string.** `"" < "abc"`,
+`"" < " "` and `"" < "0"` are false, `"abc" < ""` is true; Ruffle's AVM1
+and AS3 sort `""` first. Other pairs agree in all three: `"a" < "ab"`,
+`"12" < "123"`, `"B" < "a"`, `"abc" < "abd"`, `"\u00e9" > "z"`,
+`"a" < "\u0101"`. The 23 lines are the 20 `B` lines of `<`, `>`, `<=` and
+`>=` with `""` against another string, and 3 `S` lines; `build.py` pins
+them (`ruffle_pinned`) and counts them apart. The runtime never uses
+AVM1's `<` on two strings: `less` and its siblings compare code units in
+a loop, and their `RS` lines agree everywhere.
+
+What AS2 itself does, against AS3 (`build.py facts rt-operands` lists every
+cell): out of 169 pairs, `+` differs on 24 (null when no string is joined,
+and `[12]`), `-`, `*`, `/` and `%` on 74, 71, 58 and 40 (`""` and null read
+as NaN, AS3 0; `" 12 "` as NaN, AS3 12; `"012"` as 10, AS3 12; `[12]` as
+NaN, AS3 12), `<` and `>` on 104 each and `<=` and `>=` on 85 each (the
+same conversions; undefined, or true for `<=` and `>=`, where AS3 says
+false; `[12]` never ordered; `""` last), `==` and `!=` on 13 each (a string
+next to a number or a boolean read as `Number()` reads it, `[12] == 12`
+false, NaN equal to NaN), `===` and `!==` on 1 each (NaN), the bitwise
+operators on 21 to 64 (`" 12 "`, `"012"` and `[12]`; `""` and null give 0
+in both), `&&` and `||` on none. null and undefined compare alike in both
+(`null == undefined` true, `null == 0` false). Of the unary operators,
+`-` differs on 5 values, `~` on 3, `!` on none, `+` and the value of `v++`
+on 10 (nothing is converted), and what `++` stores on 5.
+
+The translated SWF of the document fixture `tests/fixtures/as3/operands`
+(published by `jazari-cli`) was also played in Flash Player 8 through the
+host movie: it prints the same 13 lines as in Ruffle, all but line 11 (a
+pinned gap) equal to AS3 (the fixture's `NOTES.md`). Line 13, added on
+2026-11-17 and played the same way (WIN 8,0,22,0), compares a null
+`String` with `"abc"` through the four comparison helpers: no `cargo
+test` ran their unordered case before.
+
+`asc.jar` finds `String.fromCharCode` ambiguous, so `as3-1.as` writes the
+non-ASCII strings as escapes; a string holding NUL was left out (AVM1
+strings end there).

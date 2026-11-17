@@ -1,0 +1,13 @@
+arith 4 24 3 2 -12 -13 0 -1
+literals 4 24 0 5 2.5
+bitwise 4 13 6 24 1
+plus 1 4 3 1 0 null! xnull abc1
+compare true true false true false true true false true
+equal true true true true false true true true true false
+compound 10 0 1 5 12
+update 101 true
+int 12 12
+value false false false
+left false -1 true
+store 11 1
+order false false false false true true true true

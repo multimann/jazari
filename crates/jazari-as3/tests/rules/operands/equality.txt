@@ -1,0 +1,31 @@
+# == and != of a string with a number or a boolean read the string as AS3
+# reads numbers ("" == 0 and " 12 " == 12 are true in AS3, false in AS2):
+# a constant string is converted here, a String variable (null equals no
+# number, and Runtime.num(null) is 0) makes it Runtime.equals. Two
+# strings, null and undefined compare alike in both, and so do numbers
+# but for NaN == NaN, which is left as it is; === and !== convert nothing.
+--- as3 root 1
+var data = [" 12 "];
+var raw = data[0];
+var s:String = data[0];
+var t:String = "x";
+var n:Number = 12;
+var m:Number = 3;
+var flag:Boolean = false;
+trace(s == n, n != s, s == 0, flag == s, "" == 0, n == " 12 ", "012" != n, flag == "");
+trace(s == t, s == "x", s == null, s == undefined, n == undefined, raw == undefined);
+trace(n == m, raw == 12, raw == s, s === 12, "" === 0, n !== s);
+if (s == 12) trace("twelve");
+--- as2
+var data = [" 12 "];
+var raw = data[0];
+var s = jazari.as3.Runtime.str(data[0]);
+var t = "x";
+var n = 12;
+var m = 3;
+var flag = false;
+trace((jazari.as3.Runtime.equals(s, n)) + " " + (!jazari.as3.Runtime.equals(n, s)) + " " + (jazari.as3.Runtime.equals(s, 0)) + " " + (jazari.as3.Runtime.equals(flag, s)) + " " + (0 == 0) + " " + (n == 12) + " " + (12 != n) + " " + (flag == 0));
+trace((s == t) + " " + (s == "x") + " " + (s == null) + " " + (s == undefined) + " " + (n == undefined) + " " + (raw == undefined));
+trace((n == m) + " " + (raw == 12) + " " + (raw == s) + " " + (s === 12) + " " + ("" === 0) + " " + (n !== s));
+if (jazari.as3.Runtime.equals(s, 12)) trace("twelve");
+--- diagnostics

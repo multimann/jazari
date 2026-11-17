@@ -1,0 +1,533 @@
+B+ 0: 0 12 NaN '0' '012' '0 12 ' '0012' '0abc' NaN NaN 1 0 NaN
+B+ 12: 12 24 NaN '12' '1212' '12 12 ' '12012' '12abc' NaN NaN 13 12 NaN
+B+ NaN: NaN NaN NaN 'NaN' 'NaN12' 'NaN 12 ' 'NaN012' 'NaNabc' NaN NaN NaN NaN NaN
+B+ '': '0' '12' 'NaN' '' '12' ' 12 ' '012' 'abc' 'null' 'undefined' 'true' 'false' '12'
+B+ '12': '120' '1212' '12NaN' '12' '1212' '12 12 ' '12012' '12abc' '12null' '12undefined' '12true' '12false' '1212'
+B+ ' 12 ': ' 12 0' ' 12 12' ' 12 NaN' ' 12 ' ' 12 12' ' 12  12 ' ' 12 012' ' 12 abc' ' 12 null' ' 12 undefined' ' 12 true' ' 12 false' ' 12 12'
+B+ '012': '0120' '01212' '012NaN' '012' '01212' '012 12 ' '012012' '012abc' '012null' '012undefined' '012true' '012false' '01212'
+B+ 'abc': 'abc0' 'abc12' 'abcNaN' 'abc' 'abc12' 'abc 12 ' 'abc012' 'abcabc' 'abcnull' 'abcundefined' 'abctrue' 'abcfalse' 'abc12'
+B+ null: NaN NaN NaN 'null' 'null12' 'null 12 ' 'null012' 'nullabc' NaN NaN NaN NaN NaN
+B+ u: NaN NaN NaN 'undefined' 'undefined12' 'undefined 12 ' 'undefined012' 'undefinedabc' NaN NaN NaN NaN NaN
+B+ T: 1 13 NaN 'true' 'true12' 'true 12 ' 'true012' 'trueabc' NaN NaN 2 1 NaN
+B+ F: 0 12 NaN 'false' 'false12' 'false 12 ' 'false012' 'falseabc' NaN NaN 1 0 NaN
+B+ [12]: NaN NaN NaN '12' '1212' '12 12 ' '12012' '12abc' NaN NaN NaN NaN NaN
+B- 0: 0 -12 NaN NaN -12 NaN -10 NaN NaN NaN -1 0 NaN
+B- 12: 12 0 NaN NaN 0 NaN 2 NaN NaN NaN 11 12 NaN
+B- NaN: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B- '': NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B- '12': 12 0 NaN NaN 0 NaN 2 NaN NaN NaN 11 12 NaN
+B- ' 12 ': NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B- '012': 10 -2 NaN NaN -2 NaN 0 NaN NaN NaN 9 10 NaN
+B- 'abc': NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B- null: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B- u: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B- T: 1 -11 NaN NaN -11 NaN -9 NaN NaN NaN 0 1 NaN
+B- F: 0 -12 NaN NaN -12 NaN -10 NaN NaN NaN -1 0 NaN
+B- [12]: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B* 0: 0 0 NaN NaN 0 NaN 0 NaN NaN NaN 0 0 NaN
+B* 12: 0 144 NaN NaN 144 NaN 120 NaN NaN NaN 12 0 NaN
+B* NaN: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B* '': NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B* '12': 0 144 NaN NaN 144 NaN 120 NaN NaN NaN 12 0 NaN
+B* ' 12 ': NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B* '012': 0 120 NaN NaN 120 NaN 100 NaN NaN NaN 10 0 NaN
+B* 'abc': NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B* null: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B* u: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B* T: 0 12 NaN NaN 12 NaN 10 NaN NaN NaN 1 0 NaN
+B* F: 0 0 NaN NaN 0 NaN 0 NaN NaN NaN 0 0 NaN
+B* [12]: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B/ 0: NaN 0 NaN NaN 0 NaN 0 NaN NaN NaN 0 NaN NaN
+B/ 12: Infinity 1 NaN NaN 1 NaN 1.2 NaN NaN NaN 12 Infinity NaN
+B/ NaN: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B/ '': NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B/ '12': Infinity 1 NaN NaN 1 NaN 1.2 NaN NaN NaN 12 Infinity NaN
+B/ ' 12 ': NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B/ '012': Infinity 0.833 NaN NaN 0.833 NaN 1 NaN NaN NaN 10 Infinity NaN
+B/ 'abc': NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B/ null: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B/ u: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B/ T: Infinity 0.083 NaN NaN 0.083 NaN 0.1 NaN NaN NaN 1 Infinity NaN
+B/ F: NaN 0 NaN NaN 0 NaN 0 NaN NaN NaN 0 NaN NaN
+B/ [12]: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B% 0: NaN 0 NaN NaN 0 NaN 0 NaN NaN NaN 0 NaN NaN
+B% 12: NaN 0 NaN NaN 0 NaN 2 NaN NaN NaN 0 NaN NaN
+B% NaN: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B% '': NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B% '12': NaN 0 NaN NaN 0 NaN 2 NaN NaN NaN 0 NaN NaN
+B% ' 12 ': NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B% '012': NaN 10 NaN NaN 10 NaN 0 NaN NaN NaN 0 NaN NaN
+B% 'abc': NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B% null: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B% u: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B% T: NaN 1 NaN NaN 1 NaN 1 NaN NaN NaN 0 NaN NaN
+B% F: NaN 0 NaN NaN 0 NaN 0 NaN NaN NaN 0 NaN NaN
+B% [12]: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B< 0: F T u u T u T u u u T F F
+B< 12: F F u u F u F u u u F F F
+B< NaN: u u u u u u u u u u u u F
+B< '': u u u F F F F F u u u u F
+B< '12': F F u T F F F T u u F F F
+B< ' 12 ': u u u T T F T T u u u u F
+B< '012': F T u T T F F T u u F F F
+B< 'abc': u u u T F F F F u u u u F
+B< null: u u u u u u u u u u u u F
+B< u: u u u u u u u u u u u u F
+B< T: F T u u T u T u u u F F F
+B< F: F T u u T u T u u u T F F
+B< [12]: F F F F F F F F F F F F F
+B> 0: F F u u F u F u u u F F F
+B> 12: T F u u F u T u u u T T F
+B> NaN: u u u u u u u u u u u u F
+B> '': u u u F T T T T u u u u F
+B> '12': T F u F F T T F u u T T F
+B> ' 12 ': u u u F F F F F u u u u F
+B> '012': T F u F F T F F u u T T F
+B> 'abc': u u u F T T T F u u u u F
+B> null: u u u u u u u u u u u u F
+B> u: u u u u u u u u u u u u F
+B> T: T F u u F u F u u u F T F
+B> F: F F u u F u F u u u F F F
+B> [12]: F F F F F F F F F F F F F
+B<= 0: T T T T T T T T T T T T T
+B<= 12: F T T T T T F T T T F F T
+B<= NaN: T T T T T T T T T T T T T
+B<= '': T T T T F F F F T T T T T
+B<= '12': F T T T T F F T T T F F T
+B<= ' 12 ': T T T T T T T T T T T T T
+B<= '012': F T T T T F T T T T F F T
+B<= 'abc': T T T T F F F T T T T T T
+B<= null: T T T T T T T T T T T T T
+B<= u: T T T T T T T T T T T T T
+B<= T: F T T T T T T T T T T F T
+B<= F: T T T T T T T T T T T T T
+B<= [12]: T T T T T T T T T T T T T
+B>= 0: T F T T F T F T T T F T T
+B>= 12: T T T T T T T T T T T T T
+B>= NaN: T T T T T T T T T T T T T
+B>= '': T T T T T T T T T T T T T
+B>= '12': T T T F T T T F T T T T T
+B>= ' 12 ': T T T F F T F F T T T T T
+B>= '012': T F T F F T T F T T T T T
+B>= 'abc': T T T F T T T T T T T T T
+B>= null: T T T T T T T T T T T T T
+B>= u: T T T T T T T T T T T T T
+B>= T: T F T T F T F T T T T T T
+B>= F: T F T T F T F T T T F T T
+B>= [12]: T T T T T T T T T T T T T
+B== 0: T F F F F F F F F F F T F
+B== 12: F T F F T F F F F F F F F
+B== NaN: F F T F F F F F F F F F F
+B== '': F F F T F F F F F F F F F
+B== '12': F T F F T F F F F F F F F
+B== ' 12 ': F F F F F T F F F F F F F
+B== '012': F F F F F F T F F F F F F
+B== 'abc': F F F F F F F T F F F F F
+B== null: F F F F F F F F T T F F F
+B== u: F F F F F F F F T T F F F
+B== T: F F F F F F F F F F T F F
+B== F: T F F F F F F F F F F T F
+B== [12]: F F F F F F F F F F F F T
+B!= 0: F T T T T T T T T T T F T
+B!= 12: T F T T F T T T T T T T T
+B!= NaN: T T F T T T T T T T T T T
+B!= '': T T T F T T T T T T T T T
+B!= '12': T F T T F T T T T T T T T
+B!= ' 12 ': T T T T T F T T T T T T T
+B!= '012': T T T T T T F T T T T T T
+B!= 'abc': T T T T T T T F T T T T T
+B!= null: T T T T T T T T F F T T T
+B!= u: T T T T T T T T F F T T T
+B!= T: T T T T T T T T T T F T T
+B!= F: F T T T T T T T T T T F T
+B!= [12]: T T T T T T T T T T T T F
+B=== 0: T F F F F F F F F F F F F
+B=== 12: F T F F F F F F F F F F F
+B=== NaN: F F T F F F F F F F F F F
+B=== '': F F F T F F F F F F F F F
+B=== '12': F F F F T F F F F F F F F
+B=== ' 12 ': F F F F F T F F F F F F F
+B=== '012': F F F F F F T F F F F F F
+B=== 'abc': F F F F F F F T F F F F F
+B=== null: F F F F F F F F T F F F F
+B=== u: F F F F F F F F F T F F F
+B=== T: F F F F F F F F F F T F F
+B=== F: F F F F F F F F F F F T F
+B=== [12]: F F F F F F F F F F F F T
+B!== 0: F T T T T T T T T T T T T
+B!== 12: T F T T T T T T T T T T T
+B!== NaN: T T F T T T T T T T T T T
+B!== '': T T T F T T T T T T T T T
+B!== '12': T T T T F T T T T T T T T
+B!== ' 12 ': T T T T T F T T T T T T T
+B!== '012': T T T T T T F T T T T T T
+B!== 'abc': T T T T T T T F T T T T T
+B!== null: T T T T T T T T F T T T T
+B!== u: T T T T T T T T T F T T T
+B!== T: T T T T T T T T T T F T T
+B!== F: T T T T T T T T T T T F T
+B!== [12]: T T T T T T T T T T T T F
+B& 0: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B& 12: 0 12 0 0 12 0 8 0 0 0 0 0 0
+B& NaN: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B& '': 0 0 0 0 0 0 0 0 0 0 0 0 0
+B& '12': 0 12 0 0 12 0 8 0 0 0 0 0 0
+B& ' 12 ': 0 0 0 0 0 0 0 0 0 0 0 0 0
+B& '012': 0 8 0 0 8 0 10 0 0 0 0 0 0
+B& 'abc': 0 0 0 0 0 0 0 0 0 0 0 0 0
+B& null: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B& u: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B& T: 0 0 0 0 0 0 0 0 0 0 1 0 0
+B& F: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B& [12]: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B| 0: 0 12 0 0 12 0 10 0 0 0 1 0 0
+B| 12: 12 12 12 12 12 12 14 12 12 12 13 12 12
+B| NaN: 0 12 0 0 12 0 10 0 0 0 1 0 0
+B| '': 0 12 0 0 12 0 10 0 0 0 1 0 0
+B| '12': 12 12 12 12 12 12 14 12 12 12 13 12 12
+B| ' 12 ': 0 12 0 0 12 0 10 0 0 0 1 0 0
+B| '012': 10 14 10 10 14 10 10 10 10 10 11 10 10
+B| 'abc': 0 12 0 0 12 0 10 0 0 0 1 0 0
+B| null: 0 12 0 0 12 0 10 0 0 0 1 0 0
+B| u: 0 12 0 0 12 0 10 0 0 0 1 0 0
+B| T: 1 13 1 1 13 1 11 1 1 1 1 1 1
+B| F: 0 12 0 0 12 0 10 0 0 0 1 0 0
+B| [12]: 0 12 0 0 12 0 10 0 0 0 1 0 0
+B^ 0: 0 12 0 0 12 0 10 0 0 0 1 0 0
+B^ 12: 12 0 12 12 0 12 6 12 12 12 13 12 12
+B^ NaN: 0 12 0 0 12 0 10 0 0 0 1 0 0
+B^ '': 0 12 0 0 12 0 10 0 0 0 1 0 0
+B^ '12': 12 0 12 12 0 12 6 12 12 12 13 12 12
+B^ ' 12 ': 0 12 0 0 12 0 10 0 0 0 1 0 0
+B^ '012': 10 6 10 10 6 10 0 10 10 10 11 10 10
+B^ 'abc': 0 12 0 0 12 0 10 0 0 0 1 0 0
+B^ null: 0 12 0 0 12 0 10 0 0 0 1 0 0
+B^ u: 0 12 0 0 12 0 10 0 0 0 1 0 0
+B^ T: 1 13 1 1 13 1 11 1 1 1 0 1 1
+B^ F: 0 12 0 0 12 0 10 0 0 0 1 0 0
+B^ [12]: 0 12 0 0 12 0 10 0 0 0 1 0 0
+B<< 0: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B<< 12: 12 49152 12 12 49152 12 12288 12 12 12 24 12 12
+B<< NaN: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B<< '': 0 0 0 0 0 0 0 0 0 0 0 0 0
+B<< '12': 12 49152 12 12 49152 12 12288 12 12 12 24 12 12
+B<< ' 12 ': 0 0 0 0 0 0 0 0 0 0 0 0 0
+B<< '012': 10 40960 10 10 40960 10 10240 10 10 10 20 10 10
+B<< 'abc': 0 0 0 0 0 0 0 0 0 0 0 0 0
+B<< null: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B<< u: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B<< T: 1 4096 1 1 4096 1 1024 1 1 1 2 1 1
+B<< F: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B<< [12]: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B>> 0: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B>> 12: 12 0 12 12 0 12 0 12 12 12 6 12 12
+B>> NaN: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B>> '': 0 0 0 0 0 0 0 0 0 0 0 0 0
+B>> '12': 12 0 12 12 0 12 0 12 12 12 6 12 12
+B>> ' 12 ': 0 0 0 0 0 0 0 0 0 0 0 0 0
+B>> '012': 10 0 10 10 0 10 0 10 10 10 5 10 10
+B>> 'abc': 0 0 0 0 0 0 0 0 0 0 0 0 0
+B>> null: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B>> u: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B>> T: 1 0 1 1 0 1 0 1 1 1 0 1 1
+B>> F: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B>> [12]: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B>>> 0: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B>>> 12: 12 0 12 12 0 12 0 12 12 12 6 12 12
+B>>> NaN: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B>>> '': 0 0 0 0 0 0 0 0 0 0 0 0 0
+B>>> '12': 12 0 12 12 0 12 0 12 12 12 6 12 12
+B>>> ' 12 ': 0 0 0 0 0 0 0 0 0 0 0 0 0
+B>>> '012': 10 0 10 10 0 10 0 10 10 10 5 10 10
+B>>> 'abc': 0 0 0 0 0 0 0 0 0 0 0 0 0
+B>>> null: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B>>> u: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B>>> T: 1 0 1 1 0 1 0 1 1 1 0 1 1
+B>>> F: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B>>> [12]: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B&& 0: 0 0 0 0 0 0 0 0 0 0 0 0 0
+B&& 12: 0 12 NaN '' '12' ' 12 ' '012' 'abc' null u T F obj
+B&& NaN: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+B&& '': '' '' '' '' '' '' '' '' '' '' '' '' ''
+B&& '12': 0 12 NaN '' '12' ' 12 ' '012' 'abc' null u T F obj
+B&& ' 12 ': 0 12 NaN '' '12' ' 12 ' '012' 'abc' null u T F obj
+B&& '012': 0 12 NaN '' '12' ' 12 ' '012' 'abc' null u T F obj
+B&& 'abc': 0 12 NaN '' '12' ' 12 ' '012' 'abc' null u T F obj
+B&& null: null null null null null null null null null null null null null
+B&& u: u u u u u u u u u u u u u
+B&& T: 0 12 NaN '' '12' ' 12 ' '012' 'abc' null u T F obj
+B&& F: F F F F F F F F F F F F F
+B&& [12]: 0 12 NaN '' '12' ' 12 ' '012' 'abc' null u T F obj
+B|| 0: 0 12 NaN '' '12' ' 12 ' '012' 'abc' null u T F obj
+B|| 12: 12 12 12 12 12 12 12 12 12 12 12 12 12
+B|| NaN: 0 12 NaN '' '12' ' 12 ' '012' 'abc' null u T F obj
+B|| '': 0 12 NaN '' '12' ' 12 ' '012' 'abc' null u T F obj
+B|| '12': '12' '12' '12' '12' '12' '12' '12' '12' '12' '12' '12' '12' '12'
+B|| ' 12 ': ' 12 ' ' 12 ' ' 12 ' ' 12 ' ' 12 ' ' 12 ' ' 12 ' ' 12 ' ' 12 ' ' 12 ' ' 12 ' ' 12 ' ' 12 '
+B|| '012': '012' '012' '012' '012' '012' '012' '012' '012' '012' '012' '012' '012' '012'
+B|| 'abc': 'abc' 'abc' 'abc' 'abc' 'abc' 'abc' 'abc' 'abc' 'abc' 'abc' 'abc' 'abc' 'abc'
+B|| null: 0 12 NaN '' '12' ' 12 ' '012' 'abc' null u T F obj
+B|| u: 0 12 NaN '' '12' ' 12 ' '012' 'abc' null u T F obj
+B|| T: T T T T T T T T T T T T T
+B|| F: 0 12 NaN '' '12' ' 12 ' '012' 'abc' null u T F obj
+B|| [12]: obj obj obj obj obj obj obj obj obj obj obj obj obj
+U 0: 0 0 T -1 0 1 1 0 -1 -1
+U 12: -12 12 F -13 12 13 13 12 11 11
+U NaN: NaN NaN T -1 NaN NaN NaN NaN NaN NaN
+U '': NaN '' T -1 '' NaN NaN '' NaN NaN
+U '12': -12 '12' F -13 '12' 13 13 '12' 11 11
+U ' 12 ': NaN ' 12 ' F -1 ' 12 ' NaN NaN ' 12 ' NaN NaN
+U '012': -10 '012' F -11 '012' 11 11 '012' 9 9
+U 'abc': NaN 'abc' F -1 'abc' NaN NaN 'abc' NaN NaN
+U null: NaN null T -1 null NaN NaN null NaN NaN
+U u: NaN u T -1 u NaN NaN u NaN NaN
+U T: -1 T F -2 T 2 2 T 0 0
+U F: 0 F T -1 F 1 1 F -1 -1
+U [12]: NaN obj F -1 obj NaN NaN obj NaN NaN
+S 'a' 'ab': T F T F
+S 'ab' 'a': F T F T
+S '12' '123': T F T F
+S 'B' 'a': T F T F
+S 'a' 'B': F T F T
+S '#233' 'z': F T F T
+S 'a' '#257': T F T F
+S '' '#32': F T F T
+S '#32' '': T F T F
+S '' '': F F T T
+S 'a' 'a': F F T T
+S 'abc' 'abd': T F T F
+S '' '0': F T F T
+R+ 0: 0 12 NaN '0' '012' '0 12 ' '0012' '0abc' 0 NaN 1 0 '012'
+R+ 12: 12 24 NaN '12' '1212' '12 12 ' '12012' '12abc' 12 NaN 13 12 '1212'
+R+ NaN: NaN NaN NaN 'NaN' 'NaN12' 'NaN 12 ' 'NaN012' 'NaNabc' NaN NaN NaN NaN 'NaN12'
+R+ '': '0' '12' 'NaN' '' '12' ' 12 ' '012' 'abc' 'null' 'undefined' 'true' 'false' '12'
+R+ '12': '120' '1212' '12NaN' '12' '1212' '12 12 ' '12012' '12abc' '12null' '12undefined' '12true' '12false' '1212'
+R+ ' 12 ': ' 12 0' ' 12 12' ' 12 NaN' ' 12 ' ' 12 12' ' 12  12 ' ' 12 012' ' 12 abc' ' 12 null' ' 12 undefined' ' 12 true' ' 12 false' ' 12 12'
+R+ '012': '0120' '01212' '012NaN' '012' '01212' '012 12 ' '012012' '012abc' '012null' '012undefined' '012true' '012false' '01212'
+R+ 'abc': 'abc0' 'abc12' 'abcNaN' 'abc' 'abc12' 'abc 12 ' 'abc012' 'abcabc' 'abcnull' 'abcundefined' 'abctrue' 'abcfalse' 'abc12'
+R+ null: 0 12 NaN 'null' 'null12' 'null 12 ' 'null012' 'nullabc' 0 NaN 1 0 'null12'
+R+ u: NaN NaN NaN 'undefined' 'undefined12' 'undefined 12 ' 'undefined012' 'undefinedabc' NaN NaN NaN NaN 'undefined12'
+R+ T: 1 13 NaN 'true' 'true12' 'true 12 ' 'true012' 'trueabc' 1 NaN 2 1 'true12'
+R+ F: 0 12 NaN 'false' 'false12' 'false 12 ' 'false012' 'falseabc' 0 NaN 1 0 'false12'
+R+ [12]: '120' '1212' '12NaN' '12' '1212' '12 12 ' '12012' '12abc' '12null' '12undefined' '12true' '12false' '1212'
+R- 0: 0 -12 NaN 0 -12 -12 -12 NaN 0 NaN -1 0 -12
+R- 12: 12 0 NaN 12 0 0 0 NaN 12 NaN 11 12 0
+R- NaN: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+R- '': 0 -12 NaN 0 -12 -12 -12 NaN 0 NaN -1 0 -12
+R- '12': 12 0 NaN 12 0 0 0 NaN 12 NaN 11 12 0
+R- ' 12 ': 12 0 NaN 12 0 0 0 NaN 12 NaN 11 12 0
+R- '012': 12 0 NaN 12 0 0 0 NaN 12 NaN 11 12 0
+R- 'abc': NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+R- null: 0 -12 NaN 0 -12 -12 -12 NaN 0 NaN -1 0 -12
+R- u: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+R- T: 1 -11 NaN 1 -11 -11 -11 NaN 1 NaN 0 1 -11
+R- F: 0 -12 NaN 0 -12 -12 -12 NaN 0 NaN -1 0 -12
+R- [12]: 12 0 NaN 12 0 0 0 NaN 12 NaN 11 12 0
+R* 0: 0 0 NaN 0 0 0 0 NaN 0 NaN 0 0 0
+R* 12: 0 144 NaN 0 144 144 144 NaN 0 NaN 12 0 144
+R* NaN: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+R* '': 0 0 NaN 0 0 0 0 NaN 0 NaN 0 0 0
+R* '12': 0 144 NaN 0 144 144 144 NaN 0 NaN 12 0 144
+R* ' 12 ': 0 144 NaN 0 144 144 144 NaN 0 NaN 12 0 144
+R* '012': 0 144 NaN 0 144 144 144 NaN 0 NaN 12 0 144
+R* 'abc': NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+R* null: 0 0 NaN 0 0 0 0 NaN 0 NaN 0 0 0
+R* u: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+R* T: 0 12 NaN 0 12 12 12 NaN 0 NaN 1 0 12
+R* F: 0 0 NaN 0 0 0 0 NaN 0 NaN 0 0 0
+R* [12]: 0 144 NaN 0 144 144 144 NaN 0 NaN 12 0 144
+R/ 0: NaN 0 NaN NaN 0 0 0 NaN NaN NaN 0 NaN 0
+R/ 12: Infinity 1 NaN Infinity 1 1 1 NaN Infinity NaN 12 Infinity 1
+R/ NaN: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+R/ '': NaN 0 NaN NaN 0 0 0 NaN NaN NaN 0 NaN 0
+R/ '12': Infinity 1 NaN Infinity 1 1 1 NaN Infinity NaN 12 Infinity 1
+R/ ' 12 ': Infinity 1 NaN Infinity 1 1 1 NaN Infinity NaN 12 Infinity 1
+R/ '012': Infinity 1 NaN Infinity 1 1 1 NaN Infinity NaN 12 Infinity 1
+R/ 'abc': NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+R/ null: NaN 0 NaN NaN 0 0 0 NaN NaN NaN 0 NaN 0
+R/ u: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+R/ T: Infinity 0.083 NaN Infinity 0.083 0.083 0.083 NaN Infinity NaN 1 Infinity 0.083
+R/ F: NaN 0 NaN NaN 0 0 0 NaN NaN NaN 0 NaN 0
+R/ [12]: Infinity 1 NaN Infinity 1 1 1 NaN Infinity NaN 12 Infinity 1
+R% 0: NaN 0 NaN NaN 0 0 0 NaN NaN NaN 0 NaN 0
+R% 12: NaN 0 NaN NaN 0 0 0 NaN NaN NaN 0 NaN 0
+R% NaN: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+R% '': NaN 0 NaN NaN 0 0 0 NaN NaN NaN 0 NaN 0
+R% '12': NaN 0 NaN NaN 0 0 0 NaN NaN NaN 0 NaN 0
+R% ' 12 ': NaN 0 NaN NaN 0 0 0 NaN NaN NaN 0 NaN 0
+R% '012': NaN 0 NaN NaN 0 0 0 NaN NaN NaN 0 NaN 0
+R% 'abc': NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+R% null: NaN 0 NaN NaN 0 0 0 NaN NaN NaN 0 NaN 0
+R% u: NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+R% T: NaN 1 NaN NaN 1 1 1 NaN NaN NaN 0 NaN 1
+R% F: NaN 0 NaN NaN 0 0 0 NaN NaN NaN 0 NaN 0
+R% [12]: NaN 0 NaN NaN 0 0 0 NaN NaN NaN 0 NaN 0
+R< 0: F T F F T T T F F F T F T
+R< 12: F F F F F F F F F F F F F
+R< NaN: F F F F F F F F F F F F F
+R< '': F T F F T T T T F F T F T
+R< '12': F F F F F F F T F F F F F
+R< ' 12 ': F F F F T F T T F F F F T
+R< '012': F F F F T F F T F F F F T
+R< 'abc': F F F F F F F F F F F F F
+R< null: F T F F T T T F F F T F T
+R< u: F F F F F F F F F F F F F
+R< T: F T F F T T T F F F F F T
+R< F: F T F F T T T F F F T F T
+R< [12]: F F F F F F F T F F F F F
+R> 0: F F F F F F F F F F F F F
+R> 12: T F F T F F F F T F T T F
+R> NaN: F F F F F F F F F F F F F
+R> '': F F F F F F F F F F F F F
+R> '12': T F F T F T T F T F T T F
+R> ' 12 ': T F F T F F F F T F T T F
+R> '012': T F F T F T F F T F T T F
+R> 'abc': F F F T T T T F F F F F T
+R> null: F F F F F F F F F F F F F
+R> u: F F F F F F F F F F F F F
+R> T: T F F T F F F F T F F T F
+R> F: F F F F F F F F F F F F F
+R> [12]: T F F T F T T F T F T T F
+R<= 0: T T F T T T T F T F T T T
+R<= 12: F T F F T T T F F F F F T
+R<= NaN: F F F F F F F F F F F F F
+R<= '': T T F T T T T T T F T T T
+R<= '12': F T F F T F F T F F F F T
+R<= ' 12 ': F T F F T T T T F F F F T
+R<= '012': F T F F T F T T F F F F T
+R<= 'abc': F F F F F F F T F F F F F
+R<= null: T T F T T T T F T F T T T
+R<= u: F F F F F F F F F F F F F
+R<= T: F T F F T T T F F F T F T
+R<= F: T T F T T T T F T F T T T
+R<= [12]: F T F F T F F T F F F F T
+R>= 0: T F F T F F F F T F F T F
+R>= 12: T T F T T T T F T F T T T
+R>= NaN: F F F F F F F F F F F F F
+R>= '': T F F T F F F F T F F T F
+R>= '12': T T F T T T T F T F T T T
+R>= ' 12 ': T T F T F T F F T F T T F
+R>= '012': T T F T F T T F T F T T F
+R>= 'abc': F F F T T T T T F F F F T
+R>= null: T F F T F F F F T F F T F
+R>= u: F F F F F F F F F F F F F
+R>= T: T F F T F F F F T F T T F
+R>= F: T F F T F F F F T F F T F
+R>= [12]: T T F T T T T F T F T T T
+R== 0: T F F T F F F F F F F T F
+R== 12: F T F F T T T F F F F F T
+R== NaN: F F F F F F F F F F F F F
+R== '': T F F T F F F F F F F T F
+R== '12': F T F F T F F F F F F F T
+R== ' 12 ': F T F F F T F F F F F F F
+R== '012': F T F F F F T F F F F F F
+R== 'abc': F F F F F F F T F F F F F
+R== null: F F F F F F F F T T F F F
+R== u: F F F F F F F F T T F F F
+R== T: F F F F F F F F F F T F F
+R== F: T F F T F F F F F F F T F
+R== [12]: F T F F T F F F F F F F T
+R!= 0: F T T F T T T T T T T F T
+R!= 12: T F T T F F F T T T T T F
+R!= NaN: T T T T T T T T T T T T T
+R!= '': F T T F T T T T T T T F T
+R!= '12': T F T T F T T T T T T T F
+R!= ' 12 ': T F T T T F T T T T T T T
+R!= '012': T F T T T T F T T T T T T
+R!= 'abc': T T T T T T T F T T T T T
+R!= null: T T T T T T T T F F T T T
+R!= u: T T T T T T T T F F T T T
+R!= T: T T T T T T T T T T F T T
+R!= F: F T T F T T T T T T T F T
+R!= [12]: T F T T F T T T T T T T F
+R& 0: 0 0 0 0 0 0 0 0 0 0 0 0 0
+R& 12: 0 12 0 0 12 12 12 0 0 0 0 0 12
+R& NaN: 0 0 0 0 0 0 0 0 0 0 0 0 0
+R& '': 0 0 0 0 0 0 0 0 0 0 0 0 0
+R& '12': 0 12 0 0 12 12 12 0 0 0 0 0 12
+R& ' 12 ': 0 12 0 0 12 12 12 0 0 0 0 0 12
+R& '012': 0 12 0 0 12 12 12 0 0 0 0 0 12
+R& 'abc': 0 0 0 0 0 0 0 0 0 0 0 0 0
+R& null: 0 0 0 0 0 0 0 0 0 0 0 0 0
+R& u: 0 0 0 0 0 0 0 0 0 0 0 0 0
+R& T: 0 0 0 0 0 0 0 0 0 0 1 0 0
+R& F: 0 0 0 0 0 0 0 0 0 0 0 0 0
+R& [12]: 0 12 0 0 12 12 12 0 0 0 0 0 12
+R| 0: 0 12 0 0 12 12 12 0 0 0 1 0 12
+R| 12: 12 12 12 12 12 12 12 12 12 12 13 12 12
+R| NaN: 0 12 0 0 12 12 12 0 0 0 1 0 12
+R| '': 0 12 0 0 12 12 12 0 0 0 1 0 12
+R| '12': 12 12 12 12 12 12 12 12 12 12 13 12 12
+R| ' 12 ': 12 12 12 12 12 12 12 12 12 12 13 12 12
+R| '012': 12 12 12 12 12 12 12 12 12 12 13 12 12
+R| 'abc': 0 12 0 0 12 12 12 0 0 0 1 0 12
+R| null: 0 12 0 0 12 12 12 0 0 0 1 0 12
+R| u: 0 12 0 0 12 12 12 0 0 0 1 0 12
+R| T: 1 13 1 1 13 13 13 1 1 1 1 1 13
+R| F: 0 12 0 0 12 12 12 0 0 0 1 0 12
+R| [12]: 12 12 12 12 12 12 12 12 12 12 13 12 12
+R^ 0: 0 12 0 0 12 12 12 0 0 0 1 0 12
+R^ 12: 12 0 12 12 0 0 0 12 12 12 13 12 0
+R^ NaN: 0 12 0 0 12 12 12 0 0 0 1 0 12
+R^ '': 0 12 0 0 12 12 12 0 0 0 1 0 12
+R^ '12': 12 0 12 12 0 0 0 12 12 12 13 12 0
+R^ ' 12 ': 12 0 12 12 0 0 0 12 12 12 13 12 0
+R^ '012': 12 0 12 12 0 0 0 12 12 12 13 12 0
+R^ 'abc': 0 12 0 0 12 12 12 0 0 0 1 0 12
+R^ null: 0 12 0 0 12 12 12 0 0 0 1 0 12
+R^ u: 0 12 0 0 12 12 12 0 0 0 1 0 12
+R^ T: 1 13 1 1 13 13 13 1 1 1 0 1 13
+R^ F: 0 12 0 0 12 12 12 0 0 0 1 0 12
+R^ [12]: 12 0 12 12 0 0 0 12 12 12 13 12 0
+R<< 0: 0 0 0 0 0 0 0 0 0 0 0 0 0
+R<< 12: 12 49152 12 12 49152 49152 49152 12 12 12 24 12 49152
+R<< NaN: 0 0 0 0 0 0 0 0 0 0 0 0 0
+R<< '': 0 0 0 0 0 0 0 0 0 0 0 0 0
+R<< '12': 12 49152 12 12 49152 49152 49152 12 12 12 24 12 49152
+R<< ' 12 ': 12 49152 12 12 49152 49152 49152 12 12 12 24 12 49152
+R<< '012': 12 49152 12 12 49152 49152 49152 12 12 12 24 12 49152
+R<< 'abc': 0 0 0 0 0 0 0 0 0 0 0 0 0
+R<< null: 0 0 0 0 0 0 0 0 0 0 0 0 0
+R<< u: 0 0 0 0 0 0 0 0 0 0 0 0 0
+R<< T: 1 4096 1 1 4096 4096 4096 1 1 1 2 1 4096
+R<< F: 0 0 0 0 0 0 0 0 0 0 0 0 0
+R<< [12]: 12 49152 12 12 49152 49152 49152 12 12 12 24 12 49152
+R>> 0: 0 0 0 0 0 0 0 0 0 0 0 0 0
+R>> 12: 12 0 12 12 0 0 0 12 12 12 6 12 0
+R>> NaN: 0 0 0 0 0 0 0 0 0 0 0 0 0
+R>> '': 0 0 0 0 0 0 0 0 0 0 0 0 0
+R>> '12': 12 0 12 12 0 0 0 12 12 12 6 12 0
+R>> ' 12 ': 12 0 12 12 0 0 0 12 12 12 6 12 0
+R>> '012': 12 0 12 12 0 0 0 12 12 12 6 12 0
+R>> 'abc': 0 0 0 0 0 0 0 0 0 0 0 0 0
+R>> null: 0 0 0 0 0 0 0 0 0 0 0 0 0
+R>> u: 0 0 0 0 0 0 0 0 0 0 0 0 0
+R>> T: 1 0 1 1 0 0 0 1 1 1 0 1 0
+R>> F: 0 0 0 0 0 0 0 0 0 0 0 0 0
+R>> [12]: 12 0 12 12 0 0 0 12 12 12 6 12 0
+RU 0: 0 0 T -1 0 1 1 0 -1 -1
+RU 12: -12 12 F -13 12 13 13 12 11 11
+RU NaN: NaN NaN T -1 NaN NaN NaN NaN NaN NaN
+RU '': 0 0 T -1 0 1 1 0 -1 -1
+RU '12': -12 12 F -13 12 13 13 12 11 11
+RU ' 12 ': -12 12 F -13 12 13 13 12 11 11
+RU '012': -12 12 F -13 12 13 13 12 11 11
+RU 'abc': NaN NaN F -1 NaN NaN NaN NaN NaN NaN
+RU null: 0 0 T -1 0 1 1 0 -1 -1
+RU u: NaN NaN T -1 NaN NaN NaN NaN NaN NaN
+RU T: -1 1 F -2 1 2 2 1 0 0
+RU F: 0 0 T -1 0 1 1 0 -1 -1
+RU [12]: -12 12 F -13 12 13 13 12 11 11
+RS 'a' 'ab': T F T F
+RS 'ab' 'a': F T F T
+RS '12' '123': T F T F
+RS 'B' 'a': T F T F
+RS 'a' 'B': F T F T
+RS '#233' 'z': F T F T
+RS 'a' '#257': T F T F
+RS '' '#32': T F T F
+RS '#32' '': F T F T
+RS '' '': F F T T
+RS 'a' 'a': F F T T
+RS 'abc' 'abd': T F T F
+RS '' '0': T F T F

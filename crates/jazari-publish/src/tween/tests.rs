@@ -64,10 +64,41 @@ fn rotate_modes_turn_the_right_way() {
 }
 
 #[test]
+fn each_axis_turns_its_own_way() {
+    // tween-probes/halfturns, Flash 8's a..d at frame 31 of 61 (q = 0.5).
+    let m = |a: f64, b: f64, c: f64, d: f64| Matrix::new(a, b, c, d, 0.0, 0.0);
+    let ad = |t: &MotionTween, from: &Matrix, to: &Matrix| {
+        let r = interpolate(t, from, to, O, O, 0.5);
+        (fx(r.a), fx(r.b), fx(r.c), fx(r.d))
+    };
+    let (auto, cw) = (tween(RotateMode::Auto, 0), tween(RotateMode::Clockwise, 0));
+    let (id, half, mirrored) = (
+        Matrix::IDENTITY,
+        m(-1.0, 0.0, 0.0, -1.0),
+        m(-1.0, 0.0, 0.0, 1.0),
+    );
+    // p180_0a and p0_180a: an exact half turn keeps its sign in auto mode,
+    // so both pass 90° (the short way alone turns 180° to 0° by +180°).
+    assert_eq!(ad(&auto, &half, &id), (0, 65536, -65536, 0));
+    assert_eq!(ad(&auto, &id, &half), (0, 65536, -65536, 0));
+    // msx_a and msx_cw: a mirrored start keyframe's x axis turns by -180°
+    // (auto) or 180° (CW); its y axis, at 0° at both keyframes, stays
+    // (the turn plus the skew change spun it by 360°).
+    assert_eq!(ad(&auto, &mirrored, &id), (0, 65536, 0, 65536));
+    assert_eq!(ad(&cw, &mirrored, &id), (0, -65536, 0, 65536));
+    // cs_cw_n: clockwise, a y axis turning 3° back turns 357° forward.
+    let back = m(1.0, 0.0, 3430.0 / 65536.0, 65446.0 / 65536.0);
+    assert_eq!(ad(&cw, &id, &back), (65536, 0, -1716, -65508));
+}
+
+#[test]
 fn mirrored_keyframes_keep_positive_scales() {
     // tween-probes/matrices, layer mirror: (-1, 0, 0, 1) -> 90 degrees.
     let p = decompose(&Matrix::new(-1.0, 0.0, 0.0, 1.0, 0.0, 0.0));
-    assert_eq!((p.sx, p.sy, p.rx, p.ry), (1.0, 1.0, 0.0, 180.0));
+    assert_eq!(
+        (p.sx, p.sy, p.rx, p.ry),
+        (65536.0, 65536.0, 0.0, 180.0 * 65536.0)
+    );
     let t = tween(RotateMode::Auto, 0);
     let a = Matrix::new(-1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
     let b = Matrix::new(0.0, 1.0, -1.0, 0.0, 0.0, 0.0);
@@ -173,15 +204,33 @@ fn a_turned_start_keyframe_is_undone_first() {
 fn angles_come_from_a_16_16_ratio() {
     // A 6 degree rotation truncated to 16.16 (65176, 6850): atan2 gives
     // 5.99976 degrees, Flash 8 5.99990 (atan of 6850/65176 rounded to
-    // 16.16). tween-probes/matrices, layer r0_6, frame 21 (1/6 of the way)
-    // lands on the 1 degree table entry in Flash 8: b = 1144, not 929.
+    // 16.16), in 1/65536 degree 393210. tween-probes/matrices, layer r0_6,
+    // frame 21 (1/6 of the way) lands on the 1 degree table entry in Flash
+    // 8: b = 1144, not 929; frame 36 lands on the 1.75 degree entry only
+    // because the turn is scaled in 1/65536 degree: a = 65505, not 65498.
     let (c, s) = (65176.0 / 65536.0, 6850.0 / 65536.0);
     let six = Matrix::new(c, s, -s, c, 0.0, 0.0);
     let p = decompose(&six);
-    assert!((p.ry - 5.999904).abs() < 1e-6, "{}", p.ry);
+    assert_eq!(p.ry, 393210.0);
     let t = tween(RotateMode::Auto, 0);
     let m = interpolate(&t, &Matrix::IDENTITY, &six, O, O, 10923.0 / 65536.0);
     assert_eq!((fx(m.a), fx(m.b)), (65522, 1144));
+    let m = interpolate(&t, &Matrix::IDENTITY, &six, O, O, 19115.0 / 65536.0);
+    assert_eq!((fx(m.a), fx(m.b)), (65505, 2001));
+    // A ratio above 1 is taken the other way round: (37589, 53683) is
+    // 90 degrees less atan(37589/53683) with 53683/37589 rounded first and
+    // its reciprocal rounded again: 55.00047 degrees, where the smaller
+    // over the larger gives 54.99988 and atan2 55.00017
+    // (tween-probes/decompose, layer d55).
+    let p = decompose(&Matrix::new(
+        37589.0 / 65536.0,
+        53683.0 / 65536.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+    ));
+    assert_eq!(p.ry, 3604511.0);
     // Every quadrant.
     for (x, y, deg) in [
         (-1.0, 0.0, 180.0),
@@ -191,7 +240,97 @@ fn angles_come_from_a_16_16_ratio() {
         (-1.0, 2.0, 116.565051),
     ] {
         let p = decompose(&Matrix::new(x, y, 0.0, 1.0, 0.0, 0.0));
-        assert!((p.ry - deg).abs() < 1e-5, "({x}, {y}): {}", p.ry);
+        assert!((p.ry / 65536.0 - deg).abs() < 1e-5, "({x}, {y}): {}", p.ry);
+    }
+}
+
+#[test]
+fn lengths_come_from_a_table() {
+    // tween-probes/decompose, undo and heldout2: Flash 8's lengths of
+    // truncated and rounded 6, 10 and 45 degree vectors, a doubled 20
+    // degree one, axis-aligned ones and vectors just under a table entry,
+    // in 1/65536 (|v| in the comments). tpoint's tp_corner_cw and the
+    // guides fixture's combo_orient end on (69512, 69512, -69511, 69512),
+    // a y axis as long as the diagonal x axis: r = 65535, 1 under the last
+    // entry, so the root is that entry's. heldout2's nf3 is 8 under an
+    // entry and takes it too, nf4 (12 under) and two vectors 50 under do
+    // not.
+    let length =
+        |x: f64, y: f64| decompose(&Matrix::new(x / 65536.0, y / 65536.0, 0.0, 1.0, 0.0, 0.0)).sx;
+    for (x, y, len) in [
+        (65176.0, 6850.0, 65536.0),    // 65534.98
+        (65177.0, 6850.0, 65537.0),    // 65535.97
+        (64540.0, 11380.0, 65537.0),   // 65535.61
+        (46340.0, 46340.0, 65534.0),   // 65534.66
+        (46341.0, 46341.0, 65535.0),   // 65536.07
+        (123167.0, 44829.0, 131074.0), // 131071.54
+        (69512.0, 69511.0, 98304.0),   // 98304.11
+        (65536.0, 14328.0, 67084.0),   // 67083.97, 8 under
+        (65536.0, 55284.0, 85739.0),   // 85739.65, 12 under
+        (65536.0, 54222.0, 85058.0),   // 85058.76, 50 under
+        (65536.0, 14286.0, 67075.0),   // 67075.01, 50 under
+        (65535.0, 0.0, 65535.0),
+        (0.0, -98304.0, 98304.0),
+    ] {
+        assert_eq!(length(x, y), len, "({x}, {y})");
+    }
+    // Known misses (residuals of src/tween/matrix.rs), pinned: 50 under an
+    // entry, Flash 8 takes these from the entry down (decompose d30's end
+    // keyframe, 65536, and heldout2's nf13, 70719); the table gives one
+    // unit less.
+    assert_eq!(length(56755.0, 32768.0), 65535.0); // 65535.27
+    assert_eq!(length(65536.0, 26574.0), 70718.0); // 70718.77
+    // r0_6 again: the end keyframe's length is 1, so the in-betweens keep
+    // the table's cosine to the last frame (frame 120: 65178, not 65177).
+    let (c, s) = (65176.0 / 65536.0, 6850.0 / 65536.0);
+    let six = Matrix::new(c, s, -s, c, 0.0, 0.0);
+    let t = tween(RotateMode::Auto, 0);
+    let m = interpolate(&t, &Matrix::IDENTITY, &six, O, O, 64990.0 / 65536.0);
+    assert_eq!((fx(m.a), fx(m.b)), (65178, 6623));
+}
+
+#[test]
+fn axis_aligned_start_keyframes_are_undone_by_rounded_reciprocals() {
+    // tween-probes/undo, layer us2_05: (2, 0.5) at (754, 465) back to the
+    // identity at (774, 475) over 60 frames, the transformation point
+    // (-0.025, -0.1) px. 1/0.5 and 1/2 are exact; Flash 8's frame 2 is at
+    // tx 15079 twips (15081 with T(-P0) rounded as a product: the point's
+    // -7539.5 rounds away from zero).
+    let t = tween(RotateMode::Auto, 0);
+    let a = Matrix::new(2.0, 0.0, 0.0, 0.5, 754.0, 465.0);
+    let b = Matrix::new(1.0, 0.0, 0.0, 1.0, 774.0, 475.0);
+    let tp0 = Pt { x: -0.025, y: -0.1 };
+    let tp1 = Pt {
+        x: -20.05,
+        y: -10.05,
+    };
+    let m = interpolate(&t, &a, &b, tp0, tp1, 1092.0 / 65536.0);
+    assert_eq!(
+        (fx(m.a), fx(m.b), fx(m.c), fx(m.d), tw(m.tx), tw(m.ty)),
+        (129980, 0, 0, 33314, 15079, 9300)
+    );
+    // Layer us15: 1.5 at (402, 465) back to the identity at (422, 475), the
+    // transformation point (0, -0.0333) px. 1/1.5 is 43690.67/65536: the
+    // rounded reciprocal, 43691, gives Flash 8's frames 2 and 15; the
+    // truncated one, 43690, gives 97757 and 90657.
+    let a = Matrix::new(1.5, 0.0, 0.0, 1.5, 402.0, 465.0);
+    let b = Matrix::new(1.0, 0.0, 0.0, 1.0, 422.0, 475.0);
+    let tp0 = Pt {
+        x: 0.0,
+        y: -0.03333333333334091,
+    };
+    let tp1 = Pt {
+        x: -20.0,
+        y: -10.050000000000011,
+    };
+    for (k, scale, ty) in [(1.0, 97758, 9300), (14.0, 90659, 9301)] {
+        let m = interpolate(&t, &a, &b, tp0, tp1, k / 60.0);
+        assert_eq!(
+            (fx(m.a), fx(m.b), fx(m.c), fx(m.d), tw(m.tx), tw(m.ty)),
+            (scale, 0, 0, scale, 8040, ty),
+            "frame {}",
+            k + 1.0
+        );
     }
 }
 

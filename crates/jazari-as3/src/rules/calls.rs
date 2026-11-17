@@ -319,7 +319,8 @@ impl Lowerer<'_> {
                     .replace(Span::new(e.span.start, x.span.start), "((");
                 self.edits
                     .replace(Span::new(x.span.end, e.span.end), ") | 0)");
-                self.expr(x);
+                // `| 0` reads a string as `Number()` does.
+                self.numeric_operand(x, true);
             }
             _ => {
                 self.unsupported(e.span, "'int()' with several arguments", Tier::Out);
@@ -344,7 +345,7 @@ impl Lowerer<'_> {
                 }
                 self.edits
                     .replace(Span::new(e.span.start, x.span.start), "!!(");
-                self.expr(x);
+                self.expr_test(x);
             }
             _ => {
                 self.unsupported(e.span, "'Boolean()' with several arguments", Tier::Out);

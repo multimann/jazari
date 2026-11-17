@@ -6,9 +6,12 @@
   Runs the builders that make.py wrote (default target\oracle\g6\NAME.jsfl)
   in Flash 8 under the shared Flash lock (run-jsfl.ps1), then converts each
   FLA with JPEXS into an xfl folder. Outputs go to target\oracle\g6\out\NAME
-  (NAME.fla, flash8.swf, xfl), outside git. The probes are synthetic (our
-  own geometry); MANIFEST.md, "How Flash 8 publishes motion guides",
-  describes them.
+  (NAME.fla, flash8.swf, xfl). The fixtures tests\fixtures\guide-probes\NAME
+  are copies of them: copy the three over to replace one, and only on
+  purpose (they are what Flash 8 did). A build that hangs (MANIFEST J29) or
+  ends with FAILED STEPS above 0 (a Dot not placed, J10) is simply rerun.
+  The probes are synthetic (our own geometry); MANIFEST.md, "guide-probes"
+  and "How Flash 8 publishes motion guides", describes them.
 
 .EXAMPLE
   python -I tools\oracle\fixtures\guide-probes\g6\make.py

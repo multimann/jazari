@@ -1,0 +1,42 @@
+# ++ and -- as statements on a String or Boolean variable: AS3 adds 1 to
+# the number the value reads as and stores the sum converted to the type
+# ("9" becomes "10", AS2 stores the number 10; true stays true). Number
+# and int variables and untyped ones stay; so do the values of ++ and --
+# inside an expression (section 9.4).
+--- as3 root 1
+var s:String = "9";
+var b:Boolean = false;
+var n:Number = 1;
+var u = "5";
+s++;
+--s;
+b++;
+b--;
+n++;
+u++;
+for (var i:int = 0; i < 3; s++) i++;
+function step(label:String, on:Boolean):void {
+	label++;
+	on--;
+	trace(label, on);
+}
+var v = s++;
+--- as2
+var s = "9";
+var b = false;
+var n = 1;
+var u = "5";
+s = jazari.as3.Runtime.str(jazari.as3.Runtime.num(s) + 1);
+s = jazari.as3.Runtime.str(jazari.as3.Runtime.num(s) - 1);
+b = !!(b + 1);
+b = !!(b - 1);
+n++;
+u++;
+for (var i = 0; i < 3; s = jazari.as3.Runtime.str(jazari.as3.Runtime.num(s) + 1)) i++;
+function step(label, __jz_on) { label = jazari.as3.Runtime.str(label); __jz_on = !!__jz_on;
+	label = jazari.as3.Runtime.str(jazari.as3.Runtime.num(label) + 1);
+	__jz_on = !!(__jz_on - 1);
+	trace(label + " " + __jz_on);
+}
+var v = jazari.as3.Runtime.num(s++);
+--- diagnostics

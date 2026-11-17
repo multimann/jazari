@@ -465,12 +465,18 @@ Rules (details and citations in `docs/research/swf-writer.md`):
   reference SWFs of the `tweens` fixture: they must agree to within 1 twip.
   As calibrated (`src/tween/`, `tests/fixtures/tween-probes`): progress is
   the 16.16 value `round(k*65536/n)` and drives matrix, colour and filters;
-  keyframe angles are the arctangent of a 16.16-rounded component ratio;
+  keyframe angles are the arctangent of a 16.16-rounded component ratio
+  (inverted above 1) in 1/65536 degree, keyframe lengths come from a 65-entry
+  table of `√(1 + r²)` (an approximation, scored on the random keyframes
+  of the held-out probes `heldout*`), each axis turns its own way between
+  its keyframe angles by the rotate mode (`tween-probes/halfturns`), and
+  turns are scaled in 1/65536 degree;
   rotation uses Flash 8's quarter-degree sine table; the transformation point
   moves on a straight line; the in-between matrix is the start keyframe's
   matrix concatenated, with Flash's rounded fixed-point products, with a
   delta about the start keyframe's transformation point (undo its linear
-  part, scale, turn, move), which is what puts an off-centre or turned
+  part: rounded reciprocals when it is axis-aligned, the truncated exact
+  inverse otherwise; scale, turn, move), which is what puts an off-centre or turned
   tween where Flash 8 does to the twip (`tween/matrix.rs`); rotate *none*
   does not rotate; colour keyframes are rounded to SWF units before
   interpolating; filter lists are aligned like a diff by kind. The XFL-to-ease sign mapping lives in one place,
@@ -996,8 +1002,11 @@ XFL ── jazari_xfl::open ──► Document (publish.actionscript_version >= 
   listener lists per target and event type and dispatches them from the AS2
   slots (`onRelease`, `onPress`, `onRollOver`, …) with `fn.call(owner,
   evt)`; it also keeps AS3's `enabled` apart from AS2's and gives computed
-  goto frames for `_root`'s method form (`rootFrame`), and converts values
-  stored into `Number` and `String` variables as AS3 does (`num`, `str`).
+  goto frames for `_root`'s method form (`rootFrame`), converts values
+  stored into `Number` and `String` variables as AS3 does (`num`, `str`),
+  and gives AS3's `+`, `==` and comparisons where the translator knows the
+  operands' types and AS2 reads them differently (`plus`, `equals`,
+  `less`, `greater`, `lessEq`, `greaterEq`; `rules/operands.rs`).
   It is published as a `__Packages` class module only when a script
   uses it, and stays when a user class fails to compile. Its behaviour was
   checked against Flash 8's compiler and Flash

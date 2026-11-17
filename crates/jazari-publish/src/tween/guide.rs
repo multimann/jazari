@@ -727,6 +727,8 @@ impl Flat {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tween::ease::progress;
+    use jazari_xfl::model::MotionTween;
 
     thread_local! {
         /// Cells measured on this thread ([`cells`]).
@@ -1006,84 +1008,70 @@ mod tests {
     }
 
     #[test]
-    fn a_plateau_of_the_progress_moves_the_walker_as_in_flash_8() {
-        // A Flash 8 probe built for this rule (`g6g`, from
-        // `tools/oracle/fixtures/guide-probes/g6`): a custom ease that stays at
-        // 0.5 over frames 12-24 of 40, on a hairpin and on a straight
-        // quadratic whose control point is at 3/4 of the chord (Flash 8's
-        // translations, twips). Where the parameter speeds up after the
-        // walker (the hairpin), each frame on the plateau walks on a little
-        // from a place with too much left, the next one finds too little
-        // and starts again: Flash 8 swings between two points 29 twips
-        // apart. Where it slows down, the first frame starts again and
-        // lands 21 twips further on, where the walker then stays.
-        let rise = [
-            2772, 5522, 8253, 10971, 13679, 16384, 19088, 21796, 24514, 27245, 29995,
-        ];
-        let fall = [
-            35534, 38240, 40861, 43376, 45775, 48056, 50219, 52269, 54215, 56063, 57823, 59501,
-            61105, 62641, 64116,
-        ];
-        let qs: Vec<f64> = rise
-            .iter()
-            .chain(&[32768; 13])
-            .chain(&fall)
-            .map(|&q| f64::from(q) / 65536.0)
-            .collect();
+    fn a_plateau_of_the_progress_swings_or_rests_the_walker() {
+        // `tests/fixtures/guide-probes/g6g`: a custom ease that stays at 0.5
+        // over frames 12-24 of 40, on a hairpin (`hair_plateau`) and on a
+        // straight quadratic whose control point is at 3/4 of the chord
+        // (`c7500_plateau`). Where the parameter speeds up after the walker
+        // (the hairpin), each frame on the plateau walks on a little from a
+        // place with too much left, the next one finds too little and
+        // starts again: the walker swings between two points 29 twips
+        // apart. Where it slows down, the second frame starts again and
+        // lands 21 twips further on, where the walker then stays. Flash 8
+        // does both, to the twip on every frame (`guide_oracle.rs`,
+        // `a_plateau_of_the_progress_swings_or_rests_as_in_flash_8`).
+        let plateau = MotionTween {
+            custom_ease: Some(vec![
+                [0.0, 0.0],
+                [0.1, 0.17],
+                [0.2, 0.33],
+                [0.3, 0.5],
+                [0.4, 0.5],
+                [0.5, 0.5],
+                [0.6, 0.5],
+                [0.7, 0.67],
+                [0.8, 0.83],
+                [1.0, 1.0],
+            ]),
+            ..MotionTween::default()
+        };
+        let qs: Vec<f64> = (1..40).map(|k| progress(&plateau, k, 40)).collect();
+        assert!(qs[11..24].iter().all(|&q| q == 0.5));
+        let apart = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1);
         let hairpin = quads(&[((16400.0, 2800.0), (18000.0, 0.0), (16900.0, 2800.0))]);
         let plan =
             GuidePlan::plan(&hairpin, p(16399.0, 2800.0), p(16899.0, 2800.0)).expect("guided");
         let got: Vec<_> = frames(&plan, &qs).iter().map(|f| twips(f.point)).collect();
-        assert_eq!(
-            got[10..15],
-            [
-                (17113.0, 1629.0),
-                (17188.0, 1528.0),
-                (17190.0, 1525.0),
-                (17173.0, 1547.0),
-                (17191.0, 1524.0),
-            ]
-        );
-        for k in 15..24 {
-            assert_eq!(got[k], got[k - 2], "frame {}", k + 1);
+        // `got[k - 1]` is in-between frame k.
+        for k in 14..=24 {
+            assert!(apart(got[k - 1], got[k - 2]) > 20.0, "frame {k}");
+            if k >= 16 {
+                assert_eq!(got[k - 1], got[k - 3], "frame {k}");
+            }
         }
-        assert_eq!(got[24..26], [(17267.0, 1437.0), (17348.0, 1455.0)]);
         let line = quads(&[((4400.0, 1500.0), (6800.0, 1500.0), (7600.0, 1500.0))]);
         let plan = GuidePlan::plan(&line, p(4400.0, 1500.0), p(7600.0, 1500.0)).expect("guided");
-        let got: Vec<_> = frames(&plan, &qs)
-            .iter()
-            .map(|f| twips(f.point).0)
-            .collect();
-        assert_eq!(
-            got[10..26],
-            [
-                5856.0, 5991.0, 6012.0, 6012.0, 6012.0, 6012.0, 6012.0, 6012.0, 6012.0, 6012.0,
-                6012.0, 6012.0, 6012.0, 6012.0, 6125.0, 6257.0,
-            ]
-        );
+        let got: Vec<_> = frames(&plan, &qs).iter().map(|f| twips(f.point)).collect();
+        assert!(apart(got[12], got[11]) > 20.0);
+        assert!(got[12..24].iter().all(|&at| at == got[12]));
     }
 
     #[test]
     fn the_way_is_cut_where_the_end_keyframe_sits() {
-        // A Flash 8 probe built for this rule (`g6d`, from
-        // `tools/oracle/fixtures/guide-probes/g6`): a quadratic travelled from
-        // its start to a point in its middle over 40 frames. The way ends
-        // there, and its last segment is measured from what remains of the
-        // curve cut there: Flash 8's translations, twips.
+        // `tests/fixtures/guide-probes/g6d`, `left_mid_end`: a quadratic
+        // travelled from its start to a point in its middle over 40 frames.
+        // The way ends there, and its last segment is measured from what
+        // remains of the curve cut there. Flash 8 puts the instance where
+        // this does on every frame but one, a twip off next to a half twip
+        // (`guide_oracle.rs`,
+        // `the_way_ends_where_an_end_keyframe_in_the_middle_sits`).
         let g = quads(&[((8400.0, 5600.0), (8500.0, 3400.0), (11600.0, 5600.0))]);
         let end = p(10010.0, 4677.0);
         let plan = GuidePlan::plan(&g, p(8400.0, 5600.0), end).expect("guided");
+        // x only grows along this curve: every frame is short of the end
+        // keyframe, none on the rest of the curve.
         let qs: Vec<f64> = (1..40).map(|k| linear(k, 40)).collect();
-        let got = frames(&plan, &qs);
-        for (k, want) in [
-            (1, (8403.0, 5542.0)),
-            (10, (8497.0, 5042.0)),
-            (20, (8851.0, 4591.0)),
-            (30, (9441.0, 4514.0)),
-            (39, (9956.0, 4655.0)),
-        ] {
-            assert_eq!(twips(got[k - 1].point), want, "frame {k}");
-        }
+        assert!(frames(&plan, &qs).iter().all(|f| f.point.x < end.x));
         // Measured afresh, the cut curve is 62 twips longer than the whole
         // curve's measure between the same two points.
         let seg = g.segments[0];

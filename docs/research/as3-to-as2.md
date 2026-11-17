@@ -195,11 +195,16 @@ scene, from the document's scene table.
 | `var n:int;` (typed, no initialiser) | `var n; if (n === undefined) n = 0;` on the same line. Defaults: `int`/`uint` 0, `Number` NaN, `Boolean` false, `String`/`Object`/`Array`/classes null, `*` undefined | 1 | probe AVM2 (the defaults); probe F8 (AS2 starts undefined, `undefined++` is NaN, `var x;` does not reset on re-entry) |
 | `var n:int = v;` | `var n = v;` (runs each time the frame runs, in both) | 1 | probe F8, probe AVM2 |
 | a store to an `int` variable (`=`, `+=`, `/=` …, not `++`/`--` or an integer literal) | `i = (expr) \| 0` | 1 | probe AVM2 (`int 7/2` is 3); probe F8 (`\|0` wraps like AS3) |
-| **Implemented:** a store to a `Number`, `String` or `Boolean` variable: an initialiser, `=`, a compound assignment, a typed parameter | a value already of the type stays (a number expression, a concatenation with a string, an equality, `<=` and `>=` (written NaN-safe, below), `<` and `>` between numbers that are never NaN, a variable of the type); a literal is converted by the translator (`"010"` is 10, `" 0x1A "` 26, `5` `"5"`, `"false"` true, `null` 0, null and false, `undefined` NaN, null and false; a string needing a power of ten beyond 10^22, or of more than 15 digits, is left to `Runtime.num`, which reads it the same way, so that one string gives one number in every player); a constant string (`"a" + "b"`) stored into a `Boolean` is decided too; anything else becomes `Runtime.num(v)`, `Runtime.str(v)` or `!!(v)`. Compound: `n += v` is `n = Runtime.num(n + v)` when `v` may be no number (other operators give numbers, though computed with AS2's conversions: 9.4); `s op= v` is `s = Runtime.str(s op v)` except `+=` (a string whenever `s` is one); `b op= v` is `b = !!(b op v)`. A parameter is converted when its function starts (`n = Runtime.num(n);`), as an `int` one is. `++`/`--`, returned values and member stores (`this.n = v`) are not converted | 1 | probe AVM2 (the twin: fixture `typed-stores`, 24 lines, and a non-strict probe of the literal folds); probe F8+R (`rt-convert`: AS2's own `Number()`, `String()` and `!!` differ from AS3 on `""`, `" 12 "`, `"010"`, `"-0x10"`, `"Infinity"`, null, undefined and `[7]`; `Runtime.num` and `str` give AS3's values in both players) |
+| **Implemented:** a store to a `Number`, `String` or `Boolean` variable: an initialiser, `=`, a compound assignment, a typed parameter | a value already of the type stays (a number expression, a concatenation with a string that is never null, an equality, `<=` and `>=` (written NaN-safe, below), `<` and `>` between numbers that are never NaN, a variable of the type); a literal is converted by the translator (`"010"` is 10, `" 0x1A "` 26, `5` `"5"`, `"false"` true, `null` 0, null and false, `undefined` NaN, null and false; a string needing a power of ten beyond 10^22, or of more than 15 digits, is left to `Runtime.num`, which reads it the same way, so that one string gives one number in every player); a constant string (`"a" + "b"`) stored into a `Boolean` is decided too; anything else becomes `Runtime.num(v)`, `Runtime.str(v)` or `!!(v)`. Compound: `n += v` is `n = Runtime.num(n + v)` when `v` may be no number (other operators give numbers, though computed with AS2's conversions: 9.4); `s op= v` is `s = Runtime.str(s op v)` except `+=` (a string whenever `s` is one); `b op= v` is `b = !!(b op v)`. A parameter is converted when its function starts (`n = Runtime.num(n);`), as an `int` one is. `++`/`--`, returned values and member stores (`this.n = v`) are not converted | 1 | probe AVM2 (the twin: fixture `typed-stores`, 24 lines, and a non-strict probe of the literal folds); probe F8+R (`rt-convert`: AS2's own `Number()`, `String()` and `!!` differ from AS3 on `""`, `" 12 "`, `"010"`, `"-0x10"`, `"Infinity"`, null, undefined and `[7]`; `Runtime.num` and `str` give AS3's values in both players) |
 | **Implemented:** a unary plus `+v` | a literal converted by the translator (`+"5"` is `5`); `v` when it is certainly a number; `Runtime.num(v)` otherwise | 1 | probe F8+R (both compile a unary plus to nothing: `+v + 1` with `v = "5"` traces `51`); probe AVM2 (the twin: `6`; fixture `typed-stores`, line 25) |
 | **Implemented:** the value of `v++` or `v--` (not a statement) | `Runtime.num(v++)` when `v` may be no number | 1 | probe F8+R (the old value stays a string: `n = w++` with `w = "5"`, then `n + 1`, traces `51`); probe AVM2 (`6`) |
 | **Implemented:** `a <= b`, `a >= b` with a side that may be NaN or no number (anything but number literals, `int`/`uint` variables, `int()`, bitwise results, display objects' numeric properties, and their sums, differences and products) | `(a > b === false)`, `(a < b === false)` | 1 | probe F8+R (`a <= b` compiles to `Greater`, `Not`, which is true for NaN and undefined; `NaN < 1` is undefined; `(NaN > 1) === false` is false in Flash Player 8); probe AVM2 (false; fixture `typed-stores`, line 26) |
 | **Implemented:** `!` of a constant string (`!"x"`, `!("a" + "b")`) | `false` or `true`, decided by the translator, as is `Boolean(<constant string>)` | 1 | probe F8+R (both fold `!"x"` to true, SWF 6's rule that reads the string as a number; Flash 8 folds the whole constant expression); probe AVM2 (false; fixture `typed-stores`, line 27) |
+| **Implemented:** an operand of `-`, `*`, `/`, `%`, `&`, `\|`, `^`, `<<`, `>>`, unary `-` or `~` that the types prove a string or `null` (a `String` variable or parameter, a string literal, a concatenation with one, `charAt`, `substr` and the other `String` methods that give a string, called on a string); also the value of a compound store with these operators, a `String` variable as its target, a string stored into an `int` or passed to `int()` | a string through `Runtime.num` (`n - s` is `n - Runtime.num(s)`, `int(s)` is `((Runtime.num(s)) \| 0)`); a constant string converted by the translator (`n -= ""` is `n -= 0`, `"012" * 2` is `12 * 2`); `null` is 0 (`m *= null` is `m *= 0`), except for the bitwise operators, where AS2's NaN and AS3's 0 both give 0. Numbers, booleans, undefined and untyped operands stay | 1 | probe F8+R (`rt-operands`: AS2 reads `""`, `" 12 "`, null and objects as NaN and `"012"` as 10, AS3 as 0, 12, 0, its number and 12; `num` gives AS3's values in every player); probe AVM2 (the twin; fixture `operands`, lines 1 to 3, 7 and 9) |
+| **Implemented:** `a + b` with a `String` variable or `null` on one side and, on the other, anything but a string that is never null or `undefined` | `Runtime.plus(a, b)` (`s + 1`, `s + n`, `s + raw`); `null` among numbers and booleans only is written 0 (`null + 1` is `0 + 1`); a compound `+=` the same, converted to the target's type (`s += 1` is `s = Runtime.str(Runtime.plus(s, 1))`, `i += s` with `i:int` is `i = Runtime.num(Runtime.plus(i, s)) \| 0`). A string that is never null on either side joins strings in both and stays; any other sum stored into a `String` is converted (`var t:String = s + 1` is `var t = Runtime.str(Runtime.plus(s, 1))`: AS3 stores `"1"` when `s` is null) | 1 | probe F8+R (`rt-operands`: AS2 adds null and objects as NaN, AS3 null as 0 and an object as its `toString()`); probe AVM2 (fixture `operands`, lines 4, 7 and 12) |
+| **Implemented:** `<`, `>`, `<=`, `>=` with a string or `null` on one side and a number, a boolean, `null` or `undefined` on the other; of two strings | the string or `null` read as AS3 reads numbers (`"" < 1` is `0 < 1`, `s < 5` is `Runtime.num(s) < 5`); two strings, unless both are non-empty constants, through `Runtime.less`, `greater`, `lessEq` or `greaterEq` (Flash Player 8 sorts `""` after every other string; AS3 reads null as 0). `<` and `>` whose value is used, not tested, with a side that may be NaN: `!!(a < b)` | 1 | probe F8+R (`rt-operands`: `"" < "abc"` is false in Flash Player 8, true in Ruffle's AVM1 and in AS3; `NaN < 1` is undefined in AS2, false in AS3); probe AVM2 (fixture `operands`, lines 5, 10 and 13; rule case `operands/compare.txt`) |
+| **Implemented:** `a == b`, `a != b` of a string with a number or a boolean | a constant string converted by the translator (`"" == 0` is `0 == 0`), a string that is never null through `Runtime.num`, a `String` variable through `Runtime.equals` (null equals no number); two strings, null and undefined stay, and so do two numbers (NaN equals NaN in AS2: 9.4) and `===`, `!==` | 1 | probe F8+R (`rt-operands`: `"" == 0`, `" 12 " == 12`, `"012" == 12`, `"" == false` and `[12] == 12` are false in AS2, true in AS3; null and undefined compare alike); probe AVM2 (fixture `operands`, line 6) |
+| **Implemented:** `s++`, `s--`, `b++`, `b--` as a statement on a `String` or `Boolean` variable | `s = Runtime.str(Runtime.num(s) + 1)`, `b = !!(b + 1)`; the values of `++` and `--` inside an expression stay (9.4) | 1 | probe F8+R (`rt-operands`, the `U` lines); probe AVM2 (fixture `operands`, line 8) |
 | `int(x)` | `((x) \| 0)`; never `int(<literal>)` | 1 | probe F8+R (run-time ToInteger wraps); probe R (Rascal folds `int(3000000000)` to 2147483647) |
 | `uint(x)`, stores to `uint`, `x >>> 0` | `Runtime.u32(x)` | 2 | probe F8 (`-1 >>> 0` is -1 in SWF 8); source (Ruffle `action_bit_urshift`) |
 | `const K = 5;` | `var K = 5;` | 1 | probe F8 (syntax error); probe R (Rascal compiles `const; K = 5`) |
@@ -397,8 +402,9 @@ registering timeline for a bare name, and `mc` with key `"f"` for `mc.f`
 11. String to number: `Number("")` is NaN, `"010"` is 8, trailing spaces
     give NaN. AS2's arithmetic, comparisons and equality convert their
     operands the same way (`5 - ""` and `5 * null` are NaN, AS3 gives 5
-    and 0), and only typed stores, a unary plus and a used `v++` are
-    converted by the translator (9.4). [probe F8+R]
+    and 0; 2.8). The translator converts typed stores, a unary plus, a
+    used `v++`, and the operands its types prove strings or `null` (2.1);
+    untyped operands stay (9.4). [probe F8+R]
 12. `>>>` returns a signed result in SWF 8. [probe F8, source]
 13. AVM1 labels are case-insensitive and global to a clip, so a label in
     two scenes is ambiguous until resolved to a frame number. [probe F8]
@@ -420,9 +426,11 @@ registering timeline for a bare name, and `mc` with key `"f"` for `mc.f`
     (`charCodeAt` past the end of a string, a failed conversion); the
     runtime tests ranges with `>` and `<`, and the translator writes a
     user's `<=` and `>=` as `(a > b === false)` and `(a < b === false)`
-    unless both sides are never NaN. `<` and `>` give undefined then.
-    [probe R (a loop that never ended while writing `Runtime.num`); source
-    (both disassemblies of `rt-convert`); probe F8+R (2.1)]
+    unless both sides are never NaN. `<` and `>` give undefined then: in a
+    test that is false, as in AS3; where the value is used the translator
+    writes `!!(a < b)`. [probe R (a loop that never ended while writing
+    `Runtime.num`); source (both disassemblies of `rt-convert`); probe
+    F8+R (2.1, `rt-operands`)]
 19. Both compilers compile a unary plus to nothing and push the old value
     of `v++` as it was, so `+"5" + 1` and `(w++) + 1` with `w = "5"` are
     `"51"`. [probe F8+R]
@@ -431,6 +439,48 @@ registering timeline for a bare name, and `mc` with key `"f"` for `mc.f`
     player is true for any non-empty string at run time; Flash 8 folds the
     whole constant expression. Rascal is left as it is, since it matches
     Flash 8 for AS2 documents. [probe F8+R]
+21. Flash Player 8 sorts `""` after every other string: `"" < "abc"` and
+    `"" < " "` are false, `"abc" < ""` is true. Ruffle's AVM1 sorts it
+    first, as AS3 does; the other pairs tried agree (prefixes, case,
+    non-ASCII code units). The runtime orders two strings by their code
+    units itself, and the translator compares two strings through it
+    unless both are non-empty constants. Plain AS2 documents still order
+    `""` differently in Ruffle and in Flash Player 8 (a preview
+    difference, not the translator's). [probe F8+R: `rt-operands`, the
+    `S` lines]
+
+### 2.8 Operand conversions: the facts
+
+The runtime fixture `rt-operands` (`tools/oracle/fixtures/as3-runtime`)
+applies every binary operator to every pair of 13 values (`0`, `12`,
+NaN, `""`, `"12"`, `" 12 "`, `"012"`, `"abc"`, null, undefined, true,
+false, `[12]`), every unary operator to each, and compares 13 pairs of
+strings. Its AS2 ran in Flash Player 8 (compiled by Flash 8 and by
+Al-Jazari) and in Ruffle's AVM1; the same program in AS3 (`as3-1.as`)
+ran in the AS3 twin. Of the 169 pairs per binary operator, the cells
+where Flash Player 8 differs from AS3 (`build.py facts rt-operands` lists
+each one) [probe F8+R, probe AVM2]:
+
+| operator | cells | AS2 reads otherwise than AS3 |
+|---|---|---|
+| `+` | 24 | null when no string is joined (`null + 12` is NaN, AS3 12; `null + null` NaN, AS3 0; `null + true` NaN, AS3 1); an object (`[12] + 0` NaN, AS3 `"120"`). Strings join alike (numbers in them get 15 digits in AS2) |
+| `-` `*` `/` `%` | 74, 71, 58, 40 | `""` and null (NaN, AS3 0), `" 12 "` (NaN, AS3 12), `"012"` (10, AS3 12), an object (NaN, AS3 its number). Numbers, NaN, `"12"`, `"abc"`, undefined and booleans alike |
+| `<` `>` | 104, 104 | the conversions of `-`; a NaN side gives undefined (AS3 false); an object is never ordered (AS3 compares its `toString()`); `""` sorts after every other string (Flash Player 8 only) |
+| `<=` `>=` | 85, 85 | the same, and a NaN side gives true (compiled as `!(a > b)`; AS3 false) |
+| `==` `!=` | 13, 13 | a string next to a number or a boolean is read as `Number()` reads it (`"" == 0`, `" 12 " == 12`, `"012" == 12`, `"" == false` are false; AS3 true); an object next to a primitive is never equal (`[12] == 12`; AS3 true); NaN equals NaN. null and undefined alike: `null == undefined` is true, `null == 0` false, and `x == undefined` gives the same in both for every value |
+| `===` `!==` | 1, 1 | NaN equals NaN |
+| `&` `\|` `^` `<<` `>>` `>>>` | 21, 61, 64, 48, 32, 32 | `" 12 "` (0, AS3 12), `"012"` (10), an object (0); `""` and null give 0 in both |
+| `&&` `\|\|` | 0 | none |
+| unary `-`, `~` | 5, 3 of 13 | as `-` and the bitwise operators |
+| unary `!` | 0 of 13 | none |
+| unary `+`, the value of `v++` and `v--` | 10 of 13 | nothing is converted (2.7, pitfall 19) |
+| what `++` and `--` store | 5 of 13 | as `-` |
+
+Ruffle's AVM1 gives Flash Player 8's cells except on the 20 lines of
+strings compared with `""` and 3 of the 13 string pairs (pitfall 21). The
+fixture's `R` lines run the same pairs through the translation's helpers
+(`plus`, `num`, `equals`, `less`, `greater`, `lessEq`, `greaterEq`): 234
+lines, equal to the twin's AS3 lines in Flash Player 8 and in Ruffle.
 
 ## 3. Architecture
 
@@ -535,8 +585,10 @@ parses as AS2 misbehaves silently (section 1.1). [probe R]
   short `Runtime.…` calls also works in both compilers and both players.
   [probe F8+R, fixture `rt-import`]
 - Tier-1 surface: `listen`, `unlisten`, `buttonMode`; **implemented**
-  also `enabled`, `isEnabled` and `rootFrame` (2.2, 2.3), and `num` and
-  `str` (typed stores, 2.1). Tier 2 adds `has`,
+  also `enabled`, `isEnabled` and `rootFrame` (2.2, 2.3), `num` and
+  `str` (typed stores, 2.1), and `plus`, `equals`, `less`, `greater`,
+  `lessEq` and `greaterEq` (operand conversions, 2.1 and 2.8; `add`,
+  `lt`, `gt`, `le` and `ge` are AS2 keywords). Tier 2 adds `has`,
   `dispatch`, `mouseEnabled`, `u32`, `toFixed`, array and string
   helpers, `sceneFrame`, `sceneStep`, `gotoInScene`, label helpers,
   `Timer`, key and stage-mouse listeners. Tables (scene starts, labels) are
@@ -677,6 +729,14 @@ by `dump --as2`. At the boundary it becomes a `jazari_as2::Diagnostic`
 imports, casts) say nothing. An unsupported import is reported at its use,
 not at the import. Identical warnings are grouped once per document with a
 count, as the Output panel already groups rows.
+
+**Operand conversions** (2.1, 2.8) say nothing either. An operator whose
+operands the types prove may be read differently is rewritten exactly
+(`Runtime.num`, `Runtime.plus`, `Runtime.equals`, `Runtime.less` …), so
+it is an exact equivalent. An operator with an untyped operand is left as
+it is, without a warning: almost every line of arithmetic in a lesson has
+one (a `*` parameter, an array element, an event field), and a warning on
+each would bury the rest; the gap is recorded in 9.4 instead.
 
 **Message shape.** `<the construct as written> <what happens>; <what to
 do>`. Examples (own names):
@@ -1194,6 +1254,18 @@ of section 7; `docs/ARCHITECTURE.md`, section 14, describes the code.
     each class is checked once on its own (`Compiler::check_class`);
   - the operand conversions of AS2's operators and a null `String` in
     `+` are recorded as gaps (9.4).
+- **Operand conversions (2026-11-10, third follow-up).** The facts first:
+  the runtime fixture `rt-operands` measured every operator against every
+  class of operand in Flash Player 8, Ruffle and the AS3 twin (2.8),
+  which also found that Flash Player 8 sorts `""` after every other
+  string (2.7, pitfall 21). Then the rules of 2.1 (`rules/operands.rs`):
+  operands that the types prove strings or `null` are read as AS3 reads
+  numbers, `+` with a `String` variable or `null` goes through
+  `Runtime.plus`, two strings are compared by the runtime, `==` of a
+  string with a number converts it, `<` and `>` whose value is used give a
+  boolean, compound stores and `++` on `String` and `Boolean` variables
+  convert alike. Untyped operands and two numbers stay (9.4); no
+  diagnostic is added (4).
 
 ### 9.3 How it was checked
 
@@ -1273,6 +1345,35 @@ of section 7; `docs/ARCHITECTURE.md`, section 14, describes the code.
   Player 8 (7 differed before), and the folds equal the twin's values.
   The private lesson's 98 frame scripts compile to the same bytecode as
   before these fixes.
+- **Operand conversions (2026-11-10).** The runtime fixture
+  `rt-operands` (533 trace lines: 273 operator lines, 13 unary lines and
+  13 string pairs in AS2, then 234 lines through the runtime) was built by
+  `build.py all` with Flash 8's compiler and with `jazari-cli`: Flash
+  Player 8 gives identical traces for both SWFs, and Ruffle the same
+  apart from the 23 lines of `""` against other strings (pitfall 21,
+  pinned in `build.py`); the 234 lines through the runtime equal the AS3
+  twin's lines in all three. The five runtime fixtures were rerun with
+  the new runtime class (`tools/oracle/fixtures/as3-runtime/RESULTS.md`).
+  The document fixture `operands` (13 lines, strict mode off) gives the
+  twin's trace on every line but 11 (`twin.py --no-strict --compare`;
+  before the rules, all of its first 11 lines differed), and line 11 is a
+  pinned gap; its translated SWF played in Flash Player 8 (the host movie
+  of `build.py`) gives the same 13 lines as in Ruffle. Its line 13 holds
+  `Runtime.less`, `greater`, `lessEq` and `greaterEq` to AS3's false for
+  a null `String` against `"abc"` (unordered): with any of the four
+  giving AS2's reading instead, `as3_golden` fails. Rule cases
+  `operands/*.txt` (8) cover every rule with its negative cases
+  (numbers, untyped operands, strings that join, tests);
+  `decl/typed_compound.txt` changed on three lines (`s += raw` through
+  `Runtime.plus`, `s -= 1` and `s *= raw + 1` reading `s` with
+  `Runtime.num`). A comparison classifies each of its operands once: a
+  review found `((… < s) && t) < s` nested 14 deep taking 227 s to lower
+  when each side was classified three or four times (0.4 s before the
+  rules); the 31 levels the parser allows now lower in 0.01 s (test
+  `nested_comparisons_lower_in_polynomial_time`). The private lesson uses
+  no operator outside type annotations: its 98 frame scripts translate to
+  byte-identical AS2 with identical diagnostics, and its published SWF
+  differs only in the runtime class module (1 of 1,241 tags).
 
 ### 9.4 Known gaps and open points
 
@@ -1283,11 +1384,13 @@ of section 7; `docs/ARCHITECTURE.md`, section 14, describes the code.
 - `jazari-xfl` still prints its import warning that the document uses
   ActionScript 3 and Al-Jazari compiles ActionScript 2, next to the
   translator's summary.
-- Typed stores (2.1): `++`/`--` on a `String` or `Boolean` variable, a
-  value returned from a function declared `Number`, `String` or `Boolean`,
-  and stores through a member (`this.n = v`, `mc.n = v`) are not
-  converted; `Runtime.str` writes numbers with AS2's 15 significant digits
-  (AS3 writes the shortest that reads back, `0.30000000000000004`).
+- Typed stores (2.1): the value of `++`/`--` on a `String` or `Boolean`
+  variable inside an expression (`t = s++`; as a statement it is
+  converted), a value returned from a function declared `Number`,
+  `String` or `Boolean`, and stores through a member (`this.n = v`,
+  `mc.n = v`) are not converted; `Runtime.str` writes numbers with AS2's
+  15 significant digits (AS3 writes the shortest that reads back,
+  `0.30000000000000004`).
 - `Runtime.num` may differ from AS3 in the last bit for strings of more
   than 15 digits (AS3 counts them exactly), and in Flash Player 8 for
   some powers of ten beyond 10^22 (`"2.5e-300"`, `"7e-23"`, `"1e23"`:
@@ -1295,17 +1398,24 @@ of section 7; `docs/ARCHITECTURE.md`, section 14, describes the code.
   `Math.pow` in Ruffle both call). The translator folds only strings that
   every player reads alike, so a literal and a value read at run time
   agree in each player (probe AVM2 and Flash Player 8: 17 of 17).
-- **AS2's own conversions in operators.** Arithmetic, comparisons and
-  equality convert their operands as AS2 does: `""`, null, `" 12 "` and
-  `"Infinity"` read as NaN, `"010"` as 8, so `n -= ""` and `m *= null` give
-  NaN where AS3 gives `n` and 0 (a store converts the result, not the
-  operands), `"" < 1` is undefined where AS3 is true, and a `String` that
-  is null added to a non-string (`s + 1`, `s += 1`) gives NaN where AS3
-  adds 0 (`"1"`). `<` and `>` with NaN or undefined give undefined, which
-  is false in a test and converted in a `Boolean` store or parameter, but
-  traced or stored untyped as `undefined`. Converting every operand that
-  may be no number would rewrite most arithmetic of a lesson; it is left
-  for a rule that knows the operands' types better.
+- **AS2's own conversions in operators** (2.8). Translated where the
+  types prove the operands strings or `null` (2.1). Left as they are:
+  - untyped operands (`*`, untyped variables, array elements, event
+    fields, unknown calls) and objects, typed or not (`Array`, `Object`,
+    display objects): `raw - 1` with `raw` `""` is NaN, AS3 -1 (fixture
+    `operands`, line 11); converting every operand that may be no number
+    would rewrite most arithmetic of a lesson;
+  - NaN equal to NaN between two numbers (`x == y`, `x === y`), true in
+    AS2: numbers are never converted, and only two NaNs differ;
+  - the result of `Runtime.plus` used as an operand (`(s + 1) * 2` with
+    `s` `" 1"` reads `" 11"` as NaN in AS2, 11 in AS3);
+  - `+=` through a member (`mc.x += s`), and the value of `++` and `--`
+    inside an expression on a `String` or `Boolean` variable;
+  - numbers joined into strings have AS2's 15 significant digits;
+  - Flash Player 8 orders `""` after other strings, Ruffle before them
+    (pitfall 21), in plain AS2 documents and in a translated comparison
+    with an untyped side; a comparison of two strings the types know goes
+    through the runtime and agrees everywhere.
 - A failing class is reported, but the frame-script lines that name it get
   no warning (Flash 8 warns at each, "There is no class or package with
   the name …").

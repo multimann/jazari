@@ -1,0 +1,44 @@
+# A string or null compared with a number, a boolean or undefined is read
+# as AS3 reads numbers ("" < 1 is 0 < 1; AS2 gives undefined). Two
+# strings, one of which may be "" or null, go through the runtime: Flash
+# Player 8 sorts "" after every other string, and AS3 reads null as 0.
+# Two non-empty constants and an untyped side stay. < and > whose value is
+# used, not tested, give a boolean when a side may be NaN (AS2 gives
+# undefined); in a test they stay.
+--- as3 root 1
+var data = [NaN, ""];
+var raw = data[0];
+var s:String = data[1];
+var t:String = "m";
+var x:Number = data[0];
+var k:int = 3;
+var flag:Boolean = true;
+trace("" < 1, s < 5, k > s, s <= x, s >= k, null < k, s < null, flag > s);
+trace(s < t, s > "m", "" < s, "a" < "b", "" <= "a", s >= t, ("a" + s) < "b");
+trace(x < k, x > 1, k < 2, raw < 1, s < raw, x <= k);
+if (x < k) trace("never");
+while (s < 5 && x > 1) k++;
+var gate = x < 1 || k > 2;
+var ok:Boolean = s < t;
+var low:Boolean = x < 1;
+var bad = !(x < 1) ? "a" : "b";
+var pick = x < 1 ? s < t : k < 1;
+--- as2
+var data = [NaN, ""];
+var raw = data[0];
+var s = jazari.as3.Runtime.str(data[1]);
+var t = "m";
+var x = jazari.as3.Runtime.num(data[0]);
+var k = 3;
+var flag = true;
+trace((0 < 1) + " " + (!!(jazari.as3.Runtime.num(s) < 5)) + " " + (!!(k > jazari.as3.Runtime.num(s))) + " " + ((jazari.as3.Runtime.num(s) > x === false)) + " " + ((jazari.as3.Runtime.num(s) < k === false)) + " " + (0 < k) + " " + (!!(jazari.as3.Runtime.num(s) < 0)) + " " + (!!(flag > jazari.as3.Runtime.num(s))));
+trace((jazari.as3.Runtime.less(s, t)) + " " + (jazari.as3.Runtime.greater(s, "m")) + " " + (jazari.as3.Runtime.less("", s)) + " " + ("a" < "b") + " " + (jazari.as3.Runtime.lessEq("", "a")) + " " + (jazari.as3.Runtime.greaterEq(s, t)) + " " + (jazari.as3.Runtime.less(("a" + s), "b")));
+trace((!!(x < k)) + " " + (!!(x > 1)) + " " + (k < 2) + " " + (!!(raw < 1)) + " " + (!!(s < raw)) + " " + ((x > k === false)));
+if (x < k) trace("never");
+while (jazari.as3.Runtime.num(s) < 5 && x > 1) k++;
+var gate = !!(x < 1) || k > 2;
+var ok = jazari.as3.Runtime.less(s, t);
+var low = !!(x < 1);
+var bad = !(x < 1) ? "a" : "b";
+var pick = x < 1 ? jazari.as3.Runtime.less(s, t) : k < 1;
+--- diagnostics

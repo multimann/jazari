@@ -294,7 +294,9 @@ fn sprite_motion_matches_animate() {
 /// in-betweens were built with Flash's fixed-point matrix products
 /// (`src/tween/matrix.rs`). Every placement must pair: a clip of ours more
 /// than 10 px away from Animate's would otherwise go uncounted. The a..d
-/// residual (a few 1/65536) is printed, not asserted.
+/// residual (a few 1/65536) is printed; for the lesson these tests were
+/// written against (told by its count of root clip placements) it is
+/// pinned, so that it changes only on purpose.
 #[test]
 fn root_clips_sit_where_animate_puts_them() {
     let list = samples();
@@ -382,5 +384,17 @@ fn root_clips_sit_where_animate_puts_them() {
             worst_tr <= 1,
             "sample {n}: a root clip is {worst_tr} twips off Animate's"
         );
+        if placed == 2446 {
+            // 19 placements differed at 0c91446 (worst 4/65536), 21 with
+            // the length table's near-entry window of 128 (5/65536), 16
+            // with the window of 8. Animate takes lengths as `|v|` where
+            // Flash 8 uses its table, so Flash 8 parity, the target, need
+            // not lower this count.
+            assert_eq!(
+                (differing, worst_lin),
+                (16, 5),
+                "sample {n}: root clip placements differing from Animate's, worst a..d (pinned)"
+            );
+        }
     }
 }

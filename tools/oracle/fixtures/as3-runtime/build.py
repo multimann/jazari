@@ -16,6 +16,8 @@ class path, and Flash 8's default class path has ".".
 usage (python -I build.py <command> <fixture> <out> [options]):
   xfl      writes <out>/xfl/<fixture>/
   ruffle   xfl, then publish and render: <out>/ruffle/<fixture>/  (--cli EXE)
+  twin     for a fixture with AS3 scripts (rt-operands): runs them in the AS3
+           twin (tools/as3-oracle, Ruffle's AVM2): <out>/twin/<fixture>/
   flash8   builds the FLA in Flash 8 and captures Test Movie:
            <out>/f8/<fixture>/, <out>/cap/<fixture>/          (--oracle DIR)
   host     plays <out>/ruffle/<fixture>/<fixture>.swf in Flash 8:
@@ -23,19 +25,26 @@ usage (python -I build.py <command> <fixture> <out> [options]):
   dump     disassembles both SWFs into <out>/dump/<fixture>-{ours,flash8}.txt
   compare  diffs the traces line by line: Ruffle against Flash 8's own build,
            against our SWF in Flash 8 and against expected-trace.txt; Ruffle's
-           injected-click run against expected-click-trace.txt
-  save     writes expected-trace.txt (Flash 8's Test Movie trace) and
-           expected-click-trace.txt (Ruffle with clicks) into the fixture
-  all      ruffle, flash8, host, dump and compare, in that order
-<fixture> is rt-listen, rt-import, rt-scope, rt-convert or all. --oracle is the
-tools/oracle folder whose run-jsfl.ps1, capture-trace.ps1 and flash-lock.ps1
-take the shared Flash lock (default: this repository's). Paths must be ASCII
-(Flash 8 JSFL). Results and their reading: RESULTS.md.
+           injected-click run against expected-click-trace.txt; the twin's
+           trace against expected-as3-trace.txt, and the lines that go
+           through the runtime ("R" lines) against the twin's AS3 lines
+  save     writes expected-trace.txt (Flash 8's Test Movie trace),
+           expected-click-trace.txt (Ruffle with clicks) and
+           expected-as3-trace.txt (the twin) into the fixture
+  facts    for rt-operands, from the saved traces: per operator and left
+           operand, the right operands (#0 to #12) where Flash Player 8
+           differs from AS3, and the string pairs that differ
+  all      ruffle, twin, flash8, host, dump and compare, in that order
+<fixture> is rt-listen, rt-import, rt-scope, rt-convert, rt-operands or all.
+--oracle is the tools/oracle folder whose run-jsfl.ps1, capture-trace.ps1 and
+flash-lock.ps1 take the shared Flash lock (default: this repository's). Paths
+must be ASCII (Flash 8 JSFL). Results and their reading: RESULTS.md.
 """
 import argparse
 import html
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -101,6 +110,22 @@ FIXTURES = {
         "ruffle_frames": 2,
         "clicks": [],
         "play_sec": 4,
+    },
+    # The operator matrix; as3-1.as is the same program in AS3 for the twin.
+    "rt-operands": {
+        "symbols": {},
+        "scenes": [
+            {"name": "Scene 1", "frames": 1, "scripts": {0: "root-1.as"}, "labels": {}, "instances": [],
+             "as3": {0: "as3-1.as"}},
+        ],
+        "ruffle_frames": 2,
+        "clicks": [],
+        "play_sec": 6,
+        # Lines where Ruffle's AVM1 differs from Flash Player 8, pinned:
+        # Flash Player 8 sorts "" after every other string, Ruffle first.
+        "ruffle_pinned": [f"B{op} {s}" for op in ("<", ">", "<=", ">=")
+                          for s in ("''", "'12'", "' 12 '", "'012'", "'abc'")]
+                         + ["S '' '#32'", "S '#32' ''", "S '' '0'"],
     },
     "rt-scope": {
         "symbols": {
@@ -198,14 +223,17 @@ def symbol_xml(fixture, name, spec):
             f"<layers>{layers}</layers></DOMTimeline></timeline></DOMSymbolItem>")
 
 
-def build_xfl(fixture, out):
+def build_xfl(fixture, out, as3=False):
+    """The fixture as an XFL document. With as3, the scenes' AS3 scripts
+    (the "as3" entries) in an ActionScript 3 document, for the AS3 twin."""
     spec = FIXTURES[fixture]
-    folder = os.path.join(out, "xfl", fixture)
+    folder = os.path.join(out, "twin-xfl" if as3 else "xfl", fixture)
     fresh(folder)
     timelines = []
     for scene in spec["scenes"]:
         n = scene["frames"]
-        scripts = {k: script(fixture, v) for k, v in scene["scripts"].items()}
+        sources = scene.get("as3", {}) if as3 else scene["scripts"]
+        scripts = {k: script(fixture, v) for k, v in sources.items()}
         layers = [keyed_layer("actions", n, scripts, scene["labels"])]
         if scene["instances"]:
             els = "".join(instance_xml(spec["symbols"], *i) for i in scene["instances"])
@@ -219,8 +247,44 @@ def build_xfl(fixture, out):
     write_text(os.path.join(folder, "DOMDocument.xml"), doc)
     for name, sym in spec["symbols"].items():
         write_text(os.path.join(folder, "LIBRARY", name + ".xml"), symbol_xml(fixture, name, sym) + "\n")
-    copy_classes(folder)
+    if as3:
+        write_text(os.path.join(folder, "PublishSettings.xml"), AS3_PUBLISH)
+    else:
+        copy_classes(folder)
     return folder
+
+
+AS3_PUBLISH = """<?xml version="1.0" encoding="UTF-8"?>
+<flash_profiles>
+  <flash_profile version="1.0" name="Default" current="true">
+    <PublishFlashProperties enabled="true">
+      <Version>8</Version>
+      <ActionScriptVersion>3</ActionScriptVersion>
+      <AS3Strict>2</AS3Strict>
+    </PublishFlashProperties>
+  </flash_profile>
+</flash_profiles>
+"""
+
+
+def run_twin(fixture, out, cli):
+    """Runs the fixture's AS3 scripts in the AS3 twin (Ruffle's AVM2):
+    <out>/twin/<fixture>/twin-trace.txt."""
+    spec = FIXTURES[fixture]
+    if not any(s.get("as3") for s in spec["scenes"]):
+        return
+    xfl = build_xfl(fixture, out, as3=True)
+    folder = os.path.join(out, "twin", fixture)
+    fresh(folder)
+    twin = os.path.join(REPO, "tools", "as3-oracle", "twin.py")
+    cmd = [sys.executable, "-I", twin, xfl, "--trace-only", "--frames", str(spec["ruffle_frames"]),
+           "--out", os.path.join(folder, "work"), "--cli", cli]
+    r = subprocess.run(cmd, capture_output=True, text=True, env=dict(os.environ, JAZARI_FORCE_CPU="1"))
+    write_text(os.path.join(folder, "twin-log.txt"), r.stderr)
+    # --trace-only prints the trace lines and nothing else on stdout.
+    traces = r.stdout.splitlines()
+    write_text(os.path.join(folder, "twin-trace.txt"), "".join(t + "\n" for t in traces))
+    print(f"[{fixture}] twin exit {r.returncode}, {len(traces)} trace lines")
 
 
 def run_ruffle(fixture, out, cli):
@@ -400,7 +464,8 @@ def run_compare(fixture, out):
             if line.startswith("host: "):
                 print(f"[{fixture}] flash8-ours {line}")
         loaded["flash8-ours"] = [x for x in hosted if not x.startswith("host: ")]
-    pairs = [("ruffle", "flash8-own"), ("ruffle", "flash8-ours"), ("ruffle", "expected")]
+    pairs = [("ruffle", "flash8-own"), ("ruffle", "flash8-ours"), ("flash8-own", "flash8-ours"),
+             ("ruffle", "expected")]
     if FIXTURES[fixture]["clicks"]:
         pairs.append(("ruffle-clicks", "expected-clicks"))
     for left, right in pairs:
@@ -410,18 +475,89 @@ def run_compare(fixture, out):
             print(f"[{fixture}] {left} vs {right}: missing " + ", ".join(missing))
             continue
         diffs = [i for i in range(max(len(a), len(b))) if i >= len(a) or i >= len(b) or a[i] != b[i]]
+        pinned = set(FIXTURES[fixture].get("ruffle_pinned", [])) if left == "ruffle" else set()
+        known = [i for i in diffs if i < len(a) and i < len(b)
+                 and a[i].split(":")[0] == b[i].split(":")[0] and a[i].split(":")[0] in pinned]
+        diffs = [i for i in diffs if i not in known]
         verdict = "identical" if not diffs else f"{len(diffs)} differing lines, first at line {diffs[0] + 1}"
+        if known:
+            verdict += f" (apart from {len(known)} pinned lines of {len(pinned)})"
         print(f"[{fixture}] {left} ({len(a)} lines) vs {right} ({len(b)} lines): {verdict}")
         for i in diffs[:20]:
             print(f"    {i + 1}: {left} {a[i] if i < len(a) else '<none>'!r}")
             print(f"    {i + 1}: {right} {b[i] if i < len(b) else '<none>'!r}")
+    compare_twin(fixture, out, loaded)
+
+
+def compare_twin(fixture, out, loaded):
+    """For a fixture with AS3 scripts: the twin's trace against the saved
+    expected-as3-trace.txt, and the AS2 lines that go through the runtime
+    ("R" lines) of each player against the twin's lines of the same
+    operator and operands ("B", "U" and "S" lines, AS3's own results)."""
+    if not any(s.get("as3") for s in FIXTURES[fixture]["scenes"]):
+        return
+    twin = read_lines(os.path.join(out, "twin", fixture, "twin-trace.txt"))
+    saved = read_lines(os.path.join(HERE, fixture, "expected-as3-trace.txt"))
+    if twin is None or saved is None:
+        print(f"[{fixture}] twin vs expected-as3: missing")
+    else:
+        same = twin == saved
+        print(f"[{fixture}] twin ({len(twin)} lines) vs expected-as3 ({len(saved)} lines): "
+              + ("identical" if same else "differ"))
+    as3 = twin if twin is not None else saved
+    if as3 is None:
+        return
+    # "R+ 0: …" pairs with the twin's "B+ 0: …", "RU 0: …" with "U 0: …".
+    keys = {line[1:] if line.startswith("B") else line for line in as3}
+    for player in ("ruffle", "flash8-own", "flash8-ours"):
+        rt = [line[1:] for line in loaded[player] or [] if line.startswith("R")]
+        if not rt:
+            continue
+        bad = [k for k in rt if k not in keys]
+        print(f"[{fixture}] {player} R lines ({len(rt)}) against the twin's AS3 lines: "
+              + ("all equal" if not bad else f"{len(bad)} differ"))
+        for k in bad[:20]:
+            print(f"    R{k}")
+
+
+def cells(lines, tag):
+    """The results of the trace lines starting with tag, by the rest of
+    their head ("+ 0" for "B+ 0: ..."): quoted strings may hold spaces."""
+    out = {}
+    for line in lines or []:
+        if line.startswith(tag):
+            head, _, rest = line.partition(":")
+            out[head[len(tag):]] = re.findall(r"'[^']*'|\S+", rest)
+    return out
+
+
+def run_facts(fixture):
+    """For a fixture with AS3 scripts (rt-operands): per operator, the
+    pairs of operands where the saved Flash Player 8 trace differs from the
+    saved AS3 twin trace (the table of docs/research/as3-to-as2.md, 2.8)."""
+    as2 = read_lines(os.path.join(HERE, fixture, "expected-trace.txt"))
+    as3 = read_lines(os.path.join(HERE, fixture, "expected-as3-trace.txt"))
+    if as2 is None or as3 is None:
+        print(f"[{fixture}] facts: no saved traces")
+        return
+    for tag, what in (("B", "binary"), ("U ", "unary")):
+        a2, a3 = cells(as2, tag), cells(as3, tag)
+        for key in a2:
+            diffs = [j for j, (x, y) in enumerate(zip(a2[key], a3.get(key, []))) if x != y]
+            if diffs:
+                print(f"[{fixture}] {what} {key}: {len(diffs)} of {len(a2[key])} differ: "
+                      + ", ".join(f"#{j} {a2[key][j]} (AS3 {a3[key][j]})" for j in diffs))
+    pairs = [line for line in as2 if line.startswith("S ") and line not in as3]
+    print(f"[{fixture}] string pairs that differ: {len(pairs)}")
 
 
 def run_save(fixture, out):
-    """Installs Flash 8's Test Movie trace and Ruffle's injected-click trace as
-    the fixture's expected traces, normalised to LF without a BOM."""
+    """Installs Flash 8's Test Movie trace, Ruffle's injected-click trace and
+    the AS3 twin's trace as the fixture's expected traces, normalised to LF
+    without a BOM."""
     for src, dst in ((os.path.join(out, "cap", fixture, "trace.txt"), "expected-trace.txt"),
-                     (os.path.join(out, "ruffle", fixture, "ruffle-click-trace.txt"), "expected-click-trace.txt")):
+                     (os.path.join(out, "ruffle", fixture, "ruffle-click-trace.txt"), "expected-click-trace.txt"),
+                     (os.path.join(out, "twin", fixture, "twin-trace.txt"), "expected-as3-trace.txt")):
         lines = read_lines(src)
         if lines is None:
             continue
@@ -431,7 +567,8 @@ def run_save(fixture, out):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["xfl", "ruffle", "flash8", "host", "dump", "compare", "save", "all"])
+    p.add_argument("command", choices=["xfl", "ruffle", "twin", "flash8", "host", "dump", "compare", "save",
+                                       "facts", "all"])
     p.add_argument("fixture", choices=sorted(FIXTURES) + ["all"])
     p.add_argument("out")
     p.add_argument("--cli", default=os.path.join(REPO, "target", "debug", "jazari-cli.exe"))
@@ -443,6 +580,8 @@ def main():
             print(build_xfl(fixture, out))
         if a.command in ("ruffle", "all"):
             run_ruffle(fixture, out, a.cli)
+        if a.command in ("twin", "all"):
+            run_twin(fixture, out, a.cli)
         if a.command in ("flash8", "all"):
             run_flash8(fixture, out, a.oracle)
         if a.command in ("host", "all"):
@@ -453,6 +592,8 @@ def main():
             run_compare(fixture, out)
         if a.command == "save":
             run_save(fixture, out)
+        if a.command == "facts" and any(s.get("as3") for s in FIXTURES[fixture]["scenes"]):
+            run_facts(fixture)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,31 @@
+# -, *, /, %, unary - and the bitwise operators read each operand as a
+# number. AS3 reads "" and null as 0, " 12 " as 12 and "012" as 12; AS2
+# reads them as Number() does (NaN, and 10 for "012"). A string operand
+# goes through Runtime.num, a constant string and null are converted
+# here; for the bitwise operators null stays (AS2's NaN and AS3's 0 both
+# give 0). Numbers, booleans and untyped operands stay as they are.
+--- as3 root 1
+var data = [" 12 "];
+var raw = data[0];
+var s:String = data[0];
+var n:Number = 4;
+var k:int = 3;
+var flag:Boolean = true;
+trace(n - s, s * 2, k / s, s % k, -s, ~s);
+trace(n - "", "012" * 2, 10 / " 4 ", -"-5", n * null, null % 3);
+trace(s & 7, 7 | s, s ^ k, s << 1, n >> s, null | 1, ~null, "012" & 15);
+trace(n - k, k * n, -n, ~k, n % 2, flag * 2, raw - 1, -raw, raw * s);
+trace(("x" + s) - 1, (s) * (k + 1), s - s);
+--- as2
+var data = [" 12 "];
+var raw = data[0];
+var s = jazari.as3.Runtime.str(data[0]);
+var n = 4;
+var k = 3;
+var flag = true;
+trace(n - jazari.as3.Runtime.num(s) + " " + jazari.as3.Runtime.num(s) * 2 + " " + k / jazari.as3.Runtime.num(s) + " " + jazari.as3.Runtime.num(s) % k + " " + -jazari.as3.Runtime.num(s) + " " + ~jazari.as3.Runtime.num(s));
+trace(n - 0 + " " + 12 * 2 + " " + 10 / 4 + " " + -(-5) + " " + n * 0 + " " + 0 % 3);
+trace((jazari.as3.Runtime.num(s) & 7) + " " + (7 | jazari.as3.Runtime.num(s)) + " " + (jazari.as3.Runtime.num(s) ^ k) + " " + (jazari.as3.Runtime.num(s) << 1) + " " + (n >> jazari.as3.Runtime.num(s)) + " " + (null | 1) + " " + ~null + " " + (12 & 15));
+trace(n - k + " " + k * n + " " + -n + " " + ~k + " " + n % 2 + " " + flag * 2 + " " + (raw - 1) + " " + -raw + " " + raw * jazari.as3.Runtime.num(s));
+trace(jazari.as3.Runtime.num("x" + s) - 1 + " " + jazari.as3.Runtime.num(s) * (k + 1) + " " + (jazari.as3.Runtime.num(s) - jazari.as3.Runtime.num(s)));
+--- diagnostics

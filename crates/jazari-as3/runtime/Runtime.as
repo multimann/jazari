@@ -262,6 +262,83 @@ class jazari.as3.Runtime {
 		return String(v);
 	}
 
+	// ---- Operators whose operands AS2 reads differently from AS3 ----
+
+	/**
+	 * AS3's a + b, written where an operand may be null (a String variable):
+	 * a string on either side, after valueOf() (or toString() when that
+	 * gives no primitive; a Date gives its toString()), joins the two as
+	 * strings; anything else adds them as AS3 reads numbers. AS2's + reads
+	 * null and objects as NaN there ("plus": "add" is an AS2 keyword).
+	 * Numbers in a joined string are written as AS2 writes them.
+	 */
+	public static function plus(a, b) {
+		var p = jazari.as3.Runtime.prim(a, true);
+		var q = jazari.as3.Runtime.prim(b, true);
+		if (typeof p == "string" || typeof q == "string") {
+			return p + q;
+		}
+		return jazari.as3.Runtime.num(p) + jazari.as3.Runtime.num(q);
+	}
+
+	/**
+	 * AS3's a == b: null equals undefined and nothing else; a string next
+	 * to a number is read as AS3 reads numbers ("" is 0, " 12 " is 12, no
+	 * octal), a boolean as 0 or 1, an object as its primitive; NaN equals
+	 * nothing. AS2 reads the string as Number() does and finds NaN equal to
+	 * NaN.
+	 */
+	public static function equals(a, b):Boolean {
+		var s:String = jazari.as3.Runtime.kind(a);
+		var t:String = jazari.as3.Runtime.kind(b);
+		if (s == t) {
+			if (s == "number") {
+				return a == b && !isNaN(a);
+			}
+			return s == "none" || a == b;
+		}
+		if (s == "none" || t == "none") {
+			return false;
+		}
+		if (s == "boolean") {
+			return jazari.as3.Runtime.equals(a ? 1 : 0, b);
+		}
+		if (t == "boolean") {
+			return jazari.as3.Runtime.equals(a, b ? 1 : 0);
+		}
+		if (s == "object" || t == "object") {
+			var p = jazari.as3.Runtime.prim(a, true);
+			var q = jazari.as3.Runtime.prim(b, true);
+			if (jazari.as3.Runtime.kind(p) == "object" || jazari.as3.Runtime.kind(q) == "object") {
+				return false;
+			}
+			return jazari.as3.Runtime.equals(p, q);
+		}
+		// A number and a string.
+		var x:Number = jazari.as3.Runtime.num(a);
+		return x == jazari.as3.Runtime.num(b) && !isNaN(x);
+	}
+
+	/** AS3's a < b (see order). */
+	public static function less(a, b):Boolean {
+		return jazari.as3.Runtime.order(a, b) === true;
+	}
+
+	/** AS3's a > b (see order). */
+	public static function greater(a, b):Boolean {
+		return jazari.as3.Runtime.order(b, a) === true;
+	}
+
+	/** AS3's a <= b: false when a side reads as NaN (see order). */
+	public static function lessEq(a, b):Boolean {
+		return jazari.as3.Runtime.order(b, a) === false;
+	}
+
+	/** AS3's a >= b: false when a side reads as NaN (see order). */
+	public static function greaterEq(a, b):Boolean {
+		return jazari.as3.Runtime.order(a, b) === false;
+	}
+
 	// ---- Tier 2, needed early by scripted test clicks ----
 
 	/**
@@ -386,6 +463,71 @@ class jazari.as3.Runtime {
 		jazari.as3.Runtime.hide(obj, "useHandCursor");
 		obj.__jzHW = show;
 		jazari.as3.Runtime.hide(obj, "__jzHW");
+	}
+
+	/**
+	 * AS3's comparison of a with b: true when a < b, false when not, and
+	 * undefined when a side reads as NaN. Two strings (after valueOf(), or
+	 * toString() when that gives no primitive) compare as strings, code unit
+	 * by code unit; anything else as numbers read as AS3 reads them. AS2's <
+	 * reads strings as Number() does and null and objects as NaN, and
+	 * Flash Player 8 sorts "" after every other string.
+	 */
+	private static function order(a, b) {
+		var p = jazari.as3.Runtime.prim(a, false);
+		var q = jazari.as3.Runtime.prim(b, false);
+		if (typeof p == "string" && typeof q == "string") {
+			var n:Number = Math.min(p.length, q.length);
+			for (var i:Number = 0; i < n; i++) {
+				var c:Number = p.charCodeAt(i);
+				var d:Number = q.charCodeAt(i);
+				if (c != d) {
+					return c < d;
+				}
+			}
+			return p.length < q.length;
+		}
+		var x:Number = jazari.as3.Runtime.num(p);
+		var y:Number = jazari.as3.Runtime.num(q);
+		if (isNaN(x) || isNaN(y)) {
+			return undefined;
+		}
+		return x < y;
+	}
+
+	/**
+	 * AS3's ToPrimitive: a primitive as it is; an object's valueOf(), or its
+	 * toString() when that gives no primitive. With text (no hint, as + and
+	 * == ask), a Date gives its toString().
+	 */
+	private static function prim(v, text:Boolean) {
+		if (jazari.as3.Runtime.kind(v) != "object") {
+			return v;
+		}
+		if (text && v instanceof Date) {
+			return v.toString();
+		}
+		var p = v.valueOf();
+		if (jazari.as3.Runtime.kind(p) == "object") {
+			p = v.toString();
+		}
+		return p;
+	}
+
+	/**
+	 * The kind of a value for AS3's operators: "none" for null and
+	 * undefined, "number", "string", "boolean", or "object" for anything
+	 * else (AS2's typeof says "movieclip" and "function" too).
+	 */
+	private static function kind(v):String {
+		if (v === undefined || v === null) {
+			return "none";
+		}
+		var t:String = typeof v;
+		if (t == "number" || t == "string" || t == "boolean") {
+			return t;
+		}
+		return "object";
 	}
 
 	/** Whether a character code is white space to AS3's string to number. */

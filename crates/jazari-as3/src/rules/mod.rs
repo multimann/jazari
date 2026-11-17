@@ -16,12 +16,15 @@
 //! - [`nav`]: timeline navigation (section 2.2);
 //! - [`events`]: listeners (section 2.4);
 //! - [`stores`]: stores to `Number`, `String` and `Boolean` variables
-//!   (section 2.1).
+//!   (section 2.1);
+//! - [`operands`]: operators whose operands AS2 reads differently from
+//!   AS3 (sections 2.1, 2.7 and 2.8).
 
 mod calls;
 mod events;
 mod expr;
 mod nav;
+mod operands;
 mod stores;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -558,7 +561,7 @@ impl<'a> Lowerer<'a> {
                 then,
                 otherwise,
             } => {
-                self.expr(test);
+                self.expr_test(test);
                 let before = self.path_gotos;
                 self.stmt(then, Place::Block);
                 let after_then = self.path_gotos;
@@ -569,12 +572,12 @@ impl<'a> Lowerer<'a> {
                 self.path_gotos = self.path_gotos.max(after_then);
             }
             StmtKind::While { test, body } => {
-                self.expr(test);
+                self.expr_test(test);
                 self.stmt(body, Place::Block);
             }
             StmtKind::DoWhile { body, test } => {
                 self.stmt(body, Place::Block);
-                self.expr(test);
+                self.expr_test(test);
                 self.asi(stmt);
             }
             StmtKind::For {
@@ -601,7 +604,7 @@ impl<'a> Lowerer<'a> {
                     None => {}
                 }
                 if let Some(e) = test {
-                    self.expr(e);
+                    self.expr_test(e);
                 }
                 if let Some(e) = update {
                     self.expr_stmt(e);

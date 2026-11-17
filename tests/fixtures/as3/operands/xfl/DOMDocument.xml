@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DOMDocument xmlns="http://ns.adobe.com/xfl/2008/" width="400" height="300" frameRate="12" backgroundColor="#FFFFFF" xflVersion="2.0">
+  <timelines>
+    <DOMTimeline name="Scene 1">
+      <layers>
+        <DOMLayer name="actions">
+          <frames>
+            <DOMFrame index="0" duration="1" keyMode="9728">
+              <Actionscript>
+                <script><![CDATA[// Strict mode off: it rejects most of these typed operands.
+var blank:String = "";
+var padded:String = " 12 ";
+var octal:String = "012";
+var word:String = "abc";
+var none:String;
+var n:Number = 4;
+var nan:Number = NaN;
+var k:int = 3;
+var on:Boolean = true;
+
+// Arithmetic and bitwise operators read a string or null as AS3 reads numbers.
+trace("arith", n - blank, padded * 2, octal / 4, padded % 5, -padded, ~octal, n * none, none - 1);
+trace("literals", n - "", "012" * 2, n * null, -"-5", 10 / " 4 ");
+trace("bitwise", padded & 7, octal | 1, padded >> 1, padded << 1, none | 1);
+
+// + adds null as 0 unless a string is joined.
+trace("plus", none + 1, none + n, k + none, none + on, none + none, none + "!", "x" + none, word + 1);
+
+// Comparisons: strings against numbers, "" against other strings, NaN.
+trace("compare", blank < 1, padded > 5, octal < 12, none < 1, word < 1, blank < word, word > blank,
+	blank >= word, k < 4);
+trace("equal", blank == 0, padded == 12, octal == 12, blank == false, none == 0, none == null,
+	word == "abc", "" == 0, n == "4", n == undefined);
+
+// Compound stores.
+var a:Number = 10;
+a -= blank;
+var m:Number = 2;
+m *= none;
+var c:Number = 1;
+c += none;
+var label:String;
+label += 5;
+var count:int = 1;
+count += "2 ";
+trace("compound", a, m, c, label, count);
+
+// ++ on a String or Boolean variable stores the converted result.
+var digits:String = "9";
+digits++;
+var flag:Boolean = false;
+flag++;
+trace("update", digits + 1, flag);
+
+// A string stored into an int.
+var i:int = padded;
+var j:int = int(octal);
+trace("int", i, j);
+
+// < and > whose value is used give false for NaN, not undefined.
+var gate = nan < 1;
+trace("value", gate, nan > 1, nan < 1 && k > 1);
+
+// Left as they are: NaN == NaN between numbers, untyped operands.
+var raw = "";
+trace("left", nan == nan, raw - 1, raw == 0);
+
+// A sum that adds numbers, stored into a String, becomes a string.
+var joined:String = none + 1;
+trace("store", joined + 1, joined.length);
+
+// A null String against a string that reads as NaN is unordered: false.
+trace("order", none < word, none > word, none <= word, none >= word, none <= blank,
+	none >= none, blank <= word, word >= blank);
+stop();]]></script>
+              </Actionscript>
+              <elements/>
+            </DOMFrame>
+          </frames>
+        </DOMLayer>
+      </layers>
+    </DOMTimeline>
+  </timelines>
+</DOMDocument>

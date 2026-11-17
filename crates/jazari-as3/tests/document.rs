@@ -484,3 +484,34 @@ fn timeline_info_describes_the_root_and_symbols() {
     assert_eq!(sym.labels[0].frame, 1);
     let _ = SymbolKind::MovieClip;
 }
+
+#[test]
+fn nested_comparisons_lower_in_polynomial_time() {
+    // Classifying a comparison's side classifies the comparisons nested in
+    // it. When each comparison classified a side several times, every
+    // level of this chain cost about 2.8 times the one inside it: 14
+    // levels took minutes, the 31 the parser allows would never finish.
+    const LEVELS: usize = 31;
+    let mut chain = "s < s".to_owned();
+    for _ in 0..LEVELS {
+        chain = format!("(({chain}) && t) < s");
+    }
+    let script =
+        format!("var s:String = \"a\";\nvar t:Boolean = true;\nvar b:Boolean = {chain};\nstop();");
+    let (done, lowered) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let doc = spec("").with_script("root", 1, &script).document();
+        let lowered = lower_document(&doc);
+        let _ = done.send(lowered.doc.scenes[0].layers[0].frames[0].script.clone());
+    });
+    let script = lowered
+        .recv_timeout(std::time::Duration::from_secs(120))
+        .expect("lowered within two minutes")
+        .expect("published");
+    let line = script.lines().nth(2).expect("third line");
+    // The innermost comparison is of two strings, the next converts `s`,
+    // and every comparison's value is made a boolean.
+    assert_eq!(line.matches("jazari.as3.Runtime.less(s, s)").count(), 1);
+    assert_eq!(line.matches("jazari.as3.Runtime.num(s)").count(), 1);
+    assert_eq!(line.matches("!!(").count(), LEVELS);
+}

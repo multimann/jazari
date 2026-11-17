@@ -1,0 +1,22 @@
+# The String methods that give a string (charAt, substr …) give one that is
+# never null when called on a string, so their results are read like
+# string literals that are not constant: through Runtime.num as numbers,
+# through the runtime when compared with another string, and they join
+# strings in +. Other calls are unknown and stay.
+--- as3 root 1
+var s:String = "x12";
+var n:Number = 2;
+function pick():String {
+	return "7";
+}
+trace(s.substr(1) * 2, s.charAt(0) < "m", s.substring(1) == 12, s.toUpperCase() + n);
+trace(pick() * 2, s.length - 1, s.indexOf("1") < n);
+--- as2
+var s = "x12";
+var n = 2;
+function pick() {
+	return "7";
+}
+trace(jazari.as3.Runtime.num(s.substr(1)) * 2 + " " + (jazari.as3.Runtime.less(s.charAt(0), "m")) + " " + (jazari.as3.Runtime.num(s.substring(1)) == 12) + " " + (s.toUpperCase() + n));
+trace(pick() * 2 + " " + (s.length - 1) + " " + (!!(s.indexOf("1") < n)));
+--- diagnostics

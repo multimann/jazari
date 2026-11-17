@@ -8,25 +8,46 @@ use crate::diag::{Code, Tier};
 use crate::lex::Punct;
 use crate::timeline::{InstanceKind, Receiver, TimelineRef};
 
+use super::operands::{CompoundPlan, Operand};
 use super::stores::Coerce;
 use super::{
     FnInfo, Lowerer, Recv, Res, as2_string, binds_at_least, constant_string, is_atomic, is_pure,
     literal_number, number_text,
 };
 
+/// What an expression's value is used for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Ctx {
+    /// The value is used.
+    Value,
+    /// Only whether it is true is used: a test, the operand of `!`, a
+    /// `Boolean` store.
+    Test,
+    /// The value is dropped: an expression statement, so a few rules may
+    /// rewrite it into a statement form.
+    Stmt,
+}
+
 impl Lowerer<'_> {
     /// An expression whose value is used.
     pub(super) fn expr(&mut self, e: &Expr) {
-        self.expr_in(e, false);
+        self.expr_in(e, Ctx::Value);
     }
 
     /// An expression statement (its value is dropped, so a few rules may
     /// rewrite it into a statement form).
     pub(super) fn expr_stmt(&mut self, e: &Expr) {
-        self.expr_in(e, true);
+        self.expr_in(e, Ctx::Stmt);
     }
 
-    fn expr_in(&mut self, e: &Expr, stmt: bool) {
+    /// An expression whose truth alone is used (section 2.7, pitfall 18:
+    /// `<` and `>` need no conversion of an undefined result there).
+    pub(super) fn expr_test(&mut self, e: &Expr) {
+        self.expr_in(e, Ctx::Test);
+    }
+
+    fn expr_in(&mut self, e: &Expr, ctx: Ctx) {
+        let stmt = ctx == Ctx::Stmt;
         self.depth += 1;
         match &e.kind {
             ExprKind::Name(id) => self.name_expr(e, id),
@@ -82,7 +103,14 @@ impl Lowerer<'_> {
             ExprKind::VectorLiteral { .. } | ExprKind::TypeArgs { .. } => {
                 self.unsupported(e.span, "'Vector'", Tier::Three);
             }
-            ExprKind::Paren(inner) => self.expr(inner),
+            ExprKind::Paren(inner) => {
+                let ctx = if ctx == Ctx::Test {
+                    Ctx::Test
+                } else {
+                    Ctx::Value
+                };
+                self.expr_in(inner, ctx);
+            }
             ExprKind::Member { object, name } => self.member(e, object, name),
             ExprKind::Index { object, index } => {
                 self.wrap_new_object(object);
@@ -106,6 +134,8 @@ impl Lowerer<'_> {
                 }
                 UnaryOp::Plus => self.unary_plus(e, operand),
                 UnaryOp::Not => self.logical_not(e, operand),
+                UnaryOp::Neg => self.numeric_operand(operand, false),
+                UnaryOp::BitNot => self.numeric_operand(operand, true),
                 _ => self.expr(operand),
             },
             ExprKind::Update {
@@ -113,16 +143,21 @@ impl Lowerer<'_> {
                 prefix,
                 operand,
             } => self.update(e, *op, *prefix, operand, stmt),
-            ExprKind::Binary { op, left, right } => self.binary(e, *op, left, right),
+            ExprKind::Binary { op, left, right } => self.binary(e, *op, left, right, ctx),
             ExprKind::Assign { op, target, value } => self.assign(e, *op, target, value, stmt),
             ExprKind::Conditional {
                 test,
                 then,
                 otherwise,
             } => {
-                self.expr(test);
-                self.expr(then);
-                self.expr(otherwise);
+                self.expr_test(test);
+                let ctx = if ctx == Ctx::Test {
+                    Ctx::Test
+                } else {
+                    Ctx::Value
+                };
+                self.expr_in(then, ctx);
+                self.expr_in(otherwise, ctx);
             }
             ExprKind::Sequence(list) => {
                 if !self.for_head {
@@ -694,15 +729,17 @@ impl Lowerer<'_> {
             self.coerced_store(kind, value);
             return;
         }
-        self.expr(value);
+        let target = Operand::of_type(ty.as_deref());
+        let plan = self.compound_plan(op, target, value);
+        self.assigned_value(op, value, target, plan.plus);
         match ty.as_deref() {
-            Some("int") => self.int_assign(e, op, &name, id.span.end, value),
+            Some("int") => self.int_assign(e, op, &name, id.span.end, value, plan),
             Some("uint") => self.unsupported(e.span, "a store to a 'uint' variable", Tier::Two),
-            _ => {
-                if let Some(kind) = coerce {
-                    self.coerced_compound(kind, op, &name, id.span.end, value);
-                }
-            }
+            _ => match coerce {
+                Some(kind) => self.coerced_compound(kind, op, &name, id.span.end, value, plan),
+                None if plan.plus => self.compound_plus(&name, id.span.end, value, "", ""),
+                None => {}
+            },
         }
     }
 
@@ -812,19 +849,19 @@ impl Lowerer<'_> {
                 self.expr(object);
             }
             self.member_name(name);
-            self.expr(value);
+            self.assigned_value(op, value, Operand::Unknown, false);
             return;
         }
         match api::display_member(&name.name) {
             Some(Member::Rename(n)) => {
                 self.receiver(object);
                 self.edits.replace(name.span, n);
-                self.expr(value);
+                self.assigned_value(op, value, Operand::Unknown, false);
             }
             Some(Member::Scaled(n)) => {
                 self.receiver(object);
                 self.edits.replace(name.span, n);
-                self.expr(value);
+                self.assigned_value(op, value, Operand::Unknown, false);
                 self.scaled_value(e, op, value);
             }
             Some(Member::ButtonMode) if stmt && op == AssignOp::Assign => {
@@ -836,7 +873,7 @@ impl Lowerer<'_> {
                 self.receiver(object);
                 self.edits
                     .replace(Span::new(object.span.end, value.span.start), ", ");
-                self.expr(value);
+                self.assigned_value(op, value, Operand::Unknown, false);
                 self.edits.close(value.span.end, ")", self.depth);
             }
             Some(Member::MouseChildren) if stmt && op == AssignOp::Assign => {
@@ -852,7 +889,7 @@ impl Lowerer<'_> {
                 self.receiver(object);
                 self.edits
                     .replace(Span::new(object.span.end, value.span.start), ", ");
-                self.expr(value);
+                self.assigned_value(op, value, Operand::Unknown, false);
                 self.edits.close(value.span.end, ")", self.depth);
             }
             Some(Member::ButtonMode | Member::MouseChildren | Member::Enabled) => {
@@ -862,22 +899,22 @@ impl Lowerer<'_> {
                     Tier::Two,
                 );
                 self.receiver(object);
-                self.expr(value);
+                self.assigned_value(op, value, Operand::Unknown, false);
             }
             Some(Member::Same) | None => {
                 self.receiver(object);
                 self.member_name(name);
-                self.expr(value);
+                self.assigned_value(op, value, Operand::Unknown, false);
             }
             Some(Member::Unsupported(tier)) => {
                 self.unsupported(name.span, format!("'{}'", name.name), tier);
                 self.receiver(object);
-                self.expr(value);
+                self.assigned_value(op, value, Operand::Unknown, false);
             }
             Some(_) => {
                 self.read_only(name);
                 self.receiver(object);
-                self.expr(value);
+                self.assigned_value(op, value, Operand::Unknown, false);
             }
         }
     }
@@ -934,8 +971,22 @@ impl Lowerer<'_> {
     }
 
     /// A store `op` of `value` to the `int` variable `name` (whose target
-    /// ends at `target_end`): AS3 truncates to a 32-bit integer.
-    fn int_assign(&mut self, e: &Expr, op: AssignOp, name: &str, target_end: usize, value: &Expr) {
+    /// ends at `target_end`): AS3 truncates to a 32-bit integer. A sum
+    /// that may be a string is read with `Runtime.num` first: `| 0` reads
+    /// a string as `Number()` does.
+    fn int_assign(
+        &mut self,
+        e: &Expr,
+        op: AssignOp,
+        name: &str,
+        target_end: usize,
+        value: &Expr,
+        plan: CompoundPlan,
+    ) {
+        if plan.plus {
+            self.compound_plus(name, target_end, value, &format!("{RUNTIME}.num("), ") | 0");
+            return;
+        }
         let binary = match op {
             AssignOp::Assign => {
                 self.int_store(value);
@@ -960,9 +1011,14 @@ impl Lowerer<'_> {
         let inner = binds_at_least(value, binary.precedence() + 1);
         let open = if inner { "" } else { "(" };
         let close = if inner { ") | 0" } else { ")) | 0" };
+        let sum = if binary == BinaryOp::Add && self.operand(value).is_text() {
+            format!("{RUNTIME}.num(")
+        } else {
+            "(".to_owned()
+        };
         self.edits.replace(
             Span::new(op_span.start, value.span.start),
-            format!("= ({name} {} {open}", binary.as_str()),
+            format!("= {sum}{name} {} {open}", binary.as_str()),
         );
         self.edits.close(value.span.end, close, self.depth);
     }
@@ -991,16 +1047,45 @@ impl Lowerer<'_> {
         {
             return;
         }
-        let (open, close) = match (is_atomic(value), whole) {
+        // A string: `| 0` reads it as `Number()` does (`" 12 "` is 0, AS3
+        // stores 12), so it is read with `Runtime.num` first; a constant
+        // one is converted here.
+        let text = self.operand(value).is_text();
+        if text
+            && let Some(n) = constant_string(value).and_then(|s| api::string_to_number_folded(&s))
+        {
+            let v = number_text(f64::from(api::to_int32(n)));
+            let v = if v.starts_with('-') {
+                format!("({v})")
+            } else {
+                v
+            };
+            self.edits.replace(value.span, v);
+            return;
+        }
+        let (open, close) = match (is_atomic(value) || text, whole) {
             (true, false) => ("", " | 0"),
             (false, false) => ("(", ") | 0"),
             (true, true) => ("(", " | 0)"),
             (false, true) => ("((", ") | 0)"),
         };
-        self.edits.wrap(value.span, open, close, self.depth);
+        let open = if text {
+            format!("{open}{RUNTIME}.num(")
+        } else {
+            open.to_owned()
+        };
+        let close = if text {
+            format!("){close}")
+        } else {
+            close.to_owned()
+        };
+        self.edits.wrap(value.span, &open, &close, self.depth);
     }
 
     fn update(&mut self, e: &Expr, op: UpdateOp, prefix: bool, operand: &Expr, stmt: bool) {
+        if stmt && self.typed_update(e, op, operand) {
+            return;
+        }
         // The value of `v++` is the old value as a number in AS3, the old
         // value as it was in AS2 (Flash 8 and Rascal alike: `"5"` stays a
         // string).
@@ -1138,18 +1223,43 @@ impl Lowerer<'_> {
             self.edits.replace(e.span, s.is_empty().to_string());
             return;
         }
-        self.expr(operand);
+        self.expr_test(operand);
     }
 
-    fn binary(&mut self, e: &Expr, op: BinaryOp, left: &Expr, right: &Expr) {
+    fn binary(&mut self, e: &Expr, op: BinaryOp, left: &Expr, right: &Expr, ctx: Ctx) {
         match op {
             BinaryOp::Eq | BinaryOp::NotEq | BinaryOp::StrictEq | BinaryOp::StrictNotEq
                 if self.is_nan(left) || self.is_nan(right) =>
             {
                 self.nan_compare(e, op, left, right);
             }
-            BinaryOp::LtEq | BinaryOp::GtEq if !(self.never_nan(left) && self.never_nan(right)) => {
-                self.ordered_compare(e, op, left, right);
+            BinaryOp::Eq | BinaryOp::NotEq => self.equality(e, op, left, right),
+            BinaryOp::Lt | BinaryOp::Gt | BinaryOp::LtEq | BinaryOp::GtEq => {
+                self.relational(e, op, left, right, ctx);
+            }
+            BinaryOp::Add => self.plus(e, left, right),
+            BinaryOp::Sub | BinaryOp::Mul | BinaryOp::Div | BinaryOp::Mod => {
+                self.numeric_operand(left, false);
+                self.numeric_operand(right, false);
+            }
+            BinaryOp::Shl
+            | BinaryOp::Shr
+            | BinaryOp::BitAnd
+            | BinaryOp::BitOr
+            | BinaryOp::BitXor => {
+                self.numeric_operand(left, true);
+                self.numeric_operand(right, true);
+            }
+            // `a && b` gives one of its operands: in a test or a statement
+            // only their truth is used.
+            BinaryOp::And | BinaryOp::Or => {
+                let ctx = if ctx == Ctx::Value {
+                    Ctx::Value
+                } else {
+                    Ctx::Test
+                };
+                self.expr_in(left, ctx);
+                self.expr_in(right, ctx);
             }
             BinaryOp::Is => {
                 self.unsupported(e.span, "'is'", Tier::Two);
@@ -1201,8 +1311,8 @@ impl Lowerer<'_> {
     /// Rascal compile `a <= b` as `!(a > b)`, which is then true (Flash 8
     /// oracle: `NaN <= 1` traces true). `(a > b === false)` and
     /// `(a < b === false)` keep AS3's answer, with each side evaluated
-    /// once, in order.
-    fn ordered_compare(&mut self, e: &Expr, op: BinaryOp, left: &Expr, right: &Expr) {
+    /// once, in order. The caller lowers the operands.
+    pub(super) fn ordered_compare(&mut self, e: &Expr, op: BinaryOp, left: &Expr, right: &Expr) {
         let flipped = if op == BinaryOp::LtEq { ">" } else { "<" };
         if let Some(op_span) = self
             .token_after(left.span.end)
@@ -1213,8 +1323,6 @@ impl Lowerer<'_> {
             self.edits.replace(op_span, flipped);
             self.edits.close(e.span.end, " === false)", self.depth);
         }
-        self.expr(left);
-        self.expr(right);
     }
 
     /// Whether `e` is a number that is never NaN, in AS3 or in AS2: a

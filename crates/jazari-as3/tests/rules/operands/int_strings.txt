@@ -1,0 +1,27 @@
+# A string stored into an int, or passed to int(): `| 0` reads it as
+# Number() does (" 12 " is 0, "012" is 10, AS3 gives 12), so it is read
+# with Runtime.num first; a constant one is converted here. A sum that
+# may be a string is read the same way.
+--- as3 root 1
+var data = [" 12 "];
+var s:String = data[0];
+var i:int = s;
+var j:int = "012";
+var k:int = int(s) + int(" 7");
+i = s;
+i += s;
+i += "12 ";
+i -= s;
+j = ("1" + "2") + s;
+--- as2
+var data = [" 12 "];
+var s = jazari.as3.Runtime.str(data[0]);
+var i = jazari.as3.Runtime.num(s) | 0;
+var j = 12;
+var k = (((jazari.as3.Runtime.num(s)) | 0) + ((7) | 0)) | 0;
+i = jazari.as3.Runtime.num(s) | 0;
+i = jazari.as3.Runtime.num(jazari.as3.Runtime.plus(i, s)) | 0;
+i = jazari.as3.Runtime.num(i + "12 ") | 0;
+i = (i - jazari.as3.Runtime.num(s)) | 0;
+j = jazari.as3.Runtime.num(("1" + "2") + s) | 0;
+--- diagnostics

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<DOMSymbolItem itemID="6af2b7ae-0000000c" lastModified="1794291631" lastUniqueIdentifier="0" name="Dot" symbolType="movie clip" xmlns="http://ns.adobe.com/xfl/2008/">
+    <timeline>
+        <DOMTimeline currentFrame="0" name="Dot">
+            <layers>
+                <DOMLayer autoNamed="true" color="#4FFF4F" current="true" heightMultiplier="1" isSelected="true" locked="false" name="Layer 1" open="true" outline="false" useOutlineView="false" visible="true">
+                    <frames>
+                        <DOMFrame acceleration="0" duration="1" index="0" keyMode="1536" motionTweenRotate="auto" motionTweenRotateTimes="0" useSingleEaseCurve="true">
+                            <elements>
+                                <DOMShape selected="false">
+                                    <matrix>
+                                        <Matrix a="1" b="0" c="0" d="1" tx="0" ty="0"/>
+                                    </matrix>
+                                    <fills>
+                                        <FillStyle index="1">
+                                            <SolidColor alpha="1" color="#CC3333"/>
+                                        </FillStyle>
+                                        <FillStyle index="2">
+                                            <SolidColor alpha="1" color="#000000"/>
+                                        </FillStyle>
+                                    </fills>
+                                    <edges>
+                                        <Edge edges="!100 -30|100 30" fillStyle0="1" fillStyle1="2" strokeStyle="0"/>
+                                        <Edge edges="!100 30|0 30" fillStyle0="1" fillStyle1="2" strokeStyle="0"/>
+                                        <Edge edges="!0 30|0 -30" fillStyle0="1" fillStyle1="2" strokeStyle="0"/>
+                                        <Edge edges="!0 -30|100 -30" fillStyle0="1" fillStyle1="2" strokeStyle="0"/>
+                                        <Edge edges="!85 -85[120 -50 120 0" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!120 0[120 50 85 85" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!85 85[50 120 0 120" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!0 120[-50 120 -85 85" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!-85 85[-120 50 -120 0" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!-120 0[-120 -50 -85 -85" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!-85 -85[-50 -120 0 -120" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                        <Edge edges="!0 -120[50 -120 85 -85" fillStyle0="0" fillStyle1="1" strokeStyle="0"/>
+                                    </edges>
+                                </DOMShape>
+                            </elements>
+                        </DOMFrame>
+                    </frames>
+                </DOMLayer>
+            </layers>
+        </DOMTimeline>
+    </timeline>
+</DOMSymbolItem>

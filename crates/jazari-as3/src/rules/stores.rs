@@ -12,6 +12,7 @@ use crate::Span;
 use crate::api::{self, Global, RUNTIME};
 use crate::ast::*;
 
+use super::operands::{CompoundPlan, Operand};
 use super::{
     Lowerer, Res, as2_string, binds_at_least, constant_string, literal_number, literal_string,
     unparen,
@@ -56,19 +57,24 @@ impl Lowerer<'_> {
             self.edits.replace(value.span, text);
             return;
         }
-        self.expr(value);
+        if kind == Coerce::Boolean {
+            // Only its truth is stored.
+            self.expr_test(value);
+        } else {
+            self.expr(value);
+        }
         self.convert(kind, value);
     }
 
-    /// The compound store `op` of `value` (lowered already) to the variable
-    /// `name` (its AS2 name, the target ending at `target_end`) of type
-    /// `kind`. Only a result that may not be of the type is converted:
-    /// `n += v` for a Number when `v` may be no number, any other operator
-    /// but `+=` for a String (`s + v` is a string whenever `s` is one; with
-    /// `s` null, `+` itself differs between AS3 and AS2), any operator for
-    /// a Boolean. The other operators give a Number a number, but convert
-    /// their operands as AS2 does (`n -= ""` is NaN, `n` in AS3), which
-    /// converting the result cannot mend (section 9.4). `=` is
+    /// The compound store `op` of `value` (lowered already, with its
+    /// operand conversions) to the variable `name` (its AS2 name, the
+    /// target ending at `target_end`) of type `kind`, written as `plan`
+    /// says ([`operands`](super::operands): `Runtime.plus` for a sum that
+    /// may hold null, `Runtime.num` for a String variable read by another
+    /// operator). Only a result that may not be of the type is converted:
+    /// `n += v` for a Number when `v` may be no number (`null` became 0),
+    /// any other operator but `+=` for a String (`s + v` is a string
+    /// whenever `s` is one), any operator for a Boolean. `=` is
     /// [`coerced_store`](Self::coerced_store)'s; `&&=`, `||=` and `>>>=`
     /// are reported elsewhere.
     pub(super) fn coerced_compound(
@@ -78,7 +84,17 @@ impl Lowerer<'_> {
         name: &str,
         target_end: usize,
         value: &Expr,
+        plan: CompoundPlan,
     ) {
+        if plan.plus {
+            let open = match kind {
+                Coerce::Number => format!("{RUNTIME}.num("),
+                Coerce::String => format!("{RUNTIME}.str("),
+                Coerce::Boolean => "!!(".to_owned(),
+            };
+            self.compound_plus(name, target_end, value, &open, ")");
+            return;
+        }
         let binary = match op {
             AssignOp::Add => BinaryOp::Add,
             AssignOp::Sub => BinaryOp::Sub,
@@ -93,7 +109,11 @@ impl Lowerer<'_> {
             AssignOp::Assign | AssignOp::UShr | AssignOp::And | AssignOp::Or => return,
         };
         let call = match kind {
-            Coerce::Number if binary == BinaryOp::Add && !self.is_number(value) => {
+            Coerce::Number
+                if binary == BinaryOp::Add
+                    && !self.is_number(value)
+                    && self.operand(value) != Operand::Null =>
+            {
                 format!("{RUNTIME}.num(")
             }
             Coerce::String if binary != BinaryOp::Add => format!("{RUNTIME}.str("),
@@ -109,9 +129,14 @@ impl Lowerer<'_> {
         };
         let inner = binds_at_least(value, binary.precedence() + 1);
         let (open, close) = if inner { ("", ")") } else { ("(", "))") };
+        let target = if plan.num_target {
+            format!("{RUNTIME}.num({name})")
+        } else {
+            name.to_owned()
+        };
         self.edits.replace(
             Span::new(op_span.start, value.span.start),
-            format!("= {call}{name} {} {open}", binary.as_str()),
+            format!("= {call}{target} {} {open}", binary.as_str()),
         );
         self.edits.close(value.span.end, close, self.depth);
     }
@@ -205,9 +230,10 @@ impl Lowerer<'_> {
     }
 
     /// Whether `e` is certainly a string (or null, which AS3 stores into a
-    /// String as it is). A name declared `String` counts, also inside `+`,
-    /// although it may hold null: `s + 1` is then NaN in AS2 (`"1"` in
-    /// AS3), which converting the sum would not mend (section 9.4).
+    /// String as it is). A name declared `String` counts. A sum counts
+    /// when one side is a string that is never null: with a `String`
+    /// variable or `null` and no such string, AS3's `+` may add numbers
+    /// (`s + 1` is 1 when `s` is null, stored as `"1"`).
     fn is_string(&self, e: &Expr) -> bool {
         match &e.kind {
             ExprKind::String(_) | ExprKind::Null => true,
@@ -225,7 +251,7 @@ impl Lowerer<'_> {
                 op: BinaryOp::Add,
                 left,
                 right,
-            } => self.is_string(left) || self.is_string(right),
+            } => self.operand(left) == Operand::Text || self.operand(right) == Operand::Text,
             ExprKind::Conditional {
                 then, otherwise, ..
             } => self.is_string(then) && self.is_string(otherwise),
@@ -234,8 +260,8 @@ impl Lowerer<'_> {
         }
     }
 
-    /// Whether `e` is certainly a Boolean in AS3.
-    fn is_boolean(&self, e: &Expr) -> bool {
+    /// Whether `e` is certainly a Boolean in AS3 (and in the lowered AS2).
+    pub(super) fn is_boolean(&self, e: &Expr) -> bool {
         match &e.kind {
             ExprKind::Bool(_) => true,
             ExprKind::Paren(inner)
@@ -246,9 +272,10 @@ impl Lowerer<'_> {
             } => self.is_boolean(inner),
             ExprKind::Unary { op, .. } => matches!(op, UnaryOp::Not | UnaryOp::Delete),
             ExprKind::Binary { op, left, right } => match op {
-                // `<` and `>` give undefined when a side is NaN; `<=` and
-                // `>=` are lowered to give false then.
-                BinaryOp::Lt | BinaryOp::Gt => self.never_nan(left) && self.never_nan(right),
+                // `<` and `>` give undefined when a side is NaN (unless the
+                // runtime compares them); `<=` and `>=` are lowered to give
+                // false then.
+                BinaryOp::Lt | BinaryOp::Gt => self.compare_is_boolean(left, right),
                 BinaryOp::LtEq
                 | BinaryOp::GtEq
                 | BinaryOp::Instanceof
@@ -274,7 +301,7 @@ impl Lowerer<'_> {
 
     /// The conversion type a name is declared with, as a variable or
     /// parameter.
-    fn declared(&self, name: &str) -> Option<Coerce> {
+    pub(super) fn declared(&self, name: &str) -> Option<Coerce> {
         match self.resolve(name) {
             Res::Local(local) if !local.function => Coerce::of(local.ty.as_deref()),
             Res::Timeline(d) => match &d.kind {
@@ -288,7 +315,7 @@ impl Lowerer<'_> {
 
 /// An AS2 literal for a number (`NaN`, `Infinity` and `-Infinity` are the
 /// globals of those names).
-fn number_literal(n: f64) -> String {
+pub(super) fn number_literal(n: f64) -> String {
     if n.is_nan() {
         "NaN".to_owned()
     } else if n.is_infinite() {

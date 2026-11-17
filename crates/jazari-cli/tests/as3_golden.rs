@@ -127,6 +127,18 @@ const TABLE: &[Row] = &[
         gaps: &[],
     },
     Row {
+        name: "operands",
+        frames: 2,
+        not_published: 0,
+        gaps: &[Gap {
+            line: 11,
+            now: Some("left true NaN false"),
+            why: "left as they are (section 9.4 of the design note): NaN == NaN between two \
+                  Number variables is true in AS2 (numbers are never converted), and an \
+                  untyped \"\" reads as NaN, not 0",
+        }],
+    },
+    Row {
         name: "unsupported",
         frames: 3,
         not_published: 2,

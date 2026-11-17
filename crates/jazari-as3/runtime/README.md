@@ -18,6 +18,9 @@ when a script uses it.
 | `rootFrame(f, start)` | a computed goto frame that may be a string, for `_root.gotoAnd…(f)` | `start + f` for a number or a string of decimal digits (sign and white space allowed, as AS3 reads it), the string itself (a label) otherwise |
 | `num(v)` | a value stored into a `Number` variable or parameter that may be no number | AS3's ToNumber: a string read as AS3 reads it (white space around it, no octal, `0x` with a sign, `Infinity`; blank is 0), null 0, undefined NaN, an object's `valueOf()` or else its `toString()` |
 | `str(v)` | a value stored into a `String` variable or parameter that may be no string | null and undefined give null, anything else `String(v)` (numbers with AS2's 15 significant digits) |
+| `plus(a, b)` | `a + b` with a `String` variable or `null` on one side and no string that is never null on the other (`add` is an AS2 keyword) | AS3's `+`: a string on either side (after `valueOf()`, or `toString()` when that gives no primitive; a `Date` gives its `toString()`) joins them, anything else adds them as `num` reads them (null is 0) |
+| `equals(a, b)` | `a == b` (`!equals` for `!=`) of a `String` variable with a number or a boolean | AS3's `==`: null equals undefined and nothing else, a string next to a number is read as `num` reads it, a boolean as 0 or 1, an object as its primitive, NaN equals nothing |
+| `less(a, b)`, `greater(a, b)`, `lessEq(a, b)`, `greaterEq(a, b)` | `<`, `>`, `<=`, `>=` of two strings one of which may be `""` or null (`lt`, `gt`, `le` and `ge` are AS2 keywords) | AS3's comparison: two strings compared code unit by code unit (Flash Player 8 sorts `""` after every other string), anything else as numbers read by `num`; false when a side reads as NaN |
 | `dispatch(obj, type)` | `obj.dispatchEvent(new MouseEvent(type))` (tier 2) | runs `obj`'s listeners of one type; also the body of every slot |
 
 `owner` is the registering timeline (`this` of the frame script), `key` the
@@ -66,6 +69,11 @@ functions (marked with `__jzSlot`), and a clip's `useHandCursor` and
   no mouse listener shows no hand (AS2 shows it only on clips with handlers).
 - `evt` has no methods (`stopPropagation`, `toString`); `target` is the
   listening object, not the innermost child.
+- `plus` writes numbers in a joined string as AS2 does (15 significant
+  digits). The operators' helpers read a movie clip's primitive through
+  AVM1's `valueOf` and `toString` (a path such as `_level0.mc`), where AS3
+  gives `[object MovieClip]`; an object whose `valueOf` and `toString`
+  both give objects compares unequal and unordered (AS3 throws).
 - `num` sums up to 15 digits exactly and scales them once by
   `Math.pow(10, k)`, as AS3 does with C's `pow`; with more digits AS3
   counts exactly and `num` may differ in the last bit. Beyond 10^22 the
@@ -83,7 +91,10 @@ function declared inside a block, no `Boolean(x)`, no `new X().m()`, no
 `int(<literal>)`; the slot functions capture no variables; static members
 have no initialisers (Rascal accepts constants only). A digit test is
 written `c > 47 && c < 58`: AVM1 compiles `c >= 48` as `!(c < 48)`, which
-is true for NaN, and `charCodeAt` past the end of a string is NaN.
+is true for NaN, and `charCodeAt` past the end of a string is NaN. Two
+strings are ordered by their code units, never by AVM1's `<`, which in
+Flash Player 8 sorts `""` after every other string (fixture
+`rt-operands`).
 
 ## Evidence
 

@@ -142,6 +142,10 @@ struct Worst {
     filter_frames: usize,
     /// Frame (1-based) of the worst linear difference.
     at: usize,
+    /// Frames whose a..d differ.
+    linear_frames: usize,
+    /// Frames whose tx/ty differ.
+    translate_frames: usize,
 }
 
 fn cx(c: &ColorTransform) -> [i64; 8] {
@@ -211,9 +215,11 @@ fn compare(
                 w.linear = lin;
                 w.at = f + 1;
             }
+            w.linear_frames += usize::from(lin > 0);
             let tr = i64::from((a.matrix.tx.get() - b.matrix.tx.get()).abs())
                 .max(i64::from((a.matrix.ty.get() - b.matrix.ty.get()).abs()));
             w.translate = w.translate.max(tr);
+            w.translate_frames += usize::from(tr > 0);
             let col = cx(&a.cxform)
                 .iter()
                 .zip(cx(&b.cxform))
@@ -238,11 +244,49 @@ fn compare(
     let out: Vec<(String, Worst)> = layers.into_iter().zip(worst).collect();
     for (layer, w) in &out {
         eprintln!(
-            "{name}/{layer}: worst a..d {} (frame {}), tx/ty {} twips, colour {}, filter frames {}",
-            w.linear, w.at, w.translate, w.color, w.filter_frames
+            "{name}/{layer}: worst a..d {} (frame {}, {} frames off), tx/ty {} twips ({} frames \
+             off), colour {}, filter frames {}",
+            w.linear,
+            w.at,
+            w.linear_frames,
+            w.translate,
+            w.translate_frames,
+            w.color,
+            w.filter_frames
         );
     }
+    let (lin, tr) = frames_off(&out);
+    eprintln!("{name}: {lin} frames with a..d off, {tr} with tx/ty off");
     out
+}
+
+/// The frames, summed over the layers, whose a..d and whose tx/ty differ
+/// from Flash 8's.
+fn frames_off(results: &[(String, Worst)]) -> (usize, usize) {
+    results.iter().fold((0, 0), |(l, t), (_, w)| {
+        (l + w.linear_frames, t + w.translate_frames)
+    })
+}
+
+/// Asserts a layer's worst a..d, its frames with a..d off, its worst tx/ty
+/// and its frames with tx/ty off, exactly: a known regression, pinned so
+/// that any change to it, better or worse, shows.
+fn pinned(
+    name: &str,
+    results: &[(String, Worst)],
+    layer: &str,
+    expected: (i64, usize, i64, usize),
+) {
+    let w = &results
+        .iter()
+        .find(|(l, _)| l == layer)
+        .unwrap_or_else(|| panic!("{name}: no layer {layer}"))
+        .1;
+    assert_eq!(
+        (w.linear, w.linear_frames, w.translate, w.translate_frames),
+        expected,
+        "{name}/{layer}: (worst a..d, frames off, worst tx/ty, frames off), pinned"
+    );
 }
 
 /// Asserts per-layer bounds: `(layer, linear, translate)`; every layer not
@@ -290,18 +334,16 @@ fn smoke_fixture_matches_flash_8() {
 /// Rotation, scale, skew, mirroring, rotate modes and "scale" off. The
 /// probe set its matrices through JSFL, which truncates them to 16.16 and
 /// left the transformation point where it was on the stage (so it is off
-/// the registration point at the end keyframes). Exact: `r42_48` (a
-/// turned start keyframe), the axis-aligned layers and the eased, scaled
-/// and multi-turn ones. The rest keep the residuals documented in
-/// `src/tween/matrix.rs`: a frame next to a sine table entry can land on
-/// its other side for a turned keyframe (about 200/65536 at scale 1, up to
-/// 340 at larger scales), the scale Flash 8 takes for a truncated 6°
-/// keyframe (`r0_6`, `r84_90`: 1/65536 on most frames, 7/65536 where that
-/// moves an angle across a table entry) and the 16.16 undo of a turned
-/// start keyframe (`r10_100`, `r170_m170`, `ccw_long`: 1-2/65536).
-/// Translations are within 1 twip (2 on `r10_100` and `skew_xy`). Two of
-/// them are worse than with the rule before the fixed-point products, and
-/// are pinned below as known regressions.
+/// the registration point at the end keyframes). Exact: every layer whose
+/// keyframes are plain turns (`r0_6`, `r42_48`, `r84_90`, `r10_100`,
+/// `r170_m170`, `ccw_long`: the lengths and angles of `decompose`, the
+/// undo of `undo`), the axis-aligned layers and the eased, scaled and
+/// multi-turn ones. The skewed, anisotropic and "scale off" layers keep the
+/// residual documented in `src/tween/matrix.rs`: Flash 8's arctangent is a
+/// few 1/65536 degree off the exact one, so a frame next to a sine table
+/// entry can land on its other side (about 200/65536 at scale 1, up to 321
+/// at larger scales), translations within 1 twip. One of them is worse than
+/// with the rule before the 16.16 angles, pinned below.
 #[test]
 fn matrices_probe_matches_flash_8() {
     let (doc, ours, flash) = load(&probes_dir().join("matrices"));
@@ -310,46 +352,321 @@ fn matrices_probe_matches_flash_8() {
         "matrices",
         &r,
         &[
-            ("r0_6", 7, 1),
-            ("r84_90", 7, 1),
-            ("r10_100", 2, 2),
             ("skew_x", 199, 1),
             ("skew_y", 199, 1),
-            ("skew_xy", 285, 2),
-            ("no_scale", 316, 1),
-            ("aniso", 340, 1),
-            ("ccw_long", 190, 1),
-            ("r170_m170", 2, 1),
+            ("skew_xy", 272, 1),
+            ("no_scale", 321, 1),
+            ("aniso", 314, 1),
         ],
     );
-    // Known regressions, pinned (not bounds): the rule of e8586bc put
-    // `r0_6` exactly and `r10_100` within 1 twip; the fixed-point products
-    // move them by 1 more twip (from the scale near 1 and the undo rounding
-    // that the rule does not reproduce), while no other layer's translation
-    // got worse (`no_scale`'s a..d did, 299 to 316/65536, within the bound
-    // it had). A change of either value, better or worse, must update this
-    // pin and the residuals in `src/tween/matrix.rs` and the MANIFEST.
-    for (layer, before, pinned) in [("r0_6", 0, 1), ("r10_100", 1, 2)] {
-        let w = &r.iter().find(|(l, _)| l == layer).expect("probe layer").1;
-        assert_eq!(
-            w.translate, pinned,
-            "matrices/{layer}: tx/ty {} twips ({before} before the fixed-point rule, {pinned} \
-             pinned)",
-            w.translate
-        );
-    }
+    // A known regression, pinned (not a bound): with angles in 1/65536
+    // degree, `no_scale` (1.5 at 30° -> 0.5 at 120°, "scale" off) lands on
+    // the wrong side of a table entry on 4 frames instead of 2 (frames 22
+    // and 73 are new, 232 and 321/65536; frames 44 and 95 stay at 285 and
+    // 316) and frame 20 is 2/65536 and 1 twip off (5 frames off, 2 before),
+    // while the probe's frames with a..d off fell from 624 to 46 and those
+    // with tx/ty off from 126 to 16 (`skew_xy` 78 -> 15, `aniso` 58 -> 6).
+    // A change of this value, better or worse, must update this pin and the
+    // residuals in `src/tween/matrix.rs` and the MANIFEST.
+    let w = &r
+        .iter()
+        .find(|(l, _)| l == "no_scale")
+        .expect("probe layer")
+        .1;
+    assert_eq!(
+        w.linear, 321,
+        "matrices/no_scale: a..d {} (316 before the 16.16 angles, 321 pinned)",
+        w.linear
+    );
 }
 
 /// The transformation point moves in a straight line and the fixed-point
 /// products put the clip where Flash 8 does to the twip, rotated, scaled,
-/// eased or about a corner. `tp_corner_cw` ends turned 45° and scaled 1.5,
-/// a keyframe whose angle Flash 8 decomposes slightly differently (one
-/// frame across a table entry, 97/65536) and translations within 1 twip.
+/// eased or about a corner: exact, `tp_corner_cw` (turned 45° and scaled
+/// 1.5, a y axis one unit off the diagonal) included (97/65536 on one frame
+/// and 1/65536 elsewhere before the keyframe lengths and angles were taken
+/// Flash 8's way).
 #[test]
 fn tpoint_probe_matches_flash_8() {
     let (doc, ours, flash) = load(&probes_dir().join("tpoint"));
     let r = compare("tpoint", &doc, &ours, &flash);
-    check("tpoint", &r, &[("tp_corner_cw", 97, 1)]);
+    check("tpoint", &r, &[]);
+}
+
+/// How Flash 8 takes a keyframe's lengths and angles from its matrix
+/// (MANIFEST, tween-probes/decompose): identity start keyframes, so the
+/// in-betweens show the end keyframe's own decomposition. Exact but where
+/// the residual arctangent puts a frame on the other side of a table entry
+/// (`d30`, `d40t`, `d40r`, `d2x30`: 30° and 40° turns over 60 frames land
+/// on an entry every frame or every third frame) or is a few units off
+/// (`d42t`, `d42r`, `dgen2`: 1/65536).
+///
+/// A known regression, pinned: `d30` ends on the truncated 30° vector
+/// (56755, 32768), 50 under a table entry, which Flash 8 takes from that
+/// entry down and the length table does not (65535 against 65536,
+/// `src/tween/matrix.rs`): a..d off on 32 frames instead of 7 (worst 196
+/// both) and 1 twip on one frame. The near-entry window of 128 that gave it
+/// lost on the held-out probes (all the tween probes: 1880 frames with a..d
+/// off against 1596).
+#[test]
+fn decompose_probe_matches_flash_8() {
+    let (doc, ours, flash) = load(&probes_dir().join("decompose"));
+    let r = compare("decompose", &doc, &ours, &flash);
+    check(
+        "decompose",
+        &r,
+        &[
+            ("d30", 196, 1),
+            ("d40t", 199, 1),
+            ("d40r", 209, 1),
+            ("d42t", 1, 0),
+            ("d42r", 1, 0),
+            ("d2x30", 369, 1),
+            ("dgen2", 1, 1),
+        ],
+    );
+    pinned("decompose", &r, "d30", (196, 32, 1, 1));
+    assert_eq!(
+        frames_off(&r),
+        (51, 9),
+        "decompose: frames off (a..d, tx/ty)"
+    );
+}
+
+/// How Flash 8 undoes a start keyframe (MANIFEST, tween-probes/undo): turns
+/// set with `element.matrix` and made with `rotateSelection`, rounded
+/// turns, axis-aligned scales, scaled, skewed and mirrored keyframes, each
+/// tweened back to the identity. Exact but the arctangent residual on the
+/// layers whose turn lands on table entries (`ut30`, `ur30`, `ut37`,
+/// `ut240`, `ur240`, `uc*` at 30° and 50°) and a few units elsewhere.
+///
+/// A known regression, pinned: `ut240` starts on the same truncated vector
+/// as `decompose` `d30` (cos and sin of 240° set raw), so its undo and
+/// lengths are one unit off: a..d off on 29 frames instead of 1 (worst 24,
+/// 23 before) and 1 twip on 4 frames. `ur240`, turned by `rotateSelection`,
+/// is unchanged.
+#[test]
+fn undo_probe_matches_flash_8() {
+    let (doc, ours, flash) = load(&probes_dir().join("undo"));
+    let r = compare("undo", &doc, &ours, &flash);
+    check(
+        "undo",
+        &r,
+        &[
+            ("ut30", 197, 1),
+            ("ut37", 191, 1),
+            ("ut42", 1, 0),
+            ("ut150", 1, 1),
+            ("ut240", 24, 1),
+            ("ur30", 196, 2),
+            ("ur37", 1, 1),
+            ("ur150", 1, 1),
+            ("ur240", 199, 1),
+            ("uc15_30", 277, 1),
+            ("uc08_50", 152, 2),
+            ("uc_sk30_10", 198, 1),
+            ("uc_sel15_30", 278, 1),
+        ],
+    );
+    pinned("undo", &r, "ut240", (24, 29, 1, 4));
+    assert_eq!(frames_off(&r), (71, 26), "undo: frames off (a..d, tx/ty)");
+}
+
+/// Held out (MANIFEST, tween-probes/heldout): random start and end
+/// keyframes, pure turns, anisotropic and skewed ones, identity starts and
+/// ends, and end axes `(65536, 1024·i − k)` next to a table entry. No rule
+/// of `src/tween/matrix.rs` was fitted on it before it was built (the
+/// length table's near-entry window was afterwards); it scores them. The
+/// bounds are the measured worsts and the frames off are pinned, so a
+/// change of the rules shows here, better or worse. Within 173/65536
+/// (`kb1`; 4 elsewhere) and 2 twips. `kb6`, a skewed keyframe turning
+/// about 176°, was off on every in-between (131371/65536) before each
+/// axis turned its own way.
+#[test]
+fn heldout_probe_scores_the_rules() {
+    let (doc, ours, flash) = load(&probes_dir().join("heldout"));
+    let r = compare("heldout", &doc, &ours, &flash);
+    check(
+        "heldout",
+        &r,
+        &[
+            ("ra3", 4, 1),
+            ("ra4", 2, 1),
+            ("ra5", 4, 1),
+            ("ra7", 2, 1),
+            ("ra9", 1, 0),
+            ("ra12", 1, 1),
+            ("kb0", 3, 1),
+            ("kb1", 173, 1),
+            ("kb2", 2, 1),
+            ("kb3", 3, 0),
+            ("kb4", 3, 1),
+            ("kb5", 2, 1),
+            ("kb7", 2, 1),
+            ("kb8", 3, 2),
+            ("kb9", 3, 1),
+            ("kb12", 2, 2),
+            ("kb13", 3, 2),
+            ("ia0", 2, 2),
+            ("ia2", 1, 1),
+            ("ia3", 1, 2),
+            ("ui1", 3, 1),
+            ("ui2", 2, 1),
+            ("ui4", 4, 2),
+            ("ne0", 1, 0),
+            ("ne1", 1, 2),
+            ("ne2", 2, 1),
+            ("ne6", 1, 0),
+            ("ne7", 1, 2),
+            ("ne8", 1, 2),
+            ("ne10", 1, 1),
+            ("ne13", 2, 1),
+        ],
+    );
+    assert_eq!(
+        frames_off(&r),
+        (649, 242),
+        "heldout: frames off (a..d, tx/ty)"
+    );
+}
+
+/// The second held-out probe (MANIFEST, tween-probes/heldout2): mirrored
+/// and scaled axis-aligned start keyframes, end axes just under a table
+/// entry, skewed keyframes turning about 180°. The length table's
+/// near-entry window was fitted on its `nf*` layers. Within 2/65536 and 1
+/// twip; the mirrored start keyframes tweened to the identity (`ax3`,
+/// `ax7`, `ax11`) and the skewed keyframes turning 180° ± 8° (`sk*`) were
+/// off on every in-between (up to 223700/65536) before each axis turned
+/// its own way.
+#[test]
+fn heldout2_probe_scores_the_rules() {
+    let (doc, ours, flash) = load(&probes_dir().join("heldout2"));
+    let r = compare("heldout2", &doc, &ours, &flash);
+    check(
+        "heldout2",
+        &r,
+        &[
+            ("ax2", 2, 1),
+            ("ax10", 2, 1),
+            ("nf5", 2, 1),
+            ("nf8", 1, 1),
+            ("nf13", 1, 1),
+            ("nf14", 2, 0),
+            ("nf15", 1, 1),
+            ("sk0", 2, 1),
+            ("sk3", 2, 1),
+        ],
+    );
+    assert_eq!(
+        frames_off(&r),
+        (183, 59),
+        "heldout2: frames off (a..d, tx/ty)"
+    );
+}
+
+/// The third held-out probe (MANIFEST, tween-probes/heldout3), built after
+/// the near-entry window was fitted, to choose it: random turns with two
+/// scales, end axes 1 to 60 under a table entry with any larger component,
+/// random starts tweened to the identity, random pure turns. Within
+/// 3/65536 and 2 twips; a window of 128 left 512 frames with a..d off and
+/// 208 with tx/ty off where this rule leaves the pinned 417 and 149.
+#[test]
+fn heldout3_probe_scores_the_rules() {
+    let (doc, ours, flash) = load(&probes_dir().join("heldout3"));
+    let r = compare("heldout3", &doc, &ours, &flash);
+    check(
+        "heldout3",
+        &r,
+        &[
+            ("la1", 2, 1),
+            ("la2", 1, 0),
+            ("la7", 1, 1),
+            ("la9", 1, 1),
+            ("la13", 1, 2),
+            ("la14", 1, 0),
+            ("la15", 1, 1),
+            ("la18", 1, 0),
+            ("la19", 1, 1),
+            ("nm2", 2, 1),
+            ("nm5", 2, 1),
+            ("nm6", 2, 0),
+            ("nm7", 1, 1),
+            ("nm8", 1, 1),
+            ("nm9", 1, 0),
+            ("nm11", 1, 1),
+            ("nm12", 1, 1),
+            ("nm13", 1, 2),
+            ("nm15", 1, 0),
+            ("ui7", 2, 1),
+            ("ra5", 3, 1),
+            ("ra7", 2, 2),
+        ],
+    );
+    assert_eq!(
+        frames_off(&r),
+        (417, 149),
+        "heldout3: frames off (a..d, tx/ty)"
+    );
+}
+
+/// How each axis turns (MANIFEST, tween-probes/halfturns): exact half
+/// turns in auto, CW and CCW modes, mirrored start and end keyframes,
+/// skewed keyframes turning 180° ± 8° with a skew change of ±12°, a 20°
+/// turn with a skew change of ±170°, and CW and CCW tweens whose y axis
+/// turns a few degrees against the x axis. Exact but the arctangent
+/// residual of `src/tween/matrix.rs` (about 200/65536 where a frame lands
+/// next to a sine table entry: `msx_s_a`, `mb_a`, `sa1p`, `sa4p`, `kzp`)
+/// and a few units on the skewed CW/CCW layers. With the y axis turned by
+/// the x axis's turn plus the skew change, 20 of the 43 layers were off on
+/// every in-between (1327 frames with a..d off, 778 with tx/ty off).
+#[test]
+fn halfturns_probe_matches_flash_8() {
+    let (doc, ours, flash) = load(&probes_dir().join("halfturns"));
+    let r = compare("halfturns", &doc, &ours, &flash);
+    check(
+        "halfturns",
+        &r,
+        &[
+            ("msx_s_a", 179, 1),
+            ("mb_a", 196, 0),
+            ("sa1p", 196, 1),
+            ("sa3p", 3, 1),
+            ("sa4p", 223, 0),
+            ("sc1pcw", 2, 1),
+            ("sc1pccw", 1, 1),
+            ("sc1ncw", 2, 2),
+            ("sc1nccw", 2, 1),
+            ("kzp", 203, 1),
+        ],
+    );
+    assert_eq!(
+        frames_off(&r),
+        (179, 47),
+        "halfturns: frames off (a..d, tx/ty)"
+    );
+}
+
+/// Translations that land on or next to a half twip (MANIFEST,
+/// tween-probes/halves): Flash 8 rounds some of them the other way, the
+/// same frames with and without a guide that Flash ignores (a residual of
+/// `src/tween/matrix.rs`), 1 twip at most. Exact: the moves of 1 and 3
+/// twips over 2 frames and the eased-in one; along a straight guide all
+/// but three of the guided moves.
+#[test]
+fn halves_probe_matches_flash_8() {
+    let (doc, ours, flash) = load(&probes_dir().join("halves"));
+    let r = compare("halves", &doc, &ours, &flash);
+    let moves = [
+        "y500m", "y500", "x500m", "x500", "diag", "s15", "e5", "n10_5", "n10_25", "n6_3", "n12_6",
+        "n40_20", "n40_60", "ease",
+    ];
+    let names: Vec<String> = ["p_", "g_"]
+        .iter()
+        .flat_map(|p| moves.iter().map(move |m| format!("{p}{m}")))
+        .chain(["f_x500", "f_diag", "f_s15"].map(String::from))
+        .collect();
+    let bounds: Vec<(&str, i64, i64)> = names.iter().map(|n| (n.as_str(), 0, 1)).collect();
+    check("halves", &r, &bounds);
 }
 
 /// Classic ease at ±30/±70/±100 on moves, ±50/±100 on scales, ease 60 on
