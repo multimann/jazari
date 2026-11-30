@@ -285,7 +285,7 @@ impl Spec {
             }
         }
         doc.scenes = scenes;
-        doc.library.symbols = symbols;
+        std::sync::Arc::make_mut(&mut doc.library).symbols = symbols;
         doc
     }
 }

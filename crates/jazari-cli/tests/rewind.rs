@@ -85,7 +85,7 @@ fn a_clip_placed_again_does_not_survive_a_rewind() {
         }],
         ..Document::default()
     };
-    doc.library.symbols.insert(
+    std::sync::Arc::make_mut(&mut doc.library).symbols.insert(
         "mc".into(),
         Symbol {
             name: "mc".into(),

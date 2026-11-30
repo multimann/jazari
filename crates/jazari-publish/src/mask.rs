@@ -445,7 +445,7 @@ mod tests {
 
     fn doc_with_clip() -> jazari_xfl::Document {
         let mut doc = jazari_xfl::Document::default();
-        doc.library.symbols.insert(
+        std::sync::Arc::make_mut(&mut doc.library).symbols.insert(
             "Clip".into(),
             Symbol {
                 name: "Clip".into(),
@@ -585,7 +585,7 @@ mod tests {
             graphic: Some(GraphicPlayback::default()),
             ..SymbolInstance::default()
         });
-        doc.library.symbols.insert(
+        std::sync::Arc::make_mut(&mut doc.library).symbols.insert(
             "G".into(),
             Symbol {
                 name: "G".into(),

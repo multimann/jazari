@@ -123,7 +123,7 @@ fn an_actionscript_2_document_gets_no_summary() {
 fn a_missing_linkage_class_is_located_at_its_symbol() {
     let mut doc = scripted(2, &[BOTH]);
     let name = "ui/Ball";
-    doc.library.symbols.insert(
+    std::sync::Arc::make_mut(&mut doc.library).symbols.insert(
         name.to_owned(),
         Symbol {
             name: name.to_owned(),

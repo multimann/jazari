@@ -13,10 +13,14 @@ use jazari_as2::LineIndex;
 use jazari_as3::{Code, Lowered};
 use jazari_preview::{Descriptors, LogKind, LogLine, PreviewPlayer, RenderMode};
 use jazari_publish::{Diagnostic, Origin};
+use jazari_xfl::model::{LayerKind, Pt};
 
 use crate::dialogs::{DialogPurpose, Dialogs};
 use crate::doc::{DocLocation, OpenDoc, TimelineRef};
 use crate::dock::Tab;
+use crate::editing::Editor;
+use crate::editing::history::History;
+use crate::editing::script::DrawOp;
 use crate::jobs::{JobResult, Jobs, OpenedDoc, PublishOutcome, Purpose};
 use crate::library::{LibNode, build_tree};
 use crate::output::{Entry, Filter, Level, OutputLog, Source};
@@ -26,6 +30,12 @@ use crate::shaped::ShapedText;
 
 /// Fastest playback rate honoured, in frames per second.
 const MAX_FPS: f64 = 120.0;
+
+/// How long edits pause before their stage build starts ([`Workspace::edited`]).
+const BUILD_PAUSE: Duration = Duration::from_millis(300);
+
+/// The longest a stage build waits for edits to pause.
+const BUILD_WAIT: Duration = Duration::from_millis(1000);
 
 /// The renderer in use and what the Settings menu says about it.
 pub struct RenderInfo {
@@ -73,6 +83,31 @@ pub struct StageView {
     pub status: StageStatus,
     /// Zoom.
     pub zoom: Zoom,
+    /// The document revision of the stage build being made. Only one is
+    /// made at a time: edits made meanwhile are folded into the next one.
+    pub in_flight: Option<u64>,
+    /// The document revision the player shows.
+    pub shown: u64,
+    /// The size in physical pixels the Stage panel last showed the player
+    /// at. A new stage player is made at this size, so swapping it in needs
+    /// no resize (which would show an empty texture until its next render).
+    pub view_px: Option<(u32, u32)>,
+    /// A finished stage build of a revision, waiting for the drag on the
+    /// stage to end: making its player takes long enough on the UI thread
+    /// to drop pointer motion mid-stroke.
+    pub pending: Option<(PublishOutcome, u64)>,
+    /// When the stage build of the latest edits starts, while edits come
+    /// quickly (see [`Workspace::edited`]).
+    pub build_due: Option<Instant>,
+    /// When the first edit not yet asked for in a build was made.
+    build_since: Option<Instant>,
+    /// A zoom made by clicking (the Zoom tool) or Ctrl+wheel: the stage
+    /// point to keep under the given screen position once the new scale is
+    /// laid out.
+    pub zoom_anchor: Option<(Pt, egui::Pos2)>,
+    /// The diagnostics of the last stage build reported to Output, so an
+    /// unchanged list is not reported again after each edit.
+    reported: Option<Vec<Diagnostic>>,
 }
 
 /// Test Movie's state.
@@ -135,6 +170,8 @@ pub struct DevOptions {
     pub publish_to: Option<PathBuf>,
     /// The Actions panel's first view of ActionScript 3 scripts.
     pub actions_view: Option<CodeView>,
+    /// `--draw`: edits to make once the startup document is shown.
+    pub draw_ops: Vec<DrawOp>,
 }
 
 /// The application state shared by the panels.
@@ -151,6 +188,12 @@ pub struct Workspace {
     pub library: Vec<LibNode>,
     /// A document being opened.
     pub opening: Option<PathBuf>,
+    /// A new document being prepared (File › New).
+    pub creating: bool,
+    /// New documents made so far, for "Untitled-N".
+    untitled_count: u32,
+    /// The tools, the selection and the edit in progress.
+    pub editor: Editor,
     /// Counts open requests.
     generation: u64,
     /// The timeline the Timeline panel shows.
@@ -219,6 +262,9 @@ impl Workspace {
             doc: None,
             library: Vec::new(),
             opening: None,
+            creating: false,
+            untitled_count: 0,
+            editor: Editor::default(),
             generation: 0,
             view: TimelineRef::Scene(0),
             frame: 0,
@@ -233,6 +279,14 @@ impl Workspace {
                 player: None,
                 status: StageStatus::Empty,
                 zoom: Zoom::Fit,
+                in_flight: None,
+                shown: 0,
+                view_px: None,
+                pending: None,
+                build_due: None,
+                build_since: None,
+                zoom_anchor: None,
+                reported: None,
             },
             movie: MovieView {
                 player: None,
@@ -264,7 +318,12 @@ impl Workspace {
 
     /// Whether background work or a dialog is pending.
     pub fn busy(&self) -> bool {
-        self.jobs.busy() || self.dialogs.busy() || self.opening.is_some()
+        self.jobs.busy()
+            || self.dialogs.busy()
+            || self.opening.is_some()
+            || self.creating
+            || self.stage.build_due.is_some()
+            || self.stage.pending.is_some()
     }
 
     // ----- Documents ---------------------------------------------------
@@ -282,6 +341,20 @@ impl Workspace {
             self.stage.status = StageStatus::Building;
         }
         self.opening = Some(path);
+        self.creating = false;
+    }
+
+    /// File › New: prepares a blank document in the background; it
+    /// replaces the open one when ready.
+    pub fn new_document(&mut self) {
+        self.generation += 1;
+        self.jobs
+            .create(self.generation, jazari_xfl::model::Document::blank());
+        if self.doc.is_none() {
+            self.stage.status = StageStatus::Building;
+        }
+        self.opening = None;
+        self.creating = true;
     }
 
     /// Closes the document and both players.
@@ -299,8 +372,21 @@ impl Workspace {
         self.playback = None;
         self.stage.player = None;
         self.stage.status = StageStatus::Empty;
+        self.stage.in_flight = None;
+        self.stage.shown = 0;
+        self.stage.view_px = None;
+        self.stage.pending = None;
+        self.stage.build_due = None;
+        self.stage.build_since = None;
+        self.stage.zoom_anchor = None;
+        self.stage.reported = None;
         self.movie.player = None;
         self.movie.status = MovieStatus::Idle;
+        // The tool and the colours stay, as in Flash.
+        self.editor.gesture = None;
+        self.editor.selection = None;
+        self.editor.overlay.clear();
+        self.editor.cleared = 0;
     }
 
     /// A folder to start file dialogs in: the open document's.
@@ -308,6 +394,7 @@ impl Workspace {
         self.doc
             .as_ref()
             .map(|d| d.doc.source.base_dir.clone())
+            .filter(|dir| !dir.as_os_str().is_empty())
             .or_else(|| {
                 self.settings
                     .recent
@@ -345,9 +432,44 @@ impl Workspace {
             match purpose {
                 DialogPurpose::OpenFile | DialogPurpose::OpenFolder => self.open(path),
                 DialogPurpose::PublishTo => self.publish_to(path),
+                DialogPurpose::SaveAs => {
+                    self.save_to(&path);
+                }
             }
         }
+        self.start_due_build(Instant::now());
+        self.show_pending_stage();
         self.drain_player_logs();
+    }
+
+    /// Starts the stage build [`edited`](Self::edited) put off, once it is
+    /// due at `now`.
+    pub(crate) fn start_due_build(&mut self, now: Instant) {
+        if self.stage.build_due.is_some_and(|due| now >= due) {
+            self.stage.build_due = None;
+            self.stage.build_since = None;
+            self.request_stage_build();
+        }
+    }
+
+    /// Shows a stage build that waited for a drag on the stage to end.
+    fn show_pending_stage(&mut self) {
+        if self.stage.pending.is_none() {
+            return;
+        }
+        if self.dragging() {
+            // Look again soon: the frame that ends the drag may be the
+            // last one egui runs without this.
+            self.ctx.request_repaint_after(Duration::from_millis(100));
+        } else if let Some((outcome, rev)) = self.stage.pending.take() {
+            self.stage_built(outcome, rev);
+        }
+    }
+
+    /// Whether the user is drawing or dragging on the stage (a gesture, or
+    /// the primary button held down).
+    fn dragging(&self) -> bool {
+        self.editor.gesture.is_some() || self.ctx.input(|i| i.pointer.primary_down())
     }
 
     fn apply_job(&mut self, result: JobResult) {
@@ -362,11 +484,15 @@ impl Workspace {
                     return;
                 }
                 self.opening = None;
+                self.creating = false;
                 match outcome {
                     Ok(opened) => self.install(path, *opened, elapsed),
                     Err(message) => {
-                        let text =
-                            tr!("output.open_failed", path = path.display(), error = message);
+                        let shown = path.as_deref().map_or_else(
+                            || tr!("doc.untitled", n = self.untitled_count + 1),
+                            |p| p.display().to_string(),
+                        );
+                        let text = tr!("output.open_failed", path = shown, error = message);
                         self.log(Level::Error, Source::App, text.clone());
                         if self.doc.is_none() {
                             self.stage.status = StageStatus::Failed(text);
@@ -382,7 +508,9 @@ impl Workspace {
                 written,
                 elapsed,
             } => {
-                if generation != self.generation {
+                // Builds of the open document, even while another one is
+                // being opened (which may fail and leave this one open).
+                if self.doc.as_ref().map(|d| d.generation) != Some(generation) {
                     return;
                 }
                 self.published(purpose, outcome, written, elapsed);
@@ -390,8 +518,9 @@ impl Workspace {
         }
     }
 
-    /// Makes a freshly read document the open one.
-    fn install(&mut self, path: PathBuf, opened: OpenedDoc, elapsed: Duration) {
+    /// Makes a freshly read (or, with no `path`, new) document the open
+    /// one.
+    pub(crate) fn install(&mut self, path: Option<PathBuf>, opened: OpenedDoc, elapsed: Duration) {
         self.close();
         let OpenedDoc {
             doc,
@@ -401,8 +530,17 @@ impl Workspace {
             as3,
             stage,
         } = opened;
+        let untitled = if path.is_none() {
+            self.untitled_count += 1;
+            self.untitled_count
+        } else {
+            0
+        };
         let mut open = OpenDoc {
             path: path.clone(),
+            untitled,
+            history: History::default(),
+            rev: 0,
             doc,
             report,
             fonts,
@@ -412,16 +550,16 @@ impl Workspace {
             frame_map: Vec::new(),
             generation: self.generation,
         };
-        self.log(
-            Level::Info,
-            Source::App,
-            tr!(
+        let message = match &path {
+            Some(path) => tr!(
                 "output.opened",
                 path = path.display(),
                 ms = elapsed.as_millis(),
                 count = open.report.len()
             ),
-        );
+            None => tr!("output.created", name = open.display_name()),
+        };
+        self.log(Level::Info, Source::App, message);
         let warnings: Vec<Entry> = open
             .report
             .iter()
@@ -462,16 +600,27 @@ impl Workspace {
             }
         }
         self.library = build_tree(&open.doc);
-        // An absolute path with the platform's separators, so the same
-        // document is not listed twice under two spellings.
-        let absolute = std::path::absolute(&path).unwrap_or_else(|_| path.clone());
-        self.settings.add_recent(&absolute);
-        self.save_settings();
+        if let Some(path) = &path {
+            self.add_recent(path);
+        }
+        // Drawing goes to the top normal layer, which is shown selected, as
+        // in a new document.
+        self.selected_layer = open
+            .doc
+            .scenes
+            .first()
+            .and_then(|t| t.layers.iter().position(|l| l.kind == LayerKind::Normal));
         self.doc = Some(open);
-        self.stage_built(stage);
+        self.stage_built(stage, 0);
 
         if let Some(frame) = self.pending_frame.take() {
             self.go_to_startup_frame(frame);
+        }
+        // `--draw` first, so that `--test-movie` and `--publish-to` see
+        // its edits.
+        let ops = std::mem::take(&mut self.dev.draw_ops);
+        if !ops.is_empty() {
+            self.run_draw_ops(ops);
         }
         if std::mem::take(&mut self.dev.autostart_test) {
             self.test_movie();
@@ -481,12 +630,31 @@ impl Workspace {
         }
     }
 
-    /// Shows a stage build in the stage view, or why there is none.
-    fn stage_built(&mut self, outcome: PublishOutcome) {
-        self.report_diagnostics(&outcome, tr!("output.stage_build"));
+    /// Adds `path` to Open Recent and saves the settings.
+    pub fn add_recent(&mut self, path: &Path) {
+        // An absolute path with the platform's separators, so the same
+        // document is not listed twice under two spellings.
+        let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+        self.settings.add_recent(&absolute);
+        self.save_settings();
+    }
+
+    /// Shows a stage build of revision `rev` in the stage view, or why
+    /// there is none. A failed build leaves the player that was shown.
+    fn stage_built(&mut self, outcome: PublishOutcome, rev: u64) {
+        let diagnostics = match &outcome {
+            PublishOutcome::Finished(out) => Some(out.diagnostics.clone()),
+            PublishOutcome::Panicked(_) => None,
+        };
+        if diagnostics.is_none() || diagnostics != self.stage.reported {
+            self.report_diagnostics(&outcome, tr!("output.stage_build"));
+            self.stage.reported = diagnostics;
+        }
         if let Some(path) = self.dev.stage_swf.clone() {
             match std::fs::read(&path) {
-                Ok(swf) => self.start_stage_player(swf),
+                Ok(swf) => {
+                    self.start_stage_player(swf);
+                }
                 Err(e) => {
                     self.stage.status = StageStatus::Failed(tr!(
                         "output.read_failed",
@@ -498,7 +666,12 @@ impl Workspace {
             return;
         }
         match (outcome.swf(), outcome.failure()) {
-            (Some(swf), _) => self.start_stage_player(swf.to_vec()),
+            (Some(swf), _) => {
+                if self.start_stage_player(swf.to_vec()) {
+                    self.stage.shown = rev;
+                    self.editor.overlay.retain(|(r, _)| *r > rev);
+                }
+            }
             (None, reason) => {
                 let reason = reason.unwrap_or_default();
                 self.log(
@@ -506,40 +679,62 @@ impl Workspace {
                     Source::Publish,
                     tr!("output.stage_unavailable", reason = reason),
                 );
-                self.stage.status = StageStatus::Failed(reason);
+                if self.stage.player.is_none() {
+                    self.stage.status = StageStatus::Failed(reason);
+                }
             }
         }
     }
 
-    fn start_stage_player(&mut self, swf: Vec<u8>) {
+    /// Replaces the stage player with one playing `swf`; the old player
+    /// stays on screen until the new one exists, and stays when it cannot
+    /// be made. Returns whether the new one is shown.
+    fn start_stage_player(&mut self, swf: Vec<u8>) -> bool {
         let tx = self.stage_log.0.clone();
-        match self.make_player(swf, tx) {
+        match self.make_player(swf, tx, self.stage.view_px) {
             Ok(mut player) => {
                 player.set_playing(false);
                 self.stage.player = Some(player);
                 self.stage.status = StageStatus::Ready;
                 self.sync_stage();
+                true
             }
-            Err(message) => self.stage.status = StageStatus::Failed(message),
+            Err(message) => {
+                if self.stage.player.is_none() {
+                    self.stage.status = StageStatus::Failed(message);
+                } else {
+                    self.log(Level::Error, Source::Stage, message);
+                }
+                false
+            }
         }
     }
 
-    fn make_player(&self, swf: Vec<u8>, log: Sender<LogLine>) -> Result<PreviewPlayer, String> {
+    /// A player of `swf` at `size_px` physical pixels, or else at the
+    /// stage size.
+    fn make_player(
+        &self,
+        swf: Vec<u8>,
+        log: Sender<LogLine>,
+        size_px: Option<(u32, u32)>,
+    ) -> Result<PreviewPlayer, String> {
         let Some(desc) = self.render.descriptors.clone() else {
             return Err(tr!("render.no_players").to_owned());
         };
-        let size = self.doc.as_ref().map_or((550, 400), |d| {
-            (
-                d.doc.width.clamp(1.0, 4096.0) as u32,
-                d.doc.height.clamp(1.0, 4096.0) as u32,
-            )
+        let size = size_px.unwrap_or_else(|| {
+            self.doc.as_ref().map_or((550, 400), |d| {
+                (
+                    d.doc.width.clamp(1.0, 4096.0) as u32,
+                    d.doc.height.clamp(1.0, 4096.0) as u32,
+                )
+            })
         });
         PreviewPlayer::new(desc, swf, size, self.ctx.pixels_per_point(), log)
             .map_err(|e| tr!("player.failed", error = e))
     }
 
     /// Publish results: diagnostics to Output, then the movie or the file.
-    fn published(
+    pub(crate) fn published(
         &mut self,
         purpose: Purpose,
         outcome: PublishOutcome,
@@ -552,8 +747,32 @@ impl Workspace {
                 if let (Some(doc), PublishOutcome::Finished(out)) = (self.doc.as_mut(), &outcome) {
                     doc.set_stage_output(out);
                 }
-                self.stage.player = None;
-                self.stage_built(outcome);
+                let rev = self.doc.as_ref().map_or(0, |d| d.rev);
+                let built = self.stage.in_flight.take().unwrap_or(rev);
+                let shown = self.stage.player.is_some();
+                if rev > built {
+                    // Unless the edits are still coming (the next build
+                    // then starts when they pause).
+                    if self.stage.build_due.is_none() {
+                        self.request_stage_build();
+                    }
+                    // Edits were made during the build. When the overlay
+                    // shows every edit since the shown build (only shapes
+                    // were drawn), skip this stale build for the next one.
+                    // Otherwise (a move, a deletion, undo) show it: it is
+                    // nearer the document than what is shown, and a stream
+                    // of edits would else keep the stage from ever updating.
+                    if shown && self.editor.cleared <= self.stage.shown {
+                        return;
+                    }
+                }
+                if shown && self.dragging() {
+                    // A newer build replaces one that is still waiting.
+                    self.stage.pending = Some((outcome, built));
+                    return;
+                }
+                self.stage.pending = None;
+                self.stage_built(outcome, built);
             }
             Purpose::TestMovie => {
                 self.report_diagnostics(&outcome, tr!("output.test_build"));
@@ -744,7 +963,7 @@ impl Workspace {
     fn start_movie(&mut self, swf: Vec<u8>, source: String) {
         self.movie.player = None;
         let tx = self.movie_log.0.clone();
-        match self.make_player(swf, tx) {
+        match self.make_player(swf, tx, None) {
             Ok(player) => {
                 self.movie.player = Some(player);
                 self.movie.last_tick = None;
@@ -760,8 +979,38 @@ impl Workspace {
         self.focus_request = Some(Tab::TestMovie);
     }
 
-    /// Makes the stage build again.
+    /// After an edit: asks for a stage build of the document once edits
+    /// pause. While a player is shown (the overlay and the selection box
+    /// show an edit at once), the build starts [`BUILD_PAUSE`] after the
+    /// last edit, and at most [`BUILD_WAIT`] after the first one it holds:
+    /// quick strokes or arrow-key nudges then make one build and one player
+    /// instead of one each. Without a player it starts now.
+    pub fn edited(&mut self) {
+        if self.stage.player.is_none() {
+            self.request_stage_build();
+            return;
+        }
+        let now = Instant::now();
+        let first = *self.stage.build_since.get_or_insert(now);
+        let due = (now + BUILD_PAUSE).min(first + BUILD_WAIT);
+        self.stage.build_due = Some(due);
+        self.ctx
+            .request_repaint_after(due.saturating_duration_since(now));
+    }
+
+    /// Makes the stage build again (the Rebuild button).
     pub fn rebuild_stage(&mut self) {
+        self.request_stage_build();
+    }
+
+    /// Starts a stage build of the document as it is now, unless one is
+    /// being made: when that one is done, a build of the edits made since
+    /// follows (see [`published`](Self::published)). The shown player
+    /// stays until the new one is ready.
+    pub fn request_stage_build(&mut self) {
+        if self.stage.in_flight.is_some() {
+            return;
+        }
         let Some(doc) = &self.doc else {
             return;
         };
@@ -772,8 +1021,10 @@ impl Workspace {
             Arc::clone(&doc.compiler),
             doc.generation,
         );
-        self.stage.player = None;
-        self.stage.status = StageStatus::Building;
+        self.stage.in_flight = Some(doc.rev);
+        if self.stage.player.is_none() {
+            self.stage.status = StageStatus::Building;
+        }
         self.jobs.publish(g, d, a, f, c, Purpose::Stage);
     }
 
@@ -800,7 +1051,9 @@ impl Workspace {
     /// The file name File › Publish… suggests.
     pub fn publish_name(&self) -> String {
         let stem = self.doc.as_ref().and_then(|d| {
-            let p = &d.path;
+            let Some(p) = &d.path else {
+                return Some(d.display_name());
+            };
             let name = p.file_stem()?.to_string_lossy().into_owned();
             // A folder's own name is a better guess than "DOMDocument" or
             // "document" (the .xfl stub).
@@ -1111,7 +1364,7 @@ mod tests {
             as3: Some(Arc::new(lowered)),
             ..opened(PublishOutcome::Panicked("x".into()))
         };
-        ws.install(PathBuf::from("/docs/as3"), opened, Duration::ZERO);
+        ws.install(Some(PathBuf::from("/docs/as3")), opened, Duration::ZERO);
         let as3: Vec<&Entry> = ws
             .output
             .iter()
@@ -1201,7 +1454,7 @@ mod tests {
             as3: Some(Arc::clone(&lowered)),
             ..opened(build(&crate::jobs::stage_options()))
         };
-        ws.install(PathBuf::from("/docs/as3"), opened, Duration::ZERO);
+        ws.install(Some(PathBuf::from("/docs/as3")), opened, Duration::ZERO);
         // The summary rows of Output, with their places.
         let summaries = |ws: &Workspace| -> Vec<(usize, Entry)> {
             ws.output
@@ -1274,7 +1527,7 @@ mod tests {
             as3: Some(Arc::new(lowered)),
             ..opened(PublishOutcome::Finished(PublishOutput::default()))
         };
-        ws.install(PathBuf::from("/docs/as3"), opened, Duration::ZERO);
+        ws.install(Some(PathBuf::from("/docs/as3")), opened, Duration::ZERO);
         ws.output.clear();
         let unchanged = PublishOutcome::Finished(PublishOutput::default());
         ws.published(Purpose::TestMovie, unchanged, None, Duration::ZERO);
@@ -1313,7 +1566,7 @@ mod tests {
         let mut ws = workspace("ws-install");
         let path = PathBuf::from("/docs/sample");
         ws.install(
-            path.clone(),
+            Some(path.clone()),
             opened(PublishOutcome::Panicked("not yet implemented".into())),
             Duration::ZERO,
         );
@@ -1366,7 +1619,7 @@ mod tests {
             ..PublishOutput::default()
         };
         ws.install(
-            PathBuf::from("/docs/sample"),
+            Some(PathBuf::from("/docs/sample")),
             opened(PublishOutcome::Finished(out)),
             Duration::ZERO,
         );
@@ -1389,7 +1642,7 @@ mod tests {
     fn frames_playback_and_timelines() {
         let mut ws = workspace("ws-frames");
         ws.install(
-            PathBuf::from("/docs/sample"),
+            Some(PathBuf::from("/docs/sample")),
             opened(PublishOutcome::Panicked("x".into())),
             Duration::ZERO,
         );
@@ -1441,7 +1694,7 @@ mod tests {
         ws.pending_layer = Some("art".into());
         ws.pending_line = Some(7);
         ws.install(
-            PathBuf::from("/docs/sample"),
+            Some(PathBuf::from("/docs/sample")),
             opened(PublishOutcome::Panicked("x".into())),
             Duration::ZERO,
         );

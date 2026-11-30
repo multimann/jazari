@@ -166,7 +166,10 @@ fn check_agreement(doc: &Document, what: &str) {
     for scene in &mut probe.scenes {
         strip_scripts(scene);
     }
-    for symbol in probe.library.symbols.values_mut() {
+    for symbol in std::sync::Arc::make_mut(&mut probe.library)
+        .symbols
+        .values_mut()
+    {
         strip_scripts(&mut symbol.timeline);
     }
     // Only the first scene of a name can be reached by name.

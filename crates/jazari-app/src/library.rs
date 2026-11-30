@@ -143,7 +143,8 @@ mod tests {
     #[test]
     fn tree_with_folders_and_implicit_folders() {
         let mut doc = Document::default();
-        doc.library.folders = vec!["art".into(), "art/old".into(), "empty".into()];
+        std::sync::Arc::make_mut(&mut doc.library).folders =
+            vec!["art".into(), "art/old".into(), "empty".into()];
         for (name, kind) in [
             ("art/Ball", SymbolKind::MovieClip),
             ("art/old/Star", SymbolKind::Graphic),
@@ -151,7 +152,7 @@ mod tests {
             ("Root", SymbolKind::MovieClip),
             ("زر", SymbolKind::Button),
         ] {
-            doc.library.symbols.insert(
+            std::sync::Arc::make_mut(&mut doc.library).symbols.insert(
                 name.into(),
                 Symbol {
                     name: name.into(),
@@ -160,7 +161,7 @@ mod tests {
                 },
             );
         }
-        doc.library.bitmaps.insert(
+        std::sync::Arc::make_mut(&mut doc.library).bitmaps.insert(
             "art/photo.jpg".into(),
             BitmapItem {
                 name: "art/photo.jpg".into(),
@@ -194,7 +195,7 @@ mod tests {
     #[test]
     fn flash_cc_codes_are_shown_decoded_and_paths_kept() {
         let mut doc = Document::default();
-        doc.library
+        std::sync::Arc::make_mut(&mut doc.library)
             .symbols
             .insert("&#060Wheel&#062/&#060Spoke&#062".into(), Symbol::default());
         let tree = build_tree(&doc);
@@ -206,8 +207,9 @@ mod tests {
     #[test]
     fn odd_paths_do_not_break_the_tree() {
         let mut doc = Document::default();
-        doc.library.folders = vec!["".into(), "/".into(), "a//b/".into()];
-        doc.library
+        std::sync::Arc::make_mut(&mut doc.library).folders =
+            vec!["".into(), "/".into(), "a//b/".into()];
+        std::sync::Arc::make_mut(&mut doc.library)
             .symbols
             .insert("a//b/c".into(), Symbol::default());
         let tree = build_tree(&doc);

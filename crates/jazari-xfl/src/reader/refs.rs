@@ -226,7 +226,9 @@ mod tests {
             symbol("Self", vec![instance("Self")]),
             symbol("Fine", vec![instance("A"), instance("Missing")]),
         ] {
-            doc.library.symbols.insert(s.name.clone(), s);
+            std::sync::Arc::make_mut(&mut doc.library)
+                .symbols
+                .insert(s.name.clone(), s);
         }
         let mut ctx = Ctx::default();
         check_references(&mut ctx, &doc, "DOMDocument.xml", &HashMap::new());

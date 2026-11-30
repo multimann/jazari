@@ -3,7 +3,7 @@
 //! of the published SWF.
 
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use jazari_as2::{Compiler, Severity};
@@ -12,6 +12,8 @@ use jazari_publish::{Diagnostic, Origin, PublishOutput};
 use jazari_text::FontLibrary;
 use jazari_xfl::model::{Document, Timeline};
 use jazari_xfl::{ImportReport, Location};
+
+use crate::editing::history::History;
 
 /// A timeline of the document: a scene or a symbol's.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -47,8 +49,16 @@ impl DocLocation {
 
 /// An open document with everything needed to publish it.
 pub struct OpenDoc {
-    /// What the user opened.
-    pub path: PathBuf,
+    /// What the user opened or last saved to; `None` for a new document
+    /// that was never saved.
+    pub path: Option<PathBuf>,
+    /// For a new document, its number in "Untitled-N"; 0 otherwise.
+    pub untitled: u32,
+    /// Undo and redo, and whether there are unsaved edits.
+    pub history: History,
+    /// Counts edits; a stage build made at revision `r` shows every edit up
+    /// to `r`.
+    pub rev: u64,
     /// The model (shared with publish jobs).
     pub doc: Arc<Document>,
     /// The reader's warnings.
@@ -72,6 +82,21 @@ pub struct OpenDoc {
 }
 
 impl OpenDoc {
+    /// The name shown in the status bar and the window title: the file's
+    /// name (an XFL folder's own name for `DOMDocument.xml` or a `.xfl`
+    /// stub), or "Untitled-N".
+    pub fn display_name(&self) -> String {
+        match &self.path {
+            Some(path) => display_name_of(path),
+            None => tr!("doc.untitled", n = self.untitled.max(1)),
+        }
+    }
+
+    /// Whether there are edits that were not saved.
+    pub fn dirty(&self) -> bool {
+        self.history.dirty()
+    }
+
     /// The translation of the frame script whose keyframe starts at
     /// `frame` (0-based, within the scene) on `layer` of `view`, for an
     /// ActionScript 3 document. Scripts that are never published (button
@@ -171,6 +196,22 @@ impl OpenDoc {
         (*summary == lowered.summary_after_publish(&[]))
             .then(|| lowered.summary_after_publish(&self.as3_build_errors))
     }
+}
+
+/// A document's name from its path; see [`OpenDoc::display_name`].
+pub fn display_name_of(path: &Path) -> String {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.display().to_string());
+    let stub = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("xfl"))
+        || name.eq_ignore_ascii_case("domdocument.xml");
+    if stub && let Some(folder) = path.parent().and_then(Path::file_name) {
+        return folder.to_string_lossy().into_owned();
+    }
+    name
 }
 
 /// The translator's name for a timeline of the app: the root with a scene
@@ -340,7 +381,9 @@ pub(crate) mod tests {
             ..Symbol::default()
         };
         sym.timeline.layers = vec![layer("up", 4)];
-        doc.library.symbols.insert(sym.name.clone(), sym);
+        std::sync::Arc::make_mut(&mut doc.library)
+            .symbols
+            .insert(sym.name.clone(), sym);
         doc
     }
 
@@ -383,7 +426,10 @@ pub(crate) mod tests {
         assert!(translation_of(&lowered, &TimelineRef::Scene(1), 0, 0).is_none());
 
         let open = OpenDoc {
-            path: PathBuf::from("/docs/as3"),
+            path: Some(PathBuf::from("/docs/as3")),
+            untitled: 0,
+            history: History::default(),
+            rev: 0,
             doc: Arc::new(doc),
             report: ImportReport::new(),
             fonts: Arc::new(FontLibrary::embedded_only()),

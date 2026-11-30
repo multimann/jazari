@@ -4,11 +4,35 @@ use eframe::egui::{self, Key, KeyboardShortcut, Modifiers, RichText, Ui};
 use egui_dock::DockState;
 
 use crate::dock::{self, Tab};
+use crate::editing::{Command, Tool};
 use crate::settings::RenderPref;
 use crate::workspace::Workspace;
 
+/// Ctrl+N: File › New.
+pub const NEW: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::N);
 /// Ctrl+O: File › Open…
 pub const OPEN: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::O);
+/// Ctrl+S: File › Save.
+pub const SAVE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::S);
+/// Ctrl+Shift+S: File › Save As…
+pub const SAVE_AS: KeyboardShortcut =
+    KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::S);
+/// Ctrl+Z: Edit › Undo.
+pub const UNDO: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Z);
+/// Ctrl+Y: Edit › Redo (Flash's shortcut).
+pub const REDO: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Y);
+/// Ctrl+Shift+Z: Edit › Redo, as other programs have it.
+pub const REDO_ALT: KeyboardShortcut =
+    KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::Z);
+/// Delete: Edit › Clear.
+pub const DELETE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Delete);
+/// Backspace also clears the selection.
+pub const BACKSPACE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Backspace);
+/// Ctrl+Shift+A: Edit › Deselect All (Flash's shortcut).
+pub const DESELECT: KeyboardShortcut =
+    KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::A);
+/// Escape also deselects (and first cancels a drag).
+pub const ESCAPE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Escape);
 /// Shift+F12: File › Publish… (Flash's shortcut).
 pub const PUBLISH: KeyboardShortcut = KeyboardShortcut::new(Modifiers::SHIFT, Key::F12);
 /// Ctrl+Q: File › Exit.
@@ -26,6 +50,7 @@ pub const STEP_BACK: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, K
 pub fn menu_bar(ui: &mut Ui, ws: &mut Workspace, dock: &mut DockState<Tab>, frame: &eframe::Frame) {
     egui::MenuBar::new().ui(ui, |ui| {
         let file = ui.menu_button(tr!("menu.file"), |ui| file_menu(ui, ws, frame));
+        let edit = ui.menu_button(tr!("menu.edit"), |ui| edit_menu(ui, ws));
         let control = ui.menu_button(tr!("menu.control"), |ui| control_menu(ui, ws));
         let settings = ui.menu_button(tr!("menu.settings"), |ui| settings_menu(ui, ws));
         let window = ui.menu_button(tr!("menu.window"), |ui| window_menu(ui, dock));
@@ -39,6 +64,7 @@ pub fn menu_bar(ui: &mut Ui, ws: &mut Workspace, dock: &mut DockState<Tab>, fram
         if let Some(name) = ws.dev.open_menu.take() {
             let target = match name.as_str() {
                 "file" => Some(file.response),
+                "edit" => Some(edit.response),
                 "control" => Some(control.response),
                 "settings" => Some(settings.response),
                 "window" => Some(window.response),
@@ -62,11 +88,14 @@ fn item(ui: &mut Ui, enabled: bool, text: &str, shortcut: Option<&KeyboardShortc
 
 fn file_menu(ui: &mut Ui, ws: &mut Workspace, frame: &eframe::Frame) {
     let idle = !ws.dialogs.busy();
-    if item(ui, idle, tr!("menu.open"), Some(&OPEN)) {
+    if item(ui, true, tr!("menu.new"), Some(&NEW)) && ws.confirm_discard(frame) {
+        ws.new_document();
+    }
+    if item(ui, idle, tr!("menu.open"), Some(&OPEN)) && ws.confirm_discard(frame) {
         let dir = ws.dialog_dir();
         ws.dialogs.open_file(frame, dir.as_deref());
     }
-    if item(ui, idle, tr!("menu.open_folder"), None) {
+    if item(ui, idle, tr!("menu.open_folder"), None) && ws.confirm_discard(frame) {
         let dir = ws.dialog_dir();
         ws.dialogs.open_folder(frame, dir.as_deref());
     }
@@ -81,6 +110,7 @@ fn file_menu(ui: &mut Ui, ws: &mut Workspace, frame: &eframe::Frame) {
                     .button(ui, &text, exists)
                     .on_disabled_hover_text(tr!("menu.recent_missing"))
                     .clicked()
+                    && ws.confirm_discard(frame)
                 {
                     ws.open(path.clone());
                 }
@@ -92,8 +122,16 @@ fn file_menu(ui: &mut Ui, ws: &mut Workspace, frame: &eframe::Frame) {
             }
         });
     });
-    if item(ui, ws.doc.is_some(), tr!("menu.close"), None) {
+    if item(ui, ws.doc.is_some(), tr!("menu.close"), None) && ws.confirm_discard(frame) {
         ws.close();
+    }
+    ui.separator();
+    let can_save = ws.doc.is_some() && idle;
+    if item(ui, can_save, tr!("menu.save"), Some(&SAVE)) {
+        ws.save(frame);
+    }
+    if item(ui, can_save, tr!("menu.save_as"), Some(&SAVE_AS)) {
+        ws.save_as(frame);
     }
     ui.separator();
     if item(
@@ -109,6 +147,32 @@ fn file_menu(ui: &mut Ui, ws: &mut Workspace, frame: &eframe::Frame) {
     ui.separator();
     if item(ui, true, tr!("menu.exit"), Some(&EXIT)) {
         ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+}
+
+fn edit_menu(ui: &mut Ui, ws: &mut Workspace) {
+    if item(ui, ws.can_undo(), tr!("menu.undo"), Some(&UNDO)) {
+        ws.undo();
+    }
+    if item(ui, ws.can_redo(), tr!("menu.redo"), Some(&REDO)) {
+        ws.redo();
+    }
+    ui.separator();
+    // Only a selection the stage shows is cleared: one left on another
+    // frame or scene is not.
+    let shown = ws.visible_selection();
+    if item(ui, shown.is_some(), tr!("menu.delete"), Some(&DELETE))
+        && let Some(target) = shown
+    {
+        ws.apply(Command::Delete(target));
+    }
+    if item(
+        ui,
+        ws.editor.selection.is_some(),
+        tr!("menu.deselect"),
+        Some(&DESELECT),
+    ) {
+        ws.apply(Command::Select(None));
     }
 }
 
@@ -200,9 +264,19 @@ pub fn shortcuts(ctx: &egui::Context, ws: &mut Workspace, frame: &eframe::Frame)
     if pressed(&TEST_MOVIE) && (ws.doc.is_some() || ws.dev.test_swf.is_some()) {
         ws.test_movie();
     }
-    if pressed(&OPEN) && !ws.dialogs.busy() {
+    if pressed(&NEW) && ws.confirm_discard(frame) {
+        ws.new_document();
+    }
+    if pressed(&OPEN) && !ws.dialogs.busy() && ws.confirm_discard(frame) {
         let dir = ws.dialog_dir();
         ws.dialogs.open_file(frame, dir.as_deref());
+    }
+    // Ctrl+S would also match Ctrl+Shift+S: the longer one first.
+    if pressed(&SAVE_AS) && ws.doc.is_some() && !ws.dialogs.busy() {
+        ws.save_as(frame);
+    }
+    if pressed(&SAVE) && ws.doc.is_some() && !ws.dialogs.busy() {
+        ws.save(frame);
     }
     if pressed(&PUBLISH) && ws.doc.is_some() && !ws.dialogs.busy() {
         let dir = ws.dialog_dir();
@@ -224,5 +298,45 @@ pub fn shortcuts(ctx: &egui::Context, ws: &mut Workspace, frame: &eframe::Frame)
     }
     if pressed(&STEP_BACK) {
         ws.step(-1);
+    }
+    if pressed(&REDO_ALT) || pressed(&REDO) {
+        ws.redo();
+    }
+    if pressed(&UNDO) {
+        ws.undo();
+    }
+    if (pressed(&DELETE) || pressed(&BACKSPACE))
+        && let Some(target) = ws.visible_selection()
+    {
+        ws.apply(Command::Delete(target));
+    }
+    if pressed(&DESELECT) {
+        ws.editor.gesture = None;
+        ws.apply(Command::Select(None));
+    }
+    if pressed(&ESCAPE) {
+        // Escape cancels a drag first, then the selection.
+        if ws.editor.gesture.take().is_none() {
+            ws.apply(Command::Select(None));
+        }
+    }
+    // Arrow keys nudge the selection 1 px, or 10 px with Shift, as in Flash.
+    let shift = ctx.input(|i| i.modifiers.shift);
+    let step = if shift { 10.0 } else { 1.0 };
+    for (key, dx, dy) in [
+        (Key::ArrowLeft, -step, 0.0),
+        (Key::ArrowRight, step, 0.0),
+        (Key::ArrowUp, 0.0, -step),
+        (Key::ArrowDown, 0.0, step),
+    ] {
+        if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, key)) {
+            ws.nudge(dx, dy);
+        }
+    }
+    for tool in Tool::ALL {
+        if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, tool.key())) {
+            ws.editor.tool = tool;
+            ws.editor.gesture = None;
+        }
     }
 }

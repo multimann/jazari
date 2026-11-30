@@ -23,6 +23,9 @@ use crate::{about, fonts};
 
 /// eframe storage key of the dock layout.
 const DOCK_KEY: &str = "jazari-dock";
+/// eframe storage key of the dock layout's version
+/// ([`dock::LAYOUT_VERSION`]); absent in layouts saved before version 2.
+const DOCK_VERSION_KEY: &str = "jazari-dock-version";
 /// Default idle time before `--screenshot` captures the window.
 const SCREENSHOT_SETTLE: Duration = Duration::from_secs(3);
 
@@ -53,6 +56,8 @@ pub struct JazariApp {
     dump_output: bool,
     /// No frame has been shown yet.
     first_frame: bool,
+    /// The window title last sent.
+    title: String,
 }
 
 impl JazariApp {
@@ -88,11 +93,15 @@ impl JazariApp {
         let saved = cc
             .storage
             .and_then(|s| eframe::get_value::<DockState<Tab>>(s, DOCK_KEY));
+        let version = cc
+            .storage
+            .and_then(|s| eframe::get_value::<u32>(s, DOCK_VERSION_KEY))
+            .unwrap_or(1);
         let mut dock = if startup.args.screenshot.is_some() {
             // Automatic screenshots always use the default layout.
             dock::default_layout()
         } else {
-            dock::restore(saved)
+            dock::restore(saved, version)
         };
         for tab in &startup.args.close_tabs {
             if dock.find_tab(tab).is_some() {
@@ -108,6 +117,7 @@ impl JazariApp {
             open_menu: args.open_menu.clone(),
             publish_to: args.publish_to.clone(),
             actions_view: args.actions_view,
+            draw_ops: args.draw.clone(),
         };
         let mut ws = Workspace::new(
             cc.egui_ctx.clone(),
@@ -136,8 +146,11 @@ impl JazariApp {
         ws.pending_layer = args.select_layer.clone();
         ws.pending_line = args.select_line;
         ws.show_about = args.show_about;
-        if let Some(path) = args.open.clone() {
-            ws.open(path);
+        ws.editor.tool = args.tool.unwrap_or_default();
+        // A document, or else a new one, so there is a stage to draw on.
+        match args.open.clone() {
+            Some(path) if !args.new => ws.open(path),
+            _ => ws.new_document(),
         }
         let screenshot = args.screenshot.clone().map(|path| {
             let settle = args
@@ -151,7 +164,24 @@ impl JazariApp {
             screenshot,
             dump_output: args.dump_output,
             first_frame: true,
+            title: tr!("app.name").to_owned(),
         })
+    }
+
+    /// The window title: the document's name, `*` when it has unsaved
+    /// edits, and the application's name. Sent only when it changes.
+    fn update_title(&mut self, ctx: &egui::Context) {
+        let title = match &self.ws.doc {
+            Some(doc) => {
+                let dirty = if doc.dirty() { "*" } else { "" };
+                tr!("app.title", name = format!("{}{dirty}", doc.display_name()))
+            }
+            None => tr!("app.name").to_owned(),
+        };
+        if title != self.title {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
+            self.title = title;
+        }
     }
 
     fn status_bar(&mut self, ui: &mut egui::Ui) {
@@ -161,12 +191,24 @@ impl JazariApp {
                 ui.add(egui::Spinner::new().size(12.0));
                 ui.label(tr!("status.opening", path = path.display()));
             } else if let Some(doc) = &ws.doc {
-                let text = doc.path.display().to_string();
+                // The full path, however it was typed, as after a save; the
+                // same unsaved mark as the title bar's.
+                let name = doc.path.as_ref().map_or_else(
+                    || doc.display_name(),
+                    |p| {
+                        std::path::absolute(p)
+                            .unwrap_or_else(|_| p.clone())
+                            .display()
+                            .to_string()
+                    },
+                );
+                let dirty = if doc.dirty() { "*" } else { "" };
+                let text = format!("{name}{dirty}");
                 ws.shaped.label(ui, &text, None);
             } else {
                 ui.label(egui::RichText::new(tr!("status.no_document")).weak());
             }
-            if ws.jobs.busy() && ws.opening.is_none() {
+            if (ws.jobs.busy() || ws.creating) && ws.opening.is_none() {
                 ui.separator();
                 ui.add(egui::Spinner::new().size(12.0));
                 ui.label(tr!("status.working"));
@@ -183,6 +225,15 @@ impl JazariApp {
     }
 }
 
+/// egui_dock's style from egui's, letting a panel be as narrow as the
+/// Tools panel (egui_dock keeps every panel at least 175 points wide by
+/// default).
+fn dock_style(style: &egui::Style) -> Style {
+    let mut dock = Style::from_egui(style);
+    dock.separator.extra = dock::MIN_PANEL_SIZE;
+    dock
+}
+
 impl eframe::App for JazariApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
@@ -195,10 +246,24 @@ impl eframe::App for JazariApp {
 
         let dropped: Option<PathBuf> =
             ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()));
-        if let Some(path) = dropped {
+        if let Some(path) = dropped
+            && self.ws.confirm_discard(frame)
+        {
             self.ws.open(path);
         }
-        if self.ws.dev.autostart_test && self.ws.opening.is_none() && self.ws.doc.is_none() {
+        // The window's close button, File › Exit and Ctrl+Q: unsaved edits
+        // are not lost without asking (automatic screenshots never ask).
+        if ctx.input(|i| i.viewport().close_requested())
+            && self.screenshot.is_none()
+            && !self.ws.confirm_discard(frame)
+        {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        }
+        if self.ws.dev.autostart_test
+            && self.ws.opening.is_none()
+            && !self.ws.creating
+            && self.ws.doc.is_none()
+        {
             self.ws.dev.autostart_test = false;
             self.ws.test_movie();
         }
@@ -219,13 +284,16 @@ impl eframe::App for JazariApp {
                 };
                 DockArea::new(&mut self.dock)
                     .id(egui::Id::new("jazari-dock-area"))
-                    .style(Style::from_egui(ui.style().as_ref()))
+                    .style(dock_style(ui.style()))
+                    // The Tools panel starts with its tab bar hidden.
+                    .hidable_tab_bars(true)
                     .show_inside(ui, &mut viewer);
             });
         if let Some(tab) = self.ws.focus_request.take() {
             dock::focus(&mut self.dock, tab);
         }
         about::window(&ctx, &mut self.ws.show_about);
+        self.update_title(&ctx);
 
         if let Some(shot) = self.screenshot.as_mut() {
             let busy = self.ws.busy();
@@ -249,6 +317,7 @@ impl eframe::App for JazariApp {
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         eframe::set_value(storage, DOCK_KEY, &self.dock);
+        eframe::set_value(storage, DOCK_VERSION_KEY, &dock::LAYOUT_VERSION);
     }
 
     fn on_exit(&mut self) {

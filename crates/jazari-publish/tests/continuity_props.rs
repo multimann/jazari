@@ -69,7 +69,7 @@ fn layer(name: &str, frames: Vec<Frame>) -> Layer {
 }
 
 fn add_symbol(doc: &mut Document, name: &str, kind: SymbolKind, layers: Vec<Layer>) {
-    doc.library.symbols.insert(
+    std::sync::Arc::make_mut(&mut doc.library).symbols.insert(
         name.to_owned(),
         Symbol {
             name: name.to_owned(),

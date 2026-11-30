@@ -9,6 +9,7 @@ pub mod properties;
 pub mod stage;
 pub mod test_movie;
 pub mod timeline;
+pub mod tools;
 
 use eframe::egui::{self, Align, Color32, Layout, RichText, Ui};
 

@@ -1047,7 +1047,7 @@ fn a_looping_graphic_places_its_morph_again_without_a_ratio() {
         })],
         ..Frame::default()
     }]);
-    doc.library.symbols.insert(
+    std::sync::Arc::make_mut(&mut doc.library).symbols.insert(
         "g".into(),
         Symbol {
             name: "g".into(),

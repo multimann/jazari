@@ -49,7 +49,10 @@ fn base(name: &str) -> Document {
     for scene in &mut doc.scenes {
         strip(&mut scene.layers);
     }
-    for sym in doc.library.symbols.values_mut() {
+    for sym in std::sync::Arc::make_mut(&mut doc.library)
+        .symbols
+        .values_mut()
+    {
         strip(&mut sym.timeline.layers);
         if sym.kind == SymbolKind::MovieClip {
             sym.timeline.layers.push(Layer {

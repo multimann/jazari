@@ -20,7 +20,7 @@ mod color;
 mod ctx;
 mod dat;
 mod document;
-mod edges;
+pub(crate) mod edges;
 mod element;
 mod filter;
 mod guides;
@@ -128,6 +128,7 @@ pub fn open_folder(dir: &Path) -> Result<(Document, ImportReport)> {
         path: dir.to_owned(),
         container: ContainerKind::Folder,
         base_dir: folder.clone(),
+        creator: None,
     };
     document::read_document(&mut store, &folder, source)
 }
@@ -151,6 +152,7 @@ pub fn open_fla(path: &Path) -> Result<(Document, ImportReport)> {
         path: path.to_owned(),
         container: ContainerKind::Zip,
         base_dir: std::path::absolute(&base_dir).unwrap_or(base_dir),
+        creator: None,
     };
     document::read_document(&mut store, path, source)
 }

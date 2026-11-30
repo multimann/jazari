@@ -11,6 +11,8 @@
 //! types [`LayerKind::Other`], unknown tweens [`Tween::Other`], each with a
 //! warning in the [`crate::ImportReport`].
 
+mod bounds;
+mod build;
 mod document;
 mod ease;
 mod element;
@@ -22,6 +24,11 @@ mod shape;
 mod text;
 mod timeline;
 
+pub use bounds::hit_test;
+pub use build::{
+    DrawStyle, MAX_COORD, MAX_STROKE_WEIGHT, line_shape, oval_shape, polyline_shape, rect_shape,
+    simplify, smooth_shape,
+};
 pub use document::{
     BitmapData, BitmapItem, ContainerKind, Document, FontItem, Library, Linkage, PublishSettings,
     SourceInfo, Symbol, SymbolKind,

@@ -22,8 +22,10 @@ pub struct Document {
     pub xfl_version: String,
     /// One timeline per `DOMTimeline`, in document order. Each is a scene.
     pub scenes: Vec<Timeline>,
-    /// Library items.
-    pub library: Library,
+    /// Library items, shared: a copy of the document (an editor's undo
+    /// step, a background build) shares the symbols and the decoded bitmaps
+    /// instead of copying them. Change them through `Arc::make_mut`.
+    pub library: std::sync::Arc<Library>,
     /// Settings from `PublishSettings.xml`, with defaults when absent.
     pub publish: PublishSettings,
     /// Where the document was read from.
@@ -40,7 +42,7 @@ impl Default for Document {
             background: Rgba::WHITE,
             xfl_version: String::new(),
             scenes: Vec::new(),
-            library: Library::default(),
+            library: std::sync::Arc::default(),
             publish: PublishSettings::default(),
             source: SourceInfo::default(),
         }
@@ -304,6 +306,10 @@ pub struct SourceInfo {
     /// Base directory for `#include`, class paths and `fonts/` lookup: the
     /// folder that holds the document (for a `.fla`, the folder of the file).
     pub base_dir: PathBuf,
+    /// The application that wrote the file (`DOMDocument@creatorInfo`, for
+    /// example "Adobe Flash Professional CS5"), `None` when absent or empty.
+    /// Files Al-Jazari saved start with [`crate::CREATOR_PREFIX`].
+    pub creator: Option<String>,
 }
 
 /// The kind of container a document was read from.

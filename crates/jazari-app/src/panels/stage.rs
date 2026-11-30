@@ -2,17 +2,21 @@
 //! pasteboard, with zoom. The player never plays by itself: the timeline
 //! moves it with `goto_and_stop`.
 
-use eframe::egui::{
-    self, Color32, CornerRadius, Rect, RichText, ScrollArea, Sense, Ui, pos2, vec2,
-};
+use eframe::egui::{self, Color32, CornerRadius, Rect, RichText, ScrollArea, Ui, Vec2, pos2, vec2};
 use eframe::egui_wgpu;
 
 use crate::doc::TimelineRef;
+use crate::editing::Tool;
+use crate::editing::overlay::{self, StageXf};
 use crate::panels::{busy, centered_message, notice};
 use crate::workspace::{StageStatus, Workspace, Zoom};
 
 /// Largest texture side the stage renders at; larger zooms are scaled up.
 const MAX_TEXTURE: f32 = 4096.0;
+/// The same with the software renderer, where every stage build renders
+/// the whole texture on the CPU: 2048 px keeps an edit at 1600 % to about a
+/// quarter of the time 4096 px takes, scaled up 2× at most beyond that.
+const MAX_TEXTURE_CPU: f32 = 2048.0;
 /// Zoom presets of the toolbar.
 const PRESETS: [f32; 7] = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0];
 
@@ -101,7 +105,12 @@ fn player_view(ui: &mut Ui, ws: &mut Workspace, rs: Option<&egui_wgpu::RenderSta
     let size = vec2(sw * scale, sh * scale);
     let ppp = ui.ctx().pixels_per_point();
     let mut px = size * ppp;
-    let over = (px.x / MAX_TEXTURE).max(px.y / MAX_TEXTURE);
+    let max = if ws.render.active == jazari_preview::RenderMode::Cpu {
+        MAX_TEXTURE_CPU
+    } else {
+        MAX_TEXTURE
+    };
+    let over = (px.x / max).max(px.y / max);
     if over > 1.0 {
         px /= over;
     }
@@ -119,34 +128,67 @@ fn player_view(ui: &mut Ui, ws: &mut Workspace, rs: Option<&egui_wgpu::RenderSta
         ui.ctx().request_repaint_after(after);
     }
 
-    let output = ScrollArea::both()
+    // Dragging the stage draws; only the Hand tool scrolls by dragging.
+    let drag = if ws.editor.tool == Tool::Hand {
+        egui::scroll_area::DragScroll::Always
+    } else {
+        egui::scroll_area::DragScroll::Never
+    };
+    let total = vec2(size.x.max(avail.x), size.y.max(avail.y));
+    let mut area = ScrollArea::both()
         .id_salt("stage-scroll")
         .auto_shrink([false, false])
-        .show(ui, |ui| {
-            let total = vec2(size.x.max(avail.x), size.y.max(avail.y));
-            let (rect, response) = ui.allocate_exact_size(total, Sense::hover());
-            let painter = ui.painter_at(rect);
-            painter.rect_filled(rect, CornerRadius::ZERO, pasteboard(ui));
-            let stage = Rect::from_center_size(rect.center(), size);
-            painter.rect_filled(
-                stage.translate(vec2(3.0, 3.0)),
-                CornerRadius::ZERO,
-                Color32::from_black_alpha(90),
-            );
-            painter.image(
-                texture,
-                stage,
-                Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-                Color32::WHITE,
-            );
-            response
+        .scroll_source(egui::scroll_area::ScrollSource {
+            drag,
+            ..egui::scroll_area::ScrollSource::ALL
         });
+    // After a zoom by click or wheel, scroll so that the stage point is
+    // back under the pointer. The stage is centred in content of size
+    // `total`; the scroll view starts where the area is laid out.
+    if let Some((p, at)) = ws.stage.zoom_anchor.take() {
+        let view = ui.available_rect_before_wrap();
+        let stage_min = (total - size) / 2.0;
+        let point = stage_min + vec2(p.x as f32, p.y as f32) * scale;
+        let room = (total - view.size()).max(Vec2::ZERO);
+        let offset = (point - (at - view.min)).clamp(Vec2::ZERO, room);
+        area = area.scroll_offset(offset);
+    }
+    let output = area.show(ui, |ui| {
+        let sense = overlay::sense(ws.editor.tool);
+        let (rect, response) = ui.allocate_exact_size(total, sense);
+        let painter = ui.painter_at(rect);
+        painter.rect_filled(rect, CornerRadius::ZERO, pasteboard(ui));
+        let stage = Rect::from_center_size(rect.center(), size);
+        painter.rect_filled(
+            stage.translate(vec2(3.0, 3.0)),
+            CornerRadius::ZERO,
+            Color32::from_black_alpha(90),
+        );
+        painter.image(
+            texture,
+            stage,
+            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+            Color32::WHITE,
+        );
+        // The next stage player is made at this size (see `view_px`).
+        ws.stage.view_px = Some((px.x.round().max(1.0) as u32, px.y.round().max(1.0) as u32));
+        let xf = StageXf {
+            origin: stage.min,
+            scale,
+        };
+        overlay::interact(ui, ws, &response, &painter, xf);
+        (response, xf)
+    });
 
-    // Ctrl + wheel (or a pinch) zooms around the current scale.
-    if output.inner.hovered() {
+    // Ctrl + wheel (or a pinch) zooms around the pointer.
+    let (response, xf) = output.inner;
+    if response.hovered() {
         let zoom = ui.input(|i| i.zoom_delta());
         if (zoom - 1.0).abs() > f32::EPSILON {
             ws.stage.zoom = Zoom::Scale((scale * zoom).clamp(0.05, 16.0));
+            if let Some(at) = response.hover_pos() {
+                ws.stage.zoom_anchor = Some((xf.to_doc(at), at));
+            }
         }
     }
 }

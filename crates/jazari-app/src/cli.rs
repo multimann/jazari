@@ -30,14 +30,22 @@
 //! - `--select-line <n>`: with `--frame`, the script line to highlight in
 //!   the Actions panel, as clicking a located Output row does;
 //! - `--close-tabs <names>`: panels to close at startup, comma-separated
-//!   (`library`, `properties`, `actions`, `output`, `test-movie`), to give
-//!   the others room in screenshots.
+//!   (`library`, `properties`, `actions`, `output`, `test-movie`, `tools`),
+//!   to give the others room in screenshots;
+//! - `--new`: start with a new document (the default without a document);
+//! - `--draw <ops>`: edits to make once the document is shown, through the
+//!   same code as the tools (see `editing::script` for the operations);
+//!   repeatable;
+//! - `--tool <name>`: the tool selected at startup (`selection`, `line`,
+//!   `rect`, `oval`, `pencil`, `hand`, `zoom`).
 
 use std::ffi::OsString;
 use std::fmt;
 use std::path::PathBuf;
 
 use crate::dock::Tab;
+use crate::editing::Tool;
+use crate::editing::script::{self, DrawOp};
 use crate::workspace::CodeView;
 
 /// Parsed command line.
@@ -82,6 +90,12 @@ pub struct Args {
     pub select_line: Option<u32>,
     /// Developer: panels to close at startup.
     pub close_tabs: Vec<Tab>,
+    /// Start with a new document.
+    pub new: bool,
+    /// Developer: edits to make once the document is shown.
+    pub draw: Vec<DrawOp>,
+    /// Developer: the tool selected at startup.
+    pub tool: Option<Tool>,
 }
 
 /// A command line that cannot be used.
@@ -208,6 +222,7 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Args, ArgError
                         "actions" => Tab::Actions,
                         "output" => Tab::Output,
                         "test-movie" => Tab::TestMovie,
+                        "tools" => Tab::Tools,
                         _ => {
                             return Err(ArgError::BadChoice {
                                 flag: flag.clone(),
@@ -251,6 +266,18 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Args, ArgError
                         });
                     }
                 });
+            }
+            "--new" => out.new = true,
+            "--draw" => {
+                let v = value(&mut it)?;
+                out.draw.extend(script::parse_list(&v.to_string_lossy())?);
+            }
+            "--tool" => {
+                let v = value(&mut it)?.to_string_lossy().into_owned();
+                out.tool = Some(Tool::parse(&v).ok_or_else(|| ArgError::BadChoice {
+                    flag: flag.clone(),
+                    value: v.clone(),
+                })?);
             }
             "--help" => out.help = true,
             "--version" => out.version = true,
@@ -346,6 +373,10 @@ mod tests {
             p(&["--close-tabs", "stage"]),
             Err(ArgError::BadChoice { .. })
         ));
+        assert_eq!(
+            p(&["--close-tabs", "tools"]).map(|a| a.close_tabs),
+            Ok(vec![Tab::Tools])
+        );
         assert_eq!(a.publish_to, Some(PathBuf::from("out.swf")));
         assert_eq!(a.actions_view, Some(CodeView::SideBySide));
         assert_eq!(a.select_layer.as_deref(), Some("طبقة"));
@@ -393,5 +424,30 @@ mod tests {
         }
         // Messages go through the string table.
         assert!(ArgError::Unknown("--x".into()).to_string().contains("--x"));
+    }
+
+    #[test]
+    fn editing_options() {
+        let a = p(&[
+            "--new",
+            "--tool",
+            "Rect",
+            "--draw",
+            "rect:1,2,3,4",
+            "--draw=undo; redo",
+        ])
+        .expect("valid");
+        assert!(a.new);
+        assert_eq!(a.tool, Some(Tool::Rectangle));
+        assert_eq!(a.draw.len(), 3, "repeated --draw adds up");
+        assert!(matches!(
+            p(&["--tool", "brush"]),
+            Err(ArgError::BadChoice { .. })
+        ));
+        assert!(matches!(
+            p(&["--draw", "rect:1"]),
+            Err(ArgError::BadNumber { .. })
+        ));
+        assert_eq!(p(&["--draw"]), Err(ArgError::MissingValue("--draw".into())));
     }
 }

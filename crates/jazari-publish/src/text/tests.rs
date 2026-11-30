@@ -395,7 +395,7 @@ fn one_font_holds_the_glyphs_of_every_text_even_in_later_frames_and_symbols() {
             ],
         ),
     ]);
-    d.library.symbols.insert(
+    std::sync::Arc::make_mut(&mut d.library).symbols.insert(
         "clip".into(),
         Symbol {
             name: "clip".into(),

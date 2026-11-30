@@ -233,7 +233,9 @@ fn is_expanded(ctx: &egui::Context, id: egui::Id) -> bool {
 }
 
 fn toolbar(ui: &mut Ui, ws: &mut Workspace) {
-    ui.horizontal(|ui| {
+    // Wrapped, so that a narrow panel moves Clear to a second row instead
+    // of drawing it over the filters.
+    ui.horizontal_wrapped(|ui| {
         let f = &mut ws.output_filter;
         let o = &ws.output;
         ui.checkbox(
@@ -255,11 +257,18 @@ fn toolbar(ui: &mut Ui, ws: &mut Workspace) {
         ui.separator();
         ui.checkbox(&mut f.grouped, tr!("output.group"))
             .on_hover_text(tr!("output.group_hover"));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.button(tr!("output.clear")).clicked() {
-                ws.output.clear();
-            }
-        });
+        let clear = |ui: &mut Ui| ui.button(tr!("output.clear")).clicked();
+        // At the end of the row when it fits there (a guess at the
+        // button's width), else after the filters.
+        let cleared = if ui.available_width() > 72.0 {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), clear)
+                .inner
+        } else {
+            clear(ui)
+        };
+        if cleared {
+            ws.output.clear();
+        }
     });
 }
 

@@ -107,7 +107,7 @@ fn button_movie() -> Vec<u8> {
         "art",
         vec![keyframe(0, 4, vec![square(100.0)], None)],
     )];
-    doc.library.symbols.insert(
+    std::sync::Arc::make_mut(&mut doc.library).symbols.insert(
         "square button".into(),
         Symbol {
             name: "square button".into(),

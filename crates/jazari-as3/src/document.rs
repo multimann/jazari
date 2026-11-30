@@ -646,8 +646,7 @@ fn failed_document(doc: &Document) -> Lowered {
     lowered.publish.actionscript_version = 2;
     let mut scripts = 0;
     let timelines = lowered.scenes.iter_mut().chain(
-        lowered
-            .library
+        std::sync::Arc::make_mut(&mut lowered.library)
             .symbols
             .values_mut()
             .map(|s| &mut s.timeline),
@@ -718,7 +717,12 @@ fn frame_mut<'d>(
 ) -> Option<&'d mut jazari_xfl::model::Frame> {
     let tl: &mut Timeline = match timeline {
         TimelineRef::Root => doc.scenes.get_mut(scene?)?,
-        TimelineRef::Symbol(name) => &mut doc.library.symbols.get_mut(name)?.timeline,
+        TimelineRef::Symbol(name) => {
+            &mut std::sync::Arc::make_mut(&mut doc.library)
+                .symbols
+                .get_mut(name)?
+                .timeline
+        }
     };
     tl.layers.get_mut(layer)?.frames.get_mut(keyframe)
 }
@@ -748,7 +752,10 @@ fn clear_unpublished_scripts(doc: &mut Document, translations: &[Translation], c
     for (i, scene) in doc.scenes.iter_mut().enumerate() {
         clear(TimelineRef::Root, Some(i), scene);
     }
-    for (name, sym) in doc.library.symbols.iter_mut() {
+    for (name, sym) in std::sync::Arc::make_mut(&mut doc.library)
+        .symbols
+        .iter_mut()
+    {
         clear(TimelineRef::Symbol(name.clone()), None, &mut sym.timeline);
     }
 }
@@ -798,7 +805,10 @@ fn instance_scripts(doc: &mut Document, notes: &mut Vec<(As3Diagnostic, Origin)>
             }
         }
     }
-    for (name, sym) in doc.library.symbols.iter_mut() {
+    for (name, sym) in std::sync::Arc::make_mut(&mut doc.library)
+        .symbols
+        .iter_mut()
+    {
         for layer in &mut sym.timeline.layers {
             for kf in &mut layer.frames {
                 let origin = Origin {
@@ -831,17 +841,23 @@ fn linkage_classes(doc: &mut Document, notes: &mut Vec<(As3Diagnostic, Origin)>)
             },
         ));
     };
-    for (name, sym) in doc.library.symbols.iter_mut() {
+    for (name, sym) in std::sync::Arc::make_mut(&mut doc.library)
+        .symbols
+        .iter_mut()
+    {
         if let Some(class) = sym.linkage.as_mut().and_then(|l| l.class_name.take()) {
             note(class, name);
         }
     }
-    for (name, item) in doc.library.bitmaps.iter_mut() {
+    for (name, item) in std::sync::Arc::make_mut(&mut doc.library)
+        .bitmaps
+        .iter_mut()
+    {
         if let Some(class) = item.linkage.as_mut().and_then(|l| l.class_name.take()) {
             note(class, name);
         }
     }
-    for (name, item) in doc.library.fonts.iter_mut() {
+    for (name, item) in std::sync::Arc::make_mut(&mut doc.library).fonts.iter_mut() {
         if let Some(class) = item.linkage.as_mut().and_then(|l| l.class_name.take()) {
             note(class, name);
         }

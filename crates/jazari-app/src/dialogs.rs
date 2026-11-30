@@ -22,6 +22,8 @@ pub enum DialogPurpose {
     OpenFolder,
     /// File › Publish… (where to write the SWF).
     PublishTo,
+    /// File › Save As… (a `.fla` file, or an `.xfl` for a folder).
+    SaveAs,
 }
 
 type DialogFuture = Pin<Box<dyn Future<Output = Option<rfd::FileHandle>>>>;
@@ -82,6 +84,36 @@ impl Dialogs {
             .add_filter(tr!("dialog.filter_swf"), &["swf"])
             .set_file_name(file_name);
         self.start(DialogPurpose::PublishTo, Box::pin(dialog.save_file()));
+    }
+
+    /// Asks where to save the document.
+    pub fn save_document(&mut self, parent: &eframe::Frame, dir: Option<&Path>, file_name: &str) {
+        let dialog = base(parent, dir, tr!("dialog.save_title"))
+            .add_filter(tr!("dialog.filter_fla"), &["fla"])
+            .add_filter(tr!("dialog.filter_xfl"), &["xfl"])
+            .set_file_name(file_name);
+        self.start(DialogPurpose::SaveAs, Box::pin(dialog.save_file()));
+    }
+
+    /// Asks where to save the document and waits for the answer: for the
+    /// Save button of the unsaved-changes question, whose New, Open, Close
+    /// or Exit goes on only once the document is saved.
+    pub fn save_document_now(
+        parent: &eframe::Frame,
+        dir: Option<&Path>,
+        file_name: &str,
+    ) -> Option<PathBuf> {
+        let dialog = rfd::FileDialog::new()
+            .set_title(tr!("dialog.save_title"))
+            .set_parent(parent)
+            .add_filter(tr!("dialog.filter_fla"), &["fla"])
+            .add_filter(tr!("dialog.filter_xfl"), &["xfl"])
+            .set_file_name(file_name);
+        match dir.filter(|d| d.is_dir()) {
+            Some(d) => dialog.set_directory(d),
+            None => dialog,
+        }
+        .save_file()
     }
 
     /// A dialog that closed since the last call: its purpose and the chosen

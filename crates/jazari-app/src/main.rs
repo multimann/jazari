@@ -19,6 +19,7 @@ mod cli;
 mod dialogs;
 mod doc;
 mod dock;
+mod editing;
 mod fonts;
 mod icons;
 mod jobs;

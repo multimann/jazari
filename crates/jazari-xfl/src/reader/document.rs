@@ -95,7 +95,9 @@ pub(crate) fn read_document(
         for f in &folders.children {
             match (f.name.as_str(), f.attr("name")) {
                 ("DOMFolderItem", Some(name)) if !name.is_empty() => {
-                    doc.library.folders.push(name.to_owned());
+                    std::sync::Arc::make_mut(&mut doc.library)
+                        .folders
+                        .push(name.to_owned());
                 }
                 ("DOMFolderItem", _) => {
                     ctx.warn(WarningKind::BadValue, "a library folder has no name");
@@ -126,7 +128,9 @@ pub(crate) fn read_document(
                         ),
                     );
                 } else {
-                    doc.library.fonts.insert(font.name.clone(), font);
+                    std::sync::Arc::make_mut(&mut doc.library)
+                        .fonts
+                        .insert(font.name.clone(), font);
                 }
             }
         }
@@ -227,6 +231,7 @@ fn read_document_attributes(ctx: &mut Ctx, root: &Node, doc: &mut Document) {
     doc.frame_rate = positive(ctx, "frameRate", 24.0);
     doc.background = ctx.color(root, "backgroundColor", Rgba::WHITE);
     doc.xfl_version = root.attr("xflVersion").unwrap_or_default().to_owned();
+    doc.source.creator = Ctx::text(root, "creatorInfo");
     match parse_version(&doc.xfl_version) {
         Some(v) if v > CS6_XFL_VERSION => ctx.warn(
             WarningKind::AnimateFeature,
@@ -322,7 +327,9 @@ fn read_media(ctx: &mut Ctx, store: &mut Store, media: &Node, doc: &mut Document
                         format!("two bitmaps are named '{}'; the first is kept", bitmap.name),
                     );
                 } else {
-                    doc.library.bitmaps.insert(bitmap.name.clone(), bitmap);
+                    std::sync::Arc::make_mut(&mut doc.library)
+                        .bitmaps
+                        .insert(bitmap.name.clone(), bitmap);
                 }
             }
             "DOMSoundItem" | "DOMVideoItem" | "DOMCompiledClipItem" => {
@@ -788,7 +795,7 @@ fn add_symbol(
         }
     };
     symbol_files.insert(name.clone(), path.to_owned());
-    doc.library.symbols.insert(
+    std::sync::Arc::make_mut(&mut doc.library).symbols.insert(
         name.clone(),
         Symbol {
             name: name.clone(),

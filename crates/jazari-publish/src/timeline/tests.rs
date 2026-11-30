@@ -78,7 +78,7 @@ fn doc(layers: Vec<Layer>) -> Document {
 }
 
 fn add_symbol(doc: &mut Document, name: &str, kind: SymbolKind, layers: Vec<Layer>) {
-    doc.library.symbols.insert(
+    std::sync::Arc::make_mut(&mut doc.library).symbols.insert(
         name.to_owned(),
         Symbol {
             name: name.to_owned(),
@@ -1011,7 +1011,10 @@ fn linked_symbols_are_exported_without_instances() {
         SymbolKind::MovieClip,
         vec![layer("x", vec![kf(0, 1, vec![square(10.0, 1)])])],
     );
-    if let Some(s) = d.library.symbols.get_mut("Lib") {
+    if let Some(s) = std::sync::Arc::make_mut(&mut d.library)
+        .symbols
+        .get_mut("Lib")
+    {
         s.linkage = Some(Linkage {
             identifier: "lib_id".into(),
             export_for_as: true,

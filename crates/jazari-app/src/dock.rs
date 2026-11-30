@@ -26,11 +26,14 @@ pub enum Tab {
     Output,
     /// The Test Movie player.
     TestMovie,
+    /// The drawing tools and colours.
+    Tools,
 }
 
 impl Tab {
     /// Every panel, in Window-menu order.
-    pub const ALL: [Tab; 7] = [
+    pub const ALL: [Tab; 8] = [
+        Tab::Tools,
         Tab::Stage,
         Tab::Timeline,
         Tab::Library,
@@ -50,13 +53,26 @@ impl Tab {
             Tab::Actions => tr!("tab.actions"),
             Tab::Output => tr!("tab.output"),
             Tab::TestMovie => tr!("tab.test_movie"),
+            Tab::Tools => tr!("tab.tools"),
         }
     }
 }
 
-/// The default layout: the timeline on top; the stage (with Test Movie
-/// behind it) in the middle with the library and properties at its end;
-/// actions and output along the bottom.
+/// The version of the default layout. A saved layout from before a
+/// version gets that version's new panels added ([`restore`]).
+pub const LAYOUT_VERSION: u32 = 2;
+
+/// Share of the window's width the Tools panel starts with (two columns
+/// of tool buttons, as in Flash 8).
+const TOOLS_FRACTION: f32 = 0.055;
+
+/// The narrowest a panel can be dragged, in points: the Tools panel's two
+/// columns of buttons.
+pub const MIN_PANEL_SIZE: f32 = 64.0;
+
+/// The default layout: the Tools panel along the start; the timeline on
+/// top; the stage (with Test Movie behind it) in the middle with the
+/// library and properties at its end; actions and output along the bottom.
 pub fn default_layout() -> DockState<Tab> {
     let mut dock = DockState::new(vec![Tab::Stage, Tab::TestMovie]);
     let surface = dock.main_surface_mut();
@@ -67,7 +83,33 @@ pub fn default_layout() -> DockState<Tab> {
     let [_actions, _output] = surface.split_right(bottom, 0.45, vec![Tab::Output]);
     let [_stage, side] = surface.split_right(center, 0.70, vec![Tab::Library]);
     let [_library, _properties] = surface.split_below(side, 0.5, vec![Tab::Properties]);
+    insert_tools(&mut dock);
     dock.with_translations(translations())
+}
+
+/// Adds the Tools panel along the start of the window, the full height
+/// (as Flash 8 has it). The start is the left in a left-to-right layout.
+///
+/// Its tab bar is hidden, as a narrow column has no room for one (the
+/// Window menu shows and closes it; egui_dock's handle at its top brings the
+/// tab bar back).
+pub fn insert_tools(dock: &mut DockState<Tab>) {
+    // When every panel has been moved into a window, the main surface has
+    // nothing to split: the Tools panel becomes its only leaf.
+    let splittable = dock
+        .iter_surfaces()
+        .next()
+        .and_then(|s| s.node_tree())
+        .and_then(|t| t.root_node())
+        .is_some_and(|n| n.is_parent() || n.tabs_count() > 0);
+    if !splittable {
+        dock.push_to_first_leaf(Tab::Tools);
+        return;
+    }
+    let surface = dock.main_surface_mut();
+    // `fraction` goes to the first (left) child, the new one.
+    let [_, tools] = surface.split_left(NodeIndex::root(), TOOLS_FRACTION, vec![Tab::Tools]);
+    surface[tools].set_tab_bar_hidden(true);
 }
 
 /// egui_dock's own labels, through the string table.
@@ -91,13 +133,18 @@ pub fn translations() -> Translations {
     t
 }
 
-/// A saved layout, or the default one when there is none or it lacks the
-/// panels that cannot be closed.
-pub fn restore(saved: Option<DockState<Tab>>) -> DockState<Tab> {
+/// A saved layout (of layout `version`, 1 when it was saved without one),
+/// or the default one when there is none or it lacks the panels that
+/// cannot be closed. A layout older than [`LAYOUT_VERSION`] gets the panels
+/// added since (the Tools panel in version 2).
+pub fn restore(saved: Option<DockState<Tab>>, version: u32) -> DockState<Tab> {
     match saved {
-        Some(dock)
+        Some(mut dock)
             if dock.find_tab(&Tab::Stage).is_some() && dock.find_tab(&Tab::Timeline).is_some() =>
         {
+            if version < 2 && dock.find_tab(&Tab::Tools).is_none() {
+                insert_tools(&mut dock);
+            }
             dock.with_translations(translations())
         }
         _ => default_layout(),
@@ -108,7 +155,11 @@ pub fn restore(saved: Option<DockState<Tab>>) -> DockState<Tab> {
 /// next to the stage, the rest in the focused leaf).
 pub fn focus(dock: &mut DockState<Tab>, tab: Tab) {
     if dock.find_tab(&tab).is_none() {
-        add(dock, tab);
+        if tab == Tab::Tools {
+            insert_tools(dock);
+        } else {
+            add(dock, tab);
+        }
     }
     if let Some(path) = dock.find_tab(&tab) {
         let _ = dock.set_active_tab(path);
@@ -134,7 +185,7 @@ fn add(dock: &mut DockState<Tab>, tab: Tab) {
         Tab::Output => Tab::Actions,
         Tab::Library => Tab::Properties,
         Tab::Properties => Tab::Library,
-        Tab::Stage | Tab::Timeline => Tab::Stage,
+        Tab::Stage | Tab::Timeline | Tab::Tools => Tab::Stage,
     };
     match dock.find_tab(&anchor) {
         Some(path) => {
@@ -174,6 +225,7 @@ impl TabViewer for Viewer<'_> {
             Tab::Actions => panels::actions::show(ui, self.ws),
             Tab::Output => panels::output::show(ui, self.ws),
             Tab::TestMovie => panels::test_movie::show(ui, self.ws, self.rs),
+            Tab::Tools => panels::tools::show(ui, self.ws),
         }
     }
 
@@ -221,15 +273,88 @@ mod tests {
 
     #[test]
     fn bad_saved_layouts_are_replaced() {
-        assert!(restore(None).find_tab(&Tab::Stage).is_some());
+        assert!(
+            restore(None, LAYOUT_VERSION)
+                .find_tab(&Tab::Stage)
+                .is_some()
+        );
         let only_output = DockState::new(vec![Tab::Output]);
-        let restored = restore(Some(only_output));
+        let restored = restore(Some(only_output), LAYOUT_VERSION);
         assert!(restored.find_tab(&Tab::Timeline).is_some());
-        let good = restore(Some(default_layout()));
+        let good = restore(Some(default_layout()), LAYOUT_VERSION);
         assert_eq!(good.iter_all_tabs().count(), Tab::ALL.len());
         assert_eq!(
             good.translations.tab_context_menu.close_button,
             tr!("dock.close")
         );
+    }
+
+    /// A layout saved before the Tools panel existed: the panel is added
+    /// once, along the start, the full height.
+    fn version_1_layout() -> DockState<Tab> {
+        let mut dock = default_layout();
+        if let Some(p) = dock.find_tab(&Tab::Tools) {
+            dock.remove_tab(p);
+        }
+        dock
+    }
+
+    #[test]
+    fn old_layouts_get_the_tools_panel_once() {
+        let old = version_1_layout();
+        assert!(old.find_tab(&Tab::Tools).is_none());
+        let restored = restore(Some(old), 1);
+        assert!(restored.find_tab(&Tab::Tools).is_some());
+        assert_eq!(restored.iter_all_tabs().count(), Tab::ALL.len());
+        let again = restore(Some(restored), LAYOUT_VERSION);
+        assert_eq!(
+            again
+                .iter_all_tabs()
+                .filter(|(_, t)| **t == Tab::Tools)
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn a_tools_panel_closed_in_a_current_layout_stays_closed() {
+        let closed = version_1_layout();
+        let restored = restore(Some(closed), LAYOUT_VERSION);
+        assert!(restored.find_tab(&Tab::Tools).is_none());
+    }
+
+    #[test]
+    fn the_tools_panel_is_along_the_start_and_comes_back_there() {
+        let dock = default_layout();
+        let tools = dock.find_tab(&Tab::Tools).expect("tools");
+        let stage = dock.find_tab(&Tab::Stage).expect("stage");
+        assert_ne!(tools.node_path(), stage.node_path(), "a column of its own");
+        let mut dock = default_layout();
+        toggle(&mut dock, Tab::Tools);
+        assert!(dock.find_tab(&Tab::Tools).is_none(), "closeable");
+        toggle(&mut dock, Tab::Tools);
+        let back = dock.find_tab(&Tab::Tools).expect("added back");
+        let stage = dock.find_tab(&Tab::Stage).expect("stage");
+        assert_ne!(back.node_path(), stage.node_path());
+    }
+
+    #[test]
+    fn the_tools_panel_comes_back_when_every_panel_is_in_a_window() {
+        // egui_dock empties the main surface when its last tab is dragged
+        // into a window, or leaves a leaf without tabs.
+        for main in [egui_dock::Tree::default(), egui_dock::Tree::new(vec![])] {
+            let mut dock = default_layout();
+            *dock.main_surface_mut() = main;
+            assert!(dock.find_tab(&Tab::Tools).is_none());
+            focus(&mut dock, Tab::Tools);
+            assert!(dock.find_tab(&Tab::Tools).is_some());
+        }
+    }
+
+    #[test]
+    fn every_tab_has_a_title() {
+        for tab in Tab::ALL {
+            assert!(!tab.title().is_empty(), "{tab:?}");
+        }
     }
 }

@@ -86,10 +86,10 @@ pub enum Purpose {
 
 /// A finished job.
 pub enum JobResult {
-    /// A document was read (or could not be).
+    /// A document was read (or could not be), or a new one was made.
     Opened {
-        /// What was asked for.
-        path: PathBuf,
+        /// What was asked for; `None` for File › New.
+        path: Option<PathBuf>,
         /// The document, or why it could not be read.
         outcome: Result<Box<OpenedDoc>, String>,
         /// Time taken.
@@ -147,14 +147,39 @@ impl Jobs {
                 let start = Instant::now();
                 let outcome = guarded(|| open_document(&path)).unwrap_or_else(Err);
                 JobResult::Opened {
-                    path,
+                    path: Some(path),
                     outcome,
                     elapsed: start.elapsed(),
                     generation,
                 }
             },
             move |message| JobResult::Opened {
-                path: fallback_path.clone(),
+                path: Some(fallback_path.clone()),
+                outcome: Err(message),
+                elapsed: Duration::ZERO,
+                generation,
+            },
+        );
+    }
+
+    /// Prepares a new document (File › New) as [`open`](Self::open) does a
+    /// read one: its font library, compiler and first stage build.
+    pub fn create(&mut self, generation: u64, doc: Document) {
+        self.spawn(
+            "jazari-new",
+            move || {
+                let start = Instant::now();
+                let outcome =
+                    guarded(|| Box::new(prepare(doc, ImportReport::new(), FontLibrary::new())));
+                JobResult::Opened {
+                    path: None,
+                    outcome,
+                    elapsed: start.elapsed(),
+                    generation,
+                }
+            },
+            move |message| JobResult::Opened {
+                path: None,
                 outcome: Err(message),
                 elapsed: Duration::ZERO,
                 generation,
@@ -299,7 +324,7 @@ fn open_document(path: &std::path::Path) -> Result<Box<OpenedDoc>, String> {
 
 /// Everything a publish of a read document needs: the compiler, the
 /// lowered copy of an ActionScript 3 document, and the stage build.
-fn prepare(doc: Document, report: ImportReport, fonts: FontLibrary) -> OpenedDoc {
+pub(crate) fn prepare(doc: Document, report: ImportReport, fonts: FontLibrary) -> OpenedDoc {
     let mut options = compiler_options(&doc);
     let as3 = (doc.publish.actionscript_version >= 3).then(|| {
         let mut lowered = lower(&doc);
@@ -328,8 +353,12 @@ fn prepare(doc: Document, report: ImportReport, fonts: FontLibrary) -> OpenedDoc
 /// The AS2 compiler's options for `doc`: the document folder and its
 /// `PackagePaths` as class path (as Flash 8's default class path has `.`,
 /// and as `jazari-cli` does), `#include` relative to the document folder.
+/// A new document, which has no folder yet, has neither.
 fn compiler_options(doc: &Document) -> CompilerOptions {
     let base = doc.source.base_dir.clone();
+    if base.as_os_str().is_empty() {
+        return CompilerOptions::default();
+    }
     CompilerOptions {
         class_paths: std::iter::once(base.clone())
             .chain(doc.publish.package_paths.iter().map(|p| base.join(p)))
@@ -380,10 +409,12 @@ fn strip_scripts(doc: &mut Document) -> usize {
         }
     }
     let mut frames = 0;
-    let timelines = doc
-        .scenes
-        .iter_mut()
-        .chain(doc.library.symbols.values_mut().map(|s| &mut s.timeline));
+    let timelines = doc.scenes.iter_mut().chain(
+        std::sync::Arc::make_mut(&mut doc.library)
+            .symbols
+            .values_mut()
+            .map(|s| &mut s.timeline),
+    );
     for layer in timelines.flat_map(|t| t.layers.iter_mut()) {
         for frame in &mut layer.frames {
             frames += usize::from(frame.script.take().is_some());
@@ -446,6 +477,29 @@ mod tests {
         }
         assert!(!jobs.busy());
         done
+    }
+
+    #[test]
+    fn a_new_document_is_prepared_with_a_stage_build() {
+        let mut jobs = Jobs::new(egui::Context::default());
+        jobs.create(3, Document::blank());
+        let results = wait(&mut jobs, 1);
+        match &results[..] {
+            [
+                JobResult::Opened {
+                    path: None,
+                    outcome: Ok(opened),
+                    generation: 3,
+                    ..
+                },
+            ] => {
+                assert!(opened.stage.swf().is_some(), "{:?}", opened.stage.failure());
+                assert!(opened.as3.is_none());
+            }
+            _ => panic!("a blank document is prepared"),
+        }
+        let options = compiler_options(&Document::blank());
+        assert!(options.class_paths.is_empty() && options.include_base.is_none());
     }
 
     fn fixture(name: &str) -> PathBuf {
@@ -522,7 +576,8 @@ mod tests {
 
     #[test]
     fn an_as3_document_is_lowered_and_its_builds_publish_the_lowered_copy() {
-        let doc = crate::doc::tests::as3_doc();
+        let mut doc = crate::doc::tests::as3_doc();
+        doc.source.base_dir = PathBuf::from("docs").join("as3");
         let base = doc.source.base_dir.clone();
         let opened = prepare(doc, ImportReport::new(), FontLibrary::embedded_only());
         let lowered = opened.as3.as_deref().expect("lowered");

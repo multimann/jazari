@@ -376,7 +376,9 @@ mod tests {
     fn doc_with(items: Vec<BitmapItem>) -> jazari_xfl::Document {
         let mut doc = jazari_xfl::Document::default();
         for it in items {
-            doc.library.bitmaps.insert(it.name.clone(), it);
+            std::sync::Arc::make_mut(&mut doc.library)
+                .bitmaps
+                .insert(it.name.clone(), it);
         }
         doc
     }

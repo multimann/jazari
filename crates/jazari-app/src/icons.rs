@@ -38,6 +38,58 @@ pub enum Icon {
     Outline,
     /// An "on" dot in the eye or lock column.
     Dot,
+    /// The Selection tool: an arrow.
+    ToolArrow,
+    /// The Line tool.
+    ToolLine,
+    /// The Rectangle tool.
+    ToolRect,
+    /// The Oval tool.
+    ToolOval,
+    /// The Pencil tool (also the stroke colour).
+    ToolPencil,
+    /// The Hand tool.
+    ToolHand,
+    /// The Zoom tool: a magnifier.
+    ToolZoom,
+    /// A paint bucket (the fill colour).
+    Bucket,
+    /// No colour: a white square struck through in red.
+    NoColor,
+    /// Swap colours: two bent arrows.
+    Swap,
+}
+
+impl Icon {
+    /// Every icon, for the smoke test.
+    #[cfg(test)]
+    pub const ALL: [Icon; 25] = [
+        Icon::Layer,
+        Icon::Guide,
+        Icon::Mask,
+        Icon::Folder,
+        Icon::Unknown,
+        Icon::MovieClip,
+        Icon::Graphic,
+        Icon::Button,
+        Icon::Bitmap,
+        Icon::Font,
+        Icon::Scene,
+        Icon::Hidden,
+        Icon::Locked,
+        Icon::Outline,
+        Icon::Dot,
+        Icon::ToolArrow,
+        Icon::ToolLine,
+        Icon::ToolRect,
+        Icon::ToolOval,
+        Icon::ToolPencil,
+        Icon::ToolHand,
+        Icon::ToolZoom,
+        Icon::Bucket,
+        Icon::NoColor,
+        Icon::Swap,
+    ];
 }
 
 /// Paints `icon` centred in `rect` with the foreground colour `fg`.
@@ -177,6 +229,103 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, fg: Color32) {
         Icon::Dot => {
             painter.circle_filled(r.center(), (s * 0.08).max(1.0), fg);
         }
+        Icon::ToolArrow => {
+            // A concave outline, filled as two convex parts.
+            painter.add(Shape::convex_polygon(
+                vec![at(0.3, 0.12), at(0.74, 0.58), at(0.3, 0.76)],
+                fg,
+                Stroke::NONE,
+            ));
+            painter.add(Shape::convex_polygon(
+                vec![
+                    at(0.44, 0.6),
+                    at(0.56, 0.56),
+                    at(0.68, 0.84),
+                    at(0.57, 0.88),
+                ],
+                fg,
+                Stroke::NONE,
+            ));
+        }
+        Icon::ToolLine => {
+            painter.line_segment([at(0.2, 0.8), at(0.8, 0.2)], thin);
+        }
+        Icon::ToolRect => {
+            let body = Rect::from_min_max(at(0.18, 0.28), at(0.82, 0.72));
+            painter.rect_filled(body, CornerRadius::ZERO, fg.linear_multiply(0.25));
+            painter.rect_stroke(body, CornerRadius::ZERO, thin, StrokeKind::Inside);
+        }
+        Icon::ToolOval => {
+            let radius = vec2(s * 0.32, s * 0.24);
+            painter.add(Shape::ellipse_filled(
+                r.center(),
+                radius,
+                fg.linear_multiply(0.25),
+            ));
+            painter.add(Shape::ellipse_stroke(r.center(), radius, thin));
+        }
+        Icon::ToolPencil => {
+            let body = Stroke::new(s * 0.16, fg);
+            painter.line_segment([at(0.36, 0.64), at(0.76, 0.24)], body);
+            painter.add(Shape::convex_polygon(
+                vec![at(0.22, 0.78), at(0.28, 0.58), at(0.42, 0.72)],
+                fg,
+                Stroke::NONE,
+            ));
+        }
+        Icon::ToolHand => {
+            let palm = Rect::from_min_max(at(0.28, 0.46), at(0.72, 0.86));
+            painter.rect_stroke(palm, CornerRadius::same(3), thin, StrokeKind::Inside);
+            for x in [0.34, 0.46, 0.58] {
+                painter.line_segment([at(x, 0.48), at(x, 0.16)], thin);
+            }
+            painter.line_segment([at(0.7, 0.5), at(0.7, 0.26)], thin);
+            painter.line_segment([at(0.28, 0.66), at(0.14, 0.48)], thin);
+        }
+        Icon::ToolZoom => {
+            painter.circle_stroke(at(0.42, 0.42), s * 0.22, thin);
+            painter.line_segment(
+                [at(0.58, 0.58), at(0.82, 0.82)],
+                Stroke::new(thin.width * 2.0, fg),
+            );
+        }
+        Icon::Bucket => {
+            painter.add(Shape::convex_polygon(
+                vec![at(0.2, 0.46), at(0.5, 0.2), at(0.78, 0.5), at(0.48, 0.8)],
+                fg.linear_multiply(0.25),
+                thin,
+            ));
+            painter.circle_filled(at(0.82, 0.72), s * 0.08, fg);
+        }
+        Icon::NoColor => {
+            let body = Rect::from_min_max(at(0.2, 0.2), at(0.8, 0.8));
+            painter.rect_filled(body, CornerRadius::ZERO, Color32::WHITE);
+            painter.rect_stroke(body, CornerRadius::ZERO, thin, StrokeKind::Inside);
+            painter.line_segment(
+                [at(0.22, 0.78), at(0.78, 0.22)],
+                Stroke::new(thin.width * 1.5, Color32::from_rgb(220, 40, 40)),
+            );
+        }
+        Icon::Swap => {
+            painter.add(Shape::line(
+                vec![at(0.24, 0.5), at(0.24, 0.24), at(0.66, 0.24)],
+                thin,
+            ));
+            painter.add(Shape::line(
+                vec![at(0.76, 0.5), at(0.76, 0.76), at(0.34, 0.76)],
+                thin,
+            ));
+            painter.add(Shape::convex_polygon(
+                vec![at(0.6, 0.14), at(0.78, 0.24), at(0.6, 0.34)],
+                fg,
+                Stroke::NONE,
+            ));
+            painter.add(Shape::convex_polygon(
+                vec![at(0.4, 0.66), at(0.22, 0.76), at(0.4, 0.86)],
+                fg,
+                Stroke::NONE,
+            ));
+        }
     }
 }
 
@@ -193,4 +342,25 @@ pub fn label_flag(painter: &Painter, top_left: Pos2, height: f32, color: Color32
         color,
         Stroke::NONE,
     ));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui;
+
+    #[test]
+    fn every_icon_paints() {
+        let ctx = egui::Context::default();
+        // Text needs the fonts of a running frame.
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let rect = Rect::from_min_size(Pos2::ZERO, Vec2::splat(24.0));
+            for icon in Icon::ALL {
+                paint(ui.painter(), rect, icon, Color32::BLACK);
+            }
+            label_flag(ui.painter(), Pos2::ZERO, 10.0, Color32::RED);
+        });
+        assert!(!out.shapes.is_empty());
+        out.textures_delta.clear();
+    }
 }

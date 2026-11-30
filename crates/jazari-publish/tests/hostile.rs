@@ -69,7 +69,7 @@ fn doc(layers: Vec<Layer>) -> Document {
 }
 
 fn add_symbol(doc: &mut Document, name: &str, kind: SymbolKind, layers: Vec<Layer>) {
-    doc.library.symbols.insert(
+    std::sync::Arc::make_mut(&mut doc.library).symbols.insert(
         name.to_owned(),
         Symbol {
             name: name.to_owned(),
@@ -516,7 +516,10 @@ fn nine_slice_scaling_is_reported() {
         SymbolKind::MovieClip,
         vec![layer("l", vec![kf(0, 1, vec![square(10.0)])])],
     );
-    if let Some(sym) = d.library.symbols.get_mut("mc") {
+    if let Some(sym) = std::sync::Arc::make_mut(&mut d.library)
+        .symbols
+        .get_mut("mc")
+    {
         sym.scale9 = Some(jazari_xfl::model::Rect::default());
     }
     let out = publish_bounded(d, 8 << 20, Duration::from_secs(60));

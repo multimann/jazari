@@ -220,7 +220,10 @@ fn document_rows(ui: &mut Ui, shaped: &mut ShapedText, open: &OpenDoc, items: us
     };
     text_row(ui, tr!("props.container"), container);
     row(ui, tr!("props.source"), |ui| {
-        let text = open.path.display().to_string();
+        let text = open
+            .path
+            .as_ref()
+            .map_or_else(|| open.display_name(), |p| p.display().to_string());
         if crate::shaped::needs_shaping(&text) {
             shaped.label(ui, &text, None);
         } else {

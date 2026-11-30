@@ -93,7 +93,10 @@ fn keyframes_only(doc: &Document) -> Document {
         }
     };
     doc.scenes.iter_mut().for_each(strip);
-    for sym in doc.library.symbols.values_mut() {
+    for sym in std::sync::Arc::make_mut(&mut doc.library)
+        .symbols
+        .values_mut()
+    {
         strip(&mut sym.timeline);
     }
     doc

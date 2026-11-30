@@ -153,7 +153,7 @@ pub struct Document {
     pub background: Rgba,
     pub xfl_version: String,
     pub scenes: Vec<Timeline>,                // one per DOMTimeline, in order
-    pub library: Library,
+    pub library: Arc<Library>,                // shared by copies: an edit or build never copies it
     pub publish: PublishSettings,             // from PublishSettings.xml, with defaults
     pub source: SourceInfo,                   // path, container kind, base dir for #include
 }
@@ -848,13 +848,63 @@ pub fn render_offscreen(swf: &[u8], frames: &[u32], scale: f32) -> anyhow::Resul
   - **Output**: traces, import report, compiler diagnostics and publish
     diagnostics, each clickable to its location where possible.
   - **Test Movie**: a PreviewPlayer of the release build.
+  - **Tools**: Flash 8's Selection, Line, Rectangle, Oval and Pencil tools,
+    Hand and Zoom, the stroke and fill colours and the stroke height; a
+    narrow column along the start, its tab bar hidden.
 - **Menus.**
-  - File: Open… (a folder or a `.fla`), Recent, Publish… (save SWF), Exit.
+  - File: New, Open… (a folder or a `.fla`), Recent, Save, Save As…,
+    Publish… (save SWF), Exit.
+  - Edit: Undo (Ctrl+Z), Redo (Ctrl+Y or Ctrl+Shift+Z), Clear (Delete),
+    Deselect All (Ctrl+Shift+A, or Escape). Clear acts only on a selection
+    the stage shows. Tool keys V, N, R, O, Y, H and Z.
   - Control: Test Movie (Ctrl+Enter), Play (Enter), Rewind.
   - Settings: Rendering GPU/CPU (needs a restart), shown with the active
     adapter name.
 - **File dialogs** are asynchronous (rfd `AsyncFileDialog`, polled), so
   previews keep running while a dialog is open.
+- **Editing** (`src/editing/`, the first slice):
+  - The app starts with a new document (`Document::blank()`) unless one is
+    opened. Drawn objects are drawing objects, one shape each, never merged.
+  - Every edit (tools, Edit menu, `--draw`) goes through `Workspace::apply`:
+    it records the changed scene's timeline for undo (100 steps), changes
+    the document, counts a revision and asks for a stage build.
+  - One stage build runs at a time; edits made during it are folded into
+    the next. The old player stays until the new one exists, and shapes
+    drawn since the shown build, the drag preview and the selection box are
+    painted over the stage with egui's painter, so the stage never flickers.
+    While a player is shown, a build starts once edits pause for 300 ms
+    (at most 1 s after the first edit it holds), so quick strokes or
+    nudges make one player, not one each.
+    A finished build waits while the user draws or drags on the stage
+    (making its player on the UI thread would drop pointer motion), and a
+    stale build is skipped only when the overlay shows every edit since the
+    shown one (only drawings).
+  - The stage senses drags only (Selection and drawing tools), so a drag
+    starts at the press; every pointer move of the press and release frames
+    counts, and a gesture ends where the button went up. A shape is hit on
+    its fills and strokes, not anywhere in its box. The Pencil draws
+    quadratic curves through the simplified points (Smooth mode); Shift
+    keeps it level or upright. The Zoom tool and Ctrl+wheel zoom around the
+    pointer. With the software renderer the stage texture is at most
+    2048 px a side (4096 on a GPU).
+  - Edits go to the selected layer (or the first normal one) at the
+    playhead's keyframe; symbols, ActionScript 3 documents and locked,
+    hidden, guide, mask or folder layers refuse with a note in Output.
+  - Save writes a `.fla` or an XFL folder through `jazari_xfl::write_fla` and
+    `write_folder`. Only documents Al-Jazari made (`creatorInfo`) are saved;
+    an opened Flash document would lose what the editor does not model.
+    Save in place writes the folder the document was read from (whether its
+    folder, stub or `DOMDocument.xml` was opened) or its `.fla`. Save As
+    maps an existing folder, stub or `DOMDocument.xml` to that folder, a new
+    `name.xfl` to `name/`, and adds `.fla` to a name without an extension.
+    `write_folder` keeps a stub already in the folder and refuses a folder
+    holding a `LIBRARY` folder or a `DOMDocument.xml` it did not write, so
+    another document is never overwritten. Layers with empty frames before
+    a keyframe are refused (Flash writes blank keyframes there).
+    Before New, Open, Close and quitting, unsaved edits are offered Save,
+    Don't Save or Cancel; Save goes on only once the document is saved.
+  - `--draw "rect:x,y,w,h;oval:…;line:…;pencil:…;select:x,y;move:dx,dy;…"`
+    runs edits after the first stage build, for automatic checks.
 - **UI language** is English; every user-facing string goes through one
   `tr!()`/lookup function so it can be translated later. Layouts use
   start/end, not left/right, where egui allows it.

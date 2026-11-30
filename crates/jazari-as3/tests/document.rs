@@ -113,7 +113,7 @@ fn instance_scripts_linkage_classes_and_the_document_class_are_reported() {
     if let Element::Instance(SymbolInstance { script, .. }) = &mut layer.frames[0].elements[0] {
         *script = Some("on (release) { play(); }".to_owned());
     }
-    doc.library.symbols["Box"].linkage = Some(Linkage {
+    std::sync::Arc::make_mut(&mut doc.library).symbols["Box"].linkage = Some(Linkage {
         identifier: "Box".to_owned(),
         export_for_as: true,
         class_name: Some("Box".to_owned()),
