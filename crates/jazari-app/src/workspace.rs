@@ -433,7 +433,7 @@ impl Workspace {
                 DialogPurpose::OpenFile | DialogPurpose::OpenFolder => self.open(path),
                 DialogPurpose::PublishTo => self.publish_to(path),
                 DialogPurpose::SaveAs => {
-                    self.save_to(&path);
+                    self.save_as_to(&path);
                 }
             }
         }

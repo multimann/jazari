@@ -218,6 +218,10 @@ pub const ENTRIES: &[(&str, &str)] = &[
         "dialog.unsaved",
         "Save the changes to {name} before closing it?",
     ),
+    (
+        "dialog.replace_folder",
+        "The folder {path} already holds a document. Replace it with this one?",
+    ),
     ("dialog.save_button", "Save"),
     ("dialog.dont_save_button", "Don't Save"),
     ("dialog.cancel_button", "Cancel"),

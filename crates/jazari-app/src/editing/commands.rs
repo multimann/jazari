@@ -493,6 +493,43 @@ impl Workspace {
         self.write_to(save_target(path))
     }
 
+    /// The folder Save As to `target` would replace, if any: an XFL folder
+    /// that already holds a document other than the open one. The system
+    /// dialog cannot warn about it, because it only sees the `.xfl` name
+    /// (`drawing.xfl`), and the folder (`drawing/`) has another name.
+    pub fn replaced_folder(&self, target: &SaveTarget) -> Option<PathBuf> {
+        let SaveTarget::Folder(dir) = target else {
+            return None;
+        };
+        let absolute = |p: &Path| std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
+        let dir = absolute(dir);
+        if !dir.join("DOMDocument.xml").is_file() {
+            return None;
+        }
+        let own =
+            matches!(self.in_place_target(), Some(SaveTarget::Folder(d)) if absolute(&d) == dir);
+        (!own).then_some(dir)
+    }
+
+    /// Save As to a path the user chose: asks before replacing another
+    /// document's XFL folder ([`replaced_folder`](Self::replaced_folder)).
+    /// Returns whether it was saved.
+    pub fn save_as_to(&mut self, path: &Path) -> bool {
+        let target = save_target(path);
+        if let Some(dir) = self.replaced_folder(&target) {
+            let answer = rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Warning)
+                .set_title(tr!("dialog.save_title"))
+                .set_description(tr!("dialog.replace_folder", path = dir.display()))
+                .set_buttons(rfd::MessageButtons::YesNo)
+                .show();
+            if answer != rfd::MessageDialogResult::Yes {
+                return false;
+            }
+        }
+        self.write_to(target)
+    }
+
     /// Saves the document to `target`. On success the document is the
     /// saved file from then on, as if it had been opened from there.
     /// Returns whether it was saved; a failure is reported in Output.
@@ -587,12 +624,12 @@ impl Workspace {
             self.show_save_refusal(&reason, frame);
             return false;
         }
-        let target = self.in_place_target().or_else(|| {
-            let dir = self.dialog_dir();
-            crate::dialogs::Dialogs::save_document_now(frame, dir.as_deref(), &self.save_name())
-                .map(|path| save_target(&path))
-        });
-        target.is_some_and(|t| self.write_to(t))
+        if let Some(target) = self.in_place_target() {
+            return self.write_to(target);
+        }
+        let dir = self.dialog_dir();
+        crate::dialogs::Dialogs::save_document_now(frame, dir.as_deref(), &self.save_name())
+            .is_some_and(|path| self.save_as_to(&path))
     }
 
     // ----- --draw ----------------------------------------------------------
@@ -1023,6 +1060,34 @@ pub(crate) mod tests {
         }
         assert!(!copy.join("fold - Copy.xfl").exists());
         let _ = std::fs::remove_dir_all(&ws.data.dir);
+    }
+
+    #[test]
+    fn save_as_asks_before_replacing_a_drawing_folder() {
+        let mut first = with_new("edit-save-replace");
+        first.apply(Command::Draw(rect(10.0, 10.0, 50.0, 40.0)));
+        let stub = first.data.dir.join("b.xfl");
+        let target = save_target(&stub);
+        assert_eq!(first.replaced_folder(&target), None, "nothing there yet");
+        assert!(first.save_to(&stub));
+        // The document's own folder is saved in place without a question.
+        assert_eq!(first.replaced_folder(&target), None);
+        assert_eq!(
+            first.replaced_folder(&save_target(&first.data.dir.join("b"))),
+            None
+        );
+        // Another document saved as "b.xfl" would replace it: the system
+        // dialog only sees "b.xfl", which does not exist.
+        let mut second = with_new("edit-save-replace-2");
+        second.apply(Command::Draw(rect(5.0, 5.0, 20.0, 20.0)));
+        let dir = std::path::absolute(first.data.dir.join("b")).expect("absolute");
+        assert_eq!(second.replaced_folder(&target), Some(dir));
+        assert_eq!(
+            second.replaced_folder(&save_target(&second.data.dir.join("c.fla"))),
+            None
+        );
+        let _ = std::fs::remove_dir_all(&first.data.dir);
+        let _ = std::fs::remove_dir_all(&second.data.dir);
     }
 
     #[test]

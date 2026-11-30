@@ -899,7 +899,10 @@ pub fn render_offscreen(swf: &[u8], frames: &[u32], scale: f32) -> anyhow::Resul
     `name.xfl` to `name/`, and adds `.fla` to a name without an extension.
     `write_folder` keeps a stub already in the folder and refuses a folder
     holding a `LIBRARY` folder or a `DOMDocument.xml` it did not write, so
-    another document is never overwritten. Layers with empty frames before
+    another program's document is never overwritten. A folder holding an
+    earlier Al-Jazari drawing is replaced only after Save As asks
+    (`save_as_to`): the system dialog only sees `name.xfl`, which does not
+    exist, so it cannot warn. Layers with empty frames before
     a keyframe are refused (Flash writes blank keyframes there).
     Before New, Open, Close and quitting, unsaved edits are offered Save,
     Don't Save or Cancel; Save goes on only once the document is saved.
