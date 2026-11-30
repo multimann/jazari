@@ -76,6 +76,9 @@ swf = { git = "https://github.com/ruffle-rs/ruffle", rev = "07d3e430631333f80f75
 # Our patched Rascal 0.3.6; see vendor/rascal/PATCHES.md. This also replaces
 # the copy Ruffle's build script uses to compile its AVM1 playerglobal.
 rascal = { path = "vendor/rascal" }
+# Our patched egui-wgpu 0.36.2: CPU mode draws the UI with a sampler-free
+# shader, which WARP runs some ten times faster; see vendor/egui-wgpu/PATCHES.md.
+egui-wgpu = { path = "vendor/egui-wgpu" }
 
 # The AS2 compiler and Ruffle are wrapped in catch_unwind: unwind everywhere.
 [profile.dev]

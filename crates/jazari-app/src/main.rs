@@ -121,6 +121,12 @@ fn run(startup: Startup) -> eframe::Result {
     // Only the device setup changes; eframe's other wgpu defaults (the
     // low-latency surface) stay.
     options.wgpu_options.wgpu_setup = jazari_preview::wgpu_setup(startup.mode);
+    // On WARP every pixel of a shader that samples a texture through wgpu's
+    // DX12 sampler heap costs about 120 ns: 300 ms for a full-HD frame of
+    // the UI. CPU mode draws the UI with egui's sampler-free shader instead
+    // (about 30 ms; our egui-wgpu patch, vendor/egui-wgpu/PATCHES.md).
+    options.wgpu_options.predictable_texture_filtering =
+        RenderMode::resolve(startup.mode) == RenderMode::Cpu;
     eframe::run_native(
         tr!("app.name"),
         options,

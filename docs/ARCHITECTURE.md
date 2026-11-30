@@ -101,6 +101,7 @@ crates/
   jazari-app/              eframe GUI, binary name `jazari`
   jazari-cli/              binary `jazari-cli`: dump, publish, render, compare
 vendor/rascal/             Rascal 0.3.6 (MIT OR Apache-2.0), patched by us
+vendor/egui-wgpu/          egui-wgpu 0.36.2 (MIT OR Apache-2.0), patched by us
 assets/fonts/              embedded OFL fonts + OFL.txt
 tests/fixtures/<name>/     Flash 8 oracle fixtures: <name>.fla, flash8.swf, xfl/
 tools/                     env scripts, oracle (JSFL) helpers
@@ -122,6 +123,9 @@ on Ruffle: it stays fast to build and test.
 - `swf` from the same git rev, plus `[patch.crates-io] swf = { git, rev }`, so
   Rascal, `jazari-publish` and `ruffle_core` share one copy of the crate.
 - `rascal = "=0.3.6"`, patched to `vendor/rascal` through `[patch.crates-io]`.
+- `egui-wgpu` 0.36.2 (eframe's), patched to `vendor/egui-wgpu` through
+  `[patch.crates-io]`: CPU mode draws the UI with a sampler-free shader
+  (`vendor/egui-wgpu/PATCHES.md`).
 - `eframe = "0.36.2"` (wgpu 30, matching Ruffle's lock), `egui_dock = "0.21.1"`,
   `rfd = { version = "0.17.2", default-features = false, features = ["xdg-portal", "wayland"] }`,
   `dirs = "6"`, `serde`, `toml`.
@@ -824,7 +828,11 @@ pub fn render_offscreen(swf: &[u8], frames: &[u32], scale: f32) -> anyhow::Resul
 - **Startup.**
   - Read the settings: TOML in the portable data dir.
   - Resolve the RenderMode; `JAZARI_FORCE_CPU` wins.
-  - Run eframe with `wgpu_setup`.
+  - Run eframe with `wgpu_setup`. In CPU mode, also set
+    `predictable_texture_filtering` (our egui-wgpu patch): on WARP every pixel
+    of a shader that samples a texture costs about 120 ns, so egui's normal
+    shader repainted a full-HD window in about 300 ms; the sampler-free one
+    takes about 30 ms.
   - If GPU mode fails, fall back once to CPU and show a notice.
 - **Panels** (egui_dock):
   - **Stage**: a PreviewPlayer of the stage build, letterboxed, with zoom.
